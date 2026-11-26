@@ -122,6 +122,38 @@ const findFirstArray = (value: any): any[] | null => {
 };
 
 /**
+ * Detects a single-record payload by SHAPE only (no entity, industry, or
+ * product name involved): an object rich in record-level scalar fields —
+ * meaningful strings, nonzero numbers, true booleans — e.g. a user profile,
+ * order detail, vehicle detail. Collection/list payloads carry only a couple
+ * of metadata strings/zeroes, and pagination metadata is excluded here so it
+ * can never tip the verdict. Used to stop an empty sub-resource array
+ * (e.g. permissions/groups/roles lists embedded in a detail response) from
+ * being mistaken for "the search returned no records".
+ */
+const isSingleRecordShape = (response: Record<string, any>): boolean => {
+  const collectionMeta = /^(total|count|size|totalresults|totalcount|totalitems)$/i;
+  let meaningful = 0;
+  for (const [key, val] of Object.entries(response)) {
+    if (val === null || val === undefined) continue;
+    if (
+      typeof val === "string" &&
+      val.trim() !== "" &&
+      !collectionMeta.test(key) &&
+      !/^(ok|success|error|failure|true|false)$/i.test(val.trim())
+    ) {
+      meaningful++;
+    } else if (typeof val === "number" && val !== 0 && !collectionMeta.test(key)) {
+      meaningful++;
+    } else if (val === true) {
+      meaningful++;
+    }
+    if (meaningful >= 2) return true;
+  }
+  return false;
+};
+
+/**
  * Generic "did this search come back empty?" check. Treats an empty collection
  * array, or an explicit zero total/count, as empty. A scalar or a single
  * object (no collection array) is NOT considered an empty search result, so we
@@ -133,7 +165,15 @@ export const isEmptyResult = (response: any): boolean => {
   if (typeof response !== "object") return false;
 
   const collection = findFirstArray(response);
-  if (collection) return collection.length === 0;
+  if (collection) {
+    if (collection.length > 0) return false;
+    // The first array found by the nested walk is empty. That is only
+    // "no records" when the payload is actually a collection result — a
+    // rich single-record object containing an empty sub-resource array
+    // (metadata like permissions/groups/roles) is a valid record.
+    if (isSingleRecordShape(response)) return false;
+    return true;
+  }
 
   for (const key of [
     "total",

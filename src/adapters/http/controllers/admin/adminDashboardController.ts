@@ -4,6 +4,7 @@ import { getTopCompaniesForAdmin } from "../../../../application/useCases/compan
 import { getCompanyDashboardDetail } from "../../../../application/useCases/company/admin/getAdminCompanyDetail";
 import { getAllCompaniesForAdmin } from "../../../../application/useCases/company/admin/getAllCompanies";
 import { getDashboardStats } from "../../../../application/useCases/company/admin/getDashboardStats";
+import { mapCompanyForAdmin } from "../../../../application/useCases/company/admin/companyAdminMapper";
 
 const companyRepository = createCompanyRepository();
 
@@ -114,6 +115,13 @@ export async function getSummaryController(
         revenueThisYear: stats.revenueThisYear,
         publishedCompanies: stats.publishedCompanies,
         onboardingCompanies: stats.onboardingCompanies,
+        onboardingStatusUnknown: stats.onboardingStatusUnknown,
+        paymentCurrency: stats.paymentCurrency,
+        paymentTotalsByCurrency: stats.paymentTotalsByCurrency,
+        revenueByCurrencyAndYear: stats.revenueByCurrencyAndYear,
+        paymentRecords: stats.paymentRecords,
+        invalidPaymentRecords: stats.invalidPaymentRecords,
+        paymentProvenance: stats.paymentProvenance,
       },
     });
   } catch (error) {
@@ -134,7 +142,7 @@ export async function getNewCompaniesController(
     res.status(200).json({
       success: true,
       message: "New companies fetched successfully",
-      data: result,
+      data: Array.isArray(result) ? result.map(mapCompanyForAdmin) : [],
     });
   } catch (error) {
     next(error);
@@ -148,24 +156,15 @@ export async function getChartsController(
 ): Promise<void> {
   try {
     const stats = await getDashboardStats(companyRepository);
-    const companies =
-      (await (companyRepository as any).findAllCompanies?.()) ?? [];
-
-    const companyGrowthByYear: Record<number, number> = {};
-    for (const c of companies) {
-      const createdAt = c?.createdAt ? new Date(c.createdAt) : null;
-      if (createdAt && !Number.isNaN(createdAt.getTime())) {
-        const y = createdAt.getFullYear();
-        companyGrowthByYear[y] = (companyGrowthByYear[y] ?? 0) + 1;
-      }
-    }
 
     res.status(200).json({
       success: true,
       message: "Charts data fetched successfully",
       data: {
-        revenueByYear: stats.revenueByYear || {},
-        companyGrowthByYear,
+        revenueByYear: stats.revenueByYear,
+        revenueByCurrencyAndYear: stats.revenueByCurrencyAndYear,
+        paymentCurrency: stats.paymentCurrency,
+        companyGrowthByYear: stats.companyGrowthByYear,
       },
     });
   } catch (error) {

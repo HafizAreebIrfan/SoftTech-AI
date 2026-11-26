@@ -1,5 +1,6 @@
 import { ApiSchema } from "../../schema_analyzer/interfaces";
-import { GenericWidgetResult, WidgetAction } from "../../../../domain/types/genericWidget.types";
+import { inferSemanticKind, semanticValue, extractOperationReceipt } from "./recordSemantics";
+import { GenericWidgetResult, WidgetAction, WidgetEditContract, WidgetDocumentEditContract, WidgetEditIdentifier } from "../../../../domain/types/genericWidget.types";
 import { JsonValue } from "../../../../domain/types/mcpjsonprimitive.types";
 import { CapabilitiesResult } from "../../../../domain/types/mcpcapabilities.types";
 import {
@@ -19,8 +20,12 @@ import { PlatformType } from "../../../../domain/types/widgetplatform.types";
 export interface ActionToolLinks {
   listTool?: string;
   detail?: string;
+  detailIdentifiers?: WidgetEditIdentifier[];
   create?: string;
   update?: string;
+  updateEdit?: WidgetEditContract;
+  updateDocumentEdit?: WidgetDocumentEditContract;
+  updateEditRoute?: string;
   delete?: string;
   categoryTool?: string;
   categoryParam?: string;
@@ -41,7 +46,6 @@ export const normalizeApiResponseToWidget = (
   apiName: string,
   response: unknown,
   layout?: string,
-  industry?: string,
   apiSchema?: ApiSchema,
   apiParams: any[] = [],
   audience?: WidgetAudience,
@@ -88,7 +92,8 @@ export const normalizeApiResponseToWidget = (
   }
 
   const capabilities = buildCapabilities(apiParams, method);
-  const pagination = extractPagination(data);
+  const semanticResult = ["work-item", "document"].includes(collection?.purpose || "");
+  const pagination = semanticResult ? extractPagination(rawData) : extractPagination(data);
 
   const entityName = apiSchema?.entity || collection?.entity || "";
   const isLocation = isLocationEntity(entityName, apiName);
@@ -97,7 +102,7 @@ export const normalizeApiResponseToWidget = (
   // and a price), never by the entity/company name. Same signal the collection
   // layout inference uses, so the "Select" affordance and the catalog layout
   // stay consistent for any industry — see hasCommercialShape.
-  const isCommercialEntity = hasCommercialShape(collection?.fields);
+  const isCommercialEntity = !["work-item", "document"].includes(collection?.purpose || "") && hasCommercialShape(collection?.fields);
 
   // 2. Fix interactivity: Treat catalog GET requests as interactive so buttons render
   const isInteractiveAction =
@@ -168,8 +173,8 @@ export const normalizeApiResponseToWidget = (
       companyName,
       apiName,
       httpMethod: method.toUpperCase(),
+      ...(["work-item", "document"].includes(collection?.purpose || "") ? { operationReceipt: extractOperationReceipt(rawData) } : {}),
       isAction: isInteractiveAction,
-      ...(industry ? { industry } : {}),
       ...(themeColor ? { themeColor } : {}),
       ...(entityName ? { entity: entityName } : {}),
       ...(userRawPrompt ? { user_raw_prompt: userRawPrompt } : {}),
@@ -280,7 +285,7 @@ const inferLayout = (
   realtime: boolean,
 ): string => {
   const wantsAnalytics =
-    /\b(chart|graph|trend|breakdown|report|analytics|stats?|distribution|over time)\b/i.test(
+    /\b(chart|graph|trend|breakdown|report|analytics|stats?|statistics|distribution|over time|total sales|total revenue|sales total|revenue total)\b/i.test(
       prompt,
     );
   if (wantsAnalytics && metricCount > 1) return "dashboard";
@@ -326,6 +331,7 @@ const buildWidgetActions = (
       label: isSelect ? "Select Option" : "View Details",
       tool: actionTools.detail,
       requiresItem: true,
+      ...(actionTools.detailIdentifiers ? { itemIdentifiers: actionTools.detailIdentifiers } : {}),
       enabled: true,
     });
   }
@@ -362,6 +368,8 @@ const buildWidgetActions = (
         tool: actionTools.update,
         requiresItem: true,
         enabled: true,
+        ...(actionTools.updateEdit ? { edit: actionTools.updateEdit } : {}),
+        ...(actionTools.updateDocumentEdit ? { documentEdit: actionTools.updateDocumentEdit } : {}),
       });
     }
     if (actionTools.delete) {
@@ -402,8 +410,36 @@ const sanitizeDataPayload = (
   const allowedKeys = new Set(fields.map((f) => f.key));
   const hasSchema = allowedKeys.size > 0;
 
-  const cleanRecords = recordsToProcess.map((record) => {
+  const hiddenPaths = (apiSchema?.fields || []).filter((field) => field.hidden).map((field) => String(field.path || field.key));
+  const hiddenPath = (path: string) => hiddenPaths.some((hidden) => path === hidden || path.startsWith(`${hidden}.`));
+  const scrub = (value: JsonValue, path = ""): JsonValue => {
+    if (Array.isArray(value)) return value.flatMap((child) => {
+      if (isObject(child) && typeof (child.key ?? child.field) === "string" && Object.hasOwn(child, "value")) {
+        const fieldKey = String(child.key ?? child.field);
+        const fieldPath = path ? `${path}.${fieldKey}` : fieldKey;
+        if (fieldKey.split(".").some((part) => isInternalField(part, audience) || ["__proto__", "constructor", "prototype"].includes(part)) || hiddenPath(fieldPath) || (apiSchema?.fields || []).some((field) => field.hidden && field.key === fieldKey)) return [];
+      }
+      return [scrub(child, path)];
+    });
+    if (!isObject(value)) return value;
+    const descriptorKey = typeof (value.key ?? value.field) === "string" && Object.hasOwn(value, "value") ? String(value.key ?? value.field) : null;
+    return Object.fromEntries(Object.entries(value).flatMap(([key, child]) => {
+      const childPath = path ? `${path}.${key === "value" && descriptorKey ? descriptorKey : key}` : key;
+      if (isInternalField(key, audience) || ["__proto__", "constructor", "prototype"].includes(key) || hiddenPath(childPath)) return [];
+      return [[key, scrub(child, childPath)]];
+    }));
+  };
+  const cleanRecords = recordsToProcess.map((sourceRecord) => {
+    const record = scrub(normalizeJsonValue(sourceRecord)) as Record<string, JsonValue>;
+    for (const field of apiSchema?.fields || []) {
+      if (!field.hidden) continue;
+      const segments = String(field.path || field.key).split(".");
+      let owner: any = record;
+      for (const segment of segments.slice(0, -1)) owner = isObject(owner) ? owner[segment] : undefined;
+      if (isObject(owner)) delete owner[segments[segments.length - 1]];
+    }
     const cleanRecord: Record<string, JsonValue> = {};
+    const semanticKind = inferSemanticKind(record, fields);
 
     // Ensure we always preserve an ID for frontend actions
     const recordId = record.id || record._id;
@@ -413,6 +449,17 @@ const sanitizeDataPayload = (
 
     for (const [key, value] of Object.entries(record)) {
       if (isInternalField(key, audience)) continue;
+
+      // Detail-tool fidelity: on a SINGLE-record response (GET /thing/{id})
+      // nested plain objects are the record's business content, not junk —
+      // e.g. Jira nests summary/status/priority under `fields` while the
+      // analyzer schema only knows the root id/key. They must survive schema
+      // filtering exactly like nested collections do. List records keep the
+      // stricter filter so noisy wrapper objects don't bloat every row.
+      const semanticKey = Boolean(semanticKind) && /^(fields|properties|attributes|summary|subject|title|name|key|issuekey|reference|number|status|state|priority|severity|assignee|assignedto|assigneduser|owner|author|reporter|createdby|submittedby|issuetype|tasktype|tickettype|workitemtype|type|kind|documenttype|contenttype|mimetype|mediatype|createdat|created|updatedat|updated|modifiedat|lastmodified|duedate|deadline|labels|tags|description|body|content|documentbody|markdown|html|storage|weburl|browserurl|htmlurl|publicurl|permalink|links|webui|baseurl|base|url|link)$/i.test(key.replace(/[_-]/g, ""));
+      if (fields.some((field) => field.hidden && (field.key === key || field.path === key))) continue;
+      const keepNestedContent =
+        semanticKey || (located?.single && isObject(value)) || isNestedCollectionValue(value);
 
       // Drop fields not in the Gemini schema — but never strip reserved widget
       // keys (checkout CTA `url`/`link` and pre-computed $-markers injected
@@ -426,23 +473,24 @@ const sanitizeDataPayload = (
         key !== "_id" &&
         key !== "id" &&
         !isReservedWidgetKey(key) &&
-        !isAvailabilitySignalKey(key) && !isNestedCollectionValue(value)
+        !isAvailabilitySignalKey(key) &&
+        !keepNestedContent
       ) {
         continue;
       }
 
       let finalValue = value;
       if (isObject(value)) {
-        finalValue = sanitizeObject(value as Record<string, JsonValue>, audience);
+        finalValue = sanitizeObject(value as Record<string, JsonValue>, audience, Boolean(semanticKind));
       } else if (
-        Array.isArray(value) &&
+        !semanticKind && Array.isArray(value) &&
         value.every((v) => typeof v === "string" || typeof v === "number")
       ) {
         finalValue = value.join(", ");
       } else if (Array.isArray(value) && (value.length === 0 || value.some(isObject))) {
         finalValue = value.map((item) => {
           if (!isObject(item)) return item;
-          const cleanItem = sanitizeObject(item as Record<string, JsonValue>, audience);
+          const cleanItem = sanitizeObject(item as Record<string, JsonValue>, audience, Boolean(semanticKind));
           if (!cleanItem.latitude && record.latitude !== undefined) cleanItem.latitude = record.latitude;
           if (!cleanItem.longitude && record.longitude !== undefined) cleanItem.longitude = record.longitude;
           if (!cleanItem.city && record.city) cleanItem.city = record.city;
@@ -506,6 +554,13 @@ const sanitizeDataPayload = (
       cleanRecord.$title = `${cleanRecord.make} ${cleanRecord.model}`;
     }
 
+    // Single-record responses often keep their display values inside a nested
+    // content container (see keepNestedContent above). Derive the standard
+    // $-markers from it so both the model and the widget renderer get them.
+    if (located?.single || semanticKind) {
+      promoteNestedDisplayMarkers(cleanRecord, record);
+    }
+
     // Surface schema fields declared via nested dot-paths (e.g.
     // "dimensions.width", "meta.qrCode") as flat keys ONLY if the parent object
     // is not already preserved on the record, to avoid duplicating sub-fields.
@@ -553,6 +608,16 @@ const sanitizeDataPayload = (
       if (field.uiRole) applySchemaUiRole(cleanRecord, field.uiRole, flatValue);
     }
 
+    if (semanticKind) {
+      for (const [role, marker, keys] of [
+        ["title", "$title", ["summary", "subject", "title", "name"]],
+        ["status", "$status", ["status", "state"]],
+        ["description", "$description", semanticKind === "document" ? ["body", "content", "description"] : ["description", "body"]],
+      ] as const) {
+        const value = semanticValue(cleanRecord, [...keys], fields, [role]);
+        if (value !== undefined && value !== null) cleanRecord[marker] = value as JsonValue;
+      }
+    }
     return cleanRecord;
   });
 
@@ -563,6 +628,8 @@ const sanitizeDataPayload = (
     return cleanRecords;
   }
 
+  if (recordsToProcess.every((record) => inferSemanticKind(record, fields))) return cleanRecords;
+
   if (located?.key && isObject(data)) {
     return {
       ...data,
@@ -571,6 +638,121 @@ const sanitizeDataPayload = (
   }
 
   return cleanRecords;
+};
+
+/** Key-shape patterns for deriving display markers from nested containers.
+ *  Generic tokens ("name") are LAST-RESORT patterns — specific ones first so a
+ *  Jira `summary` beats an unrelated `issueType.name`. */
+const NESTED_TITLE_KEYS = [
+  /(^|[^a-z])(summary|title)([^a-z]|$)/i,
+  /(^|[^a-z])name([^a-z]|$)/i,
+];
+const NESTED_STATUS_KEYS = [/(^|[^a-z])(status|state)([^a-z]|$)/i];
+const NESTED_DESC_KEYS = [
+  /(^|[^a-z])description([^a-z]|$)/i,
+  /(^|[^a-z])(summary|body|notes?)([^a-z]|$)/i,
+];
+/** When the matched key holds an object, the scalar inside that reads as its display value. */
+const DISPLAY_SCALAR_KEY = /^(name|title|label|value|status|state|summary|text)$/i;
+
+/**
+ * Finds a displayable scalar in a nested content container by key shape,
+ * trying the given patterns in priority order and, within one pattern,
+ * breadth-first per level (a record's own `fields.description` must beat an
+ * unrelated nested `issuetype.description`). Shape-keyed only — no
+ * entity/company/industry names — generic for every company's detail
+ * endpoint. Depth is bounded so huge payloads stay cheap.
+ */
+const findNestedDisplayValue = (
+  container: Record<string, JsonValue>,
+  keyPatterns: RegExp[],
+  depth = 3,
+): JsonValue | undefined => {
+  if (depth <= 0) return undefined;
+
+  for (const keyPattern of keyPatterns) {
+    const entries = Object.entries(container).filter(
+      ([key]) => !isInternalField(key),
+    );
+
+    // Phase 1 — a matched key holding a scalar right on this level.
+    for (const [key, value] of entries) {
+      if (
+        keyPattern.test(key) &&
+        (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
+      ) {
+        return value;
+      }
+      if (
+        keyPattern.test(key) &&
+        Array.isArray(value) &&
+        value.length > 0 &&
+        value.every((v) => typeof v === "string" || typeof v === "number")
+      ) {
+        return value.join(", ");
+      }
+    }
+
+    // Phase 2 — a matched key holding an object (e.g. `status: { name: … }`):
+    // prefer its own displayable scalar before scanning deeper.
+    for (const [key, value] of entries) {
+      if (keyPattern.test(key) && isObject(value)) {
+        for (const [innerKey, innerValue] of Object.entries(value)) {
+          if (
+            DISPLAY_SCALAR_KEY.test(innerKey) &&
+            (typeof innerValue === "string" || typeof innerValue === "number")
+          ) {
+            return innerValue;
+          }
+        }
+      }
+    }
+
+    // Phase 3 — descend into child containers for this pattern. Sub-entity
+    // descriptors (objects carrying a `self` URL, e.g. Jira's `issuetype`) are
+    // SKIPped: they describe a different resource, so their own description
+    // must never masquerade as the parent record's content.
+    for (const [, value] of entries) {
+      if (!isObject(value) || "self" in value) continue;
+      const nested = findNestedDisplayValue(value, [keyPattern], depth - 1);
+      if (nested !== undefined) return nested;
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * For single-record (detail) responses, derive $title/$status/$description
+ * from the record's nested business content when the root has none — so a
+ * Jira-style `{ id, key, fields: { summary, status, … } }` renders "Fix
+ * login bug" instead of the raw record key.
+ */
+const promoteNestedDisplayMarkers = (
+  cleanRecord: Record<string, JsonValue>,
+  record: Record<string, JsonValue>,
+): void => {
+  const titleIsIdFallback =
+    !cleanRecord.$title ||
+    (cleanRecord.$title !== undefined &&
+      (cleanRecord.$title === record.id ||
+        cleanRecord.$title === record._id ||
+        cleanRecord.$title === record.key));
+
+  if (titleIsIdFallback) {
+    const title = findNestedDisplayValue(record, NESTED_TITLE_KEYS);
+    if (title !== undefined) cleanRecord.$title = title;
+  }
+
+  if (!cleanRecord.$status) {
+    const status = findNestedDisplayValue(record, NESTED_STATUS_KEYS);
+    if (status !== undefined) cleanRecord.$status = status;
+  }
+
+  if (!cleanRecord.$description) {
+    const description = findNestedDisplayValue(record, NESTED_DESC_KEYS);
+    if (description !== undefined) cleanRecord.$description = description;
+  }
 };
 
 /**
@@ -645,6 +827,12 @@ const buildCollectionMetadata = (
 
   const collectionData = locateEntityRecords(data, apiSchema);
 
+  // A single-record response carries NO pagination. Naively extracting it
+  // recurses into the record's business content and matches progress-style
+  // counters (e.g. Jira's `aggregateprogress.total: 0`) — the detail view then
+  // reads "0 records". Only wrapper/list responses have pagination.
+  const pagination = collectionData?.single === true ? undefined : extractPagination(data);
+
   if (collectionData) {
     const { key, records } = collectionData;
     result.entity = apiSchema?.entity || key || entity;
@@ -664,7 +852,6 @@ const buildCollectionMetadata = (
     result.total = data.length;
   }
 
-  const pagination = extractPagination(data);
   if (pagination?.page !== undefined) result.page = pagination.page;
   if (pagination?.limit !== undefined) result.limit = pagination.limit;
   if (pagination?.totalPages !== undefined)
@@ -678,10 +865,19 @@ const buildCollectionMetadata = (
       : [];
 
   if (rawRecords.length > 0) {
+    const kinds = rawRecords.map((record) => inferSemanticKind(record, result.fields || []));
+    const semanticKind = kinds.every((kind) => kind === kinds[0]) ? kinds[0] : null;
+    if (semanticKind) {
+      result.purpose = semanticKind;
+      result.layout = semanticKind === "work-item" ? "work-items" : "documents";
+      delete result.metrics;
+      delete result.charts;
+      return result;
+    }
     const fields = result.fields || [];
     const numericFields = fields.filter(
-      (f) => f.type === "currency" || f.type === "number",
-    );
+      (field) => (field.type === "currency" || field.type === "number") && !/^(id|_id|number|position|version|__v)$/i.test(field.key),
+    ).sort((left, right) => Number(right.type === "currency") - Number(left.type === "currency"));
     const dateFields = fields.filter(
       (f) => f.type === "datetime" || f.type === "date",
     );
@@ -702,8 +898,9 @@ const buildCollectionMetadata = (
       let validCount = 0;
 
       rawRecords.forEach((rec) => {
-        const val = Number(rec[primaryNumField.key]);
-        if (!isNaN(val)) {
+        const value = rec[primaryNumField.key];
+        const val = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
+        if (Number.isFinite(val)) {
           sum += val;
           validCount++;
         }
@@ -711,20 +908,16 @@ const buildCollectionMetadata = (
 
       if (validCount > 0) {
         const isCurrency = primaryNumField.type === "currency";
-        const formattedSum = isCurrency
-          ? `$${sum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          : sum.toLocaleString();
+        const formattedSum = sum.toLocaleString("en-US", { minimumFractionDigits: isCurrency ? 2 : 0, maximumFractionDigits: 2 });
         const avg = sum / validCount;
-        const formattedAvg = isCurrency
-          ? `$${avg.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          : avg.toLocaleString();
+        const formattedAvg = avg.toLocaleString("en-US", { minimumFractionDigits: isCurrency ? 2 : 0, maximumFractionDigits: 2 });
 
         computedMetrics.push({
-          label: `Total ${primaryNumField.label || toLabel(primaryNumField.key)}`,
+          label: `Returned ${primaryNumField.label || toLabel(primaryNumField.key)} Total`,
           value: formattedSum,
         });
         computedMetrics.push({
-          label: `Avg ${primaryNumField.label || toLabel(primaryNumField.key)}`,
+          label: `Returned ${primaryNumField.label || toLabel(primaryNumField.key)} Average`,
           value: formattedAvg,
         });
       }
@@ -800,10 +993,11 @@ const buildCollectionMetadata = (
         const categoryGroups: Record<string, number> = {};
         rawRecords.forEach((rec) => {
           const catVal = String(rec[catField.key] || "Other").trim();
-          const numVal = Number(rec[primaryNumField.key] || 1);
+          const value = rec[primaryNumField.key];
+          const numVal = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
+          if (!Number.isFinite(numVal)) return;
           if (catVal) {
-            categoryGroups[catVal] =
-              (categoryGroups[catVal] || 0) + (isNaN(numVal) ? 1 : numVal);
+            categoryGroups[catVal] = (categoryGroups[catVal] || 0) + numVal;
           }
         });
 
@@ -830,13 +1024,19 @@ const buildCollectionMetadata = (
     }
 
     if (!selectedLayout) {
-      result.layout = inferLayout(
-        fields,
-        audience,
-        result.metrics?.length || 0,
-        `${userRawPrompt || ""} ${inferredIntent || ""}`,
-        realtime,
-      );
+      // A single record is a DETAIL view, not a list — the general renderer
+      // shows one record's full content, while table/catalog imply browsing
+      // multiple rows. Only multi-record results pick a list layout.
+      result.layout =
+        rawRecords.length === 1
+          ? "general"
+          : inferLayout(
+              fields,
+              audience,
+              result.metrics?.length || 0,
+              `${userRawPrompt || ""} ${inferredIntent || ""}`,
+              realtime,
+            );
     }
 
     // A response carrying MULTIPLE records must never render through the
@@ -980,7 +1180,13 @@ const locateEntityRecords = (
 
   // (3)/(4) Root object: single record vs. wrapper around a collection.
   if (isObject(value)) {
-    if (looksLikeSingleRecord(value, apiSchema)) {
+    if (!["id", "_id", "key"].some((key) => Object.prototype.hasOwnProperty.call(value, key))) {
+      for (const key of ["data", "result", "response", "payload"]) {
+        const child = value[key];
+        if (isObject(child) && inferSemanticKind(child, (apiSchema?.fields || []) as FieldSchema[])) return { records: [child], single: true };
+      }
+    }
+    if (inferSemanticKind(value, (apiSchema?.fields || []) as FieldSchema[]) || looksLikeSingleRecord(value, apiSchema)) {
       return { records: [value], single: true };
     }
     const found = findRecordCollection(value);
@@ -1169,6 +1375,7 @@ const toLabel = (value: string): string => {
 
 const isInternalField = (key: string, audience?: string): boolean => {
   const normalized = key.toLowerCase().replace(/[-_\s]/g, "");
+  if (/password|clientsecret|accesstoken|refreshtoken|apikey|authorization|cookie|credential/.test(normalized)) return true;
 
   // Framework & Security internals
   if (
@@ -1216,17 +1423,26 @@ const isInternalField = (key: string, audience?: string): boolean => {
   return false;
 };
 
+const sanitizeArray = (values: JsonValue[], audience?: string, preserveNulls = false): JsonValue[] =>
+  values.map((value) => isObject(value) ? sanitizeObject(value, audience, preserveNulls) : Array.isArray(value) ? sanitizeArray(value, audience, preserveNulls) : value);
+
 const sanitizeObject = (
   obj: Record<string, JsonValue>,
   audience?: string,
+  preserveNulls = false,
 ): Record<string, JsonValue> => {
   const result: Record<string, JsonValue> = {};
   for (const [k, v] of Object.entries(obj)) {
-    if (isInternalField(k, audience)) continue;
-    if (v === null || v === undefined) continue;
+    if (isInternalField(k, audience) || ["__proto__", "constructor", "prototype"].includes(k)) continue;
+    if (v === null || v === undefined) {
+      if (v === null && preserveNulls) result[k] = null;
+      continue;
+    }
     if (isObject(v)) {
-      const nested = sanitizeObject(v as Record<string, JsonValue>, audience);
+      const nested = sanitizeObject(v as Record<string, JsonValue>, audience, preserveNulls);
       if (Object.keys(nested).length > 0) result[k] = nested;
+    } else if (Array.isArray(v)) {
+      result[k] = sanitizeArray(v, audience, preserveNulls);
     } else {
       result[k] = v;
     }
@@ -1334,6 +1550,16 @@ const hasCapabilities = (capabilities: CapabilitiesResult): boolean => {
 
 const extractPagination = (data: JsonValue): PaginationResult | undefined => {
   if (Array.isArray(data) || !isObject(data)) return undefined;
+  if (["id", "_id", "key"].some((key) => Object.hasOwn(data, key)) && inferSemanticKind(data)) return undefined;
+  let nextCursor: string | undefined;
+  const next = isObject(data._links) ? data._links.next : undefined;
+  if (typeof next === "string" && next.length <= 8000) {
+    try {
+      const url = new URL(next, "https://pagination.invalid");
+      const cursor = url.searchParams.get("cursor");
+      if (cursor && cursor.length <= 4000 && !url.username && !url.password) nextCursor = cursor;
+    } catch {}
+  }
 
   let page: number | undefined;
   let totalPages: number | undefined;
@@ -1365,7 +1591,8 @@ const extractPagination = (data: JsonValue): PaginationResult | undefined => {
     page === undefined &&
     totalPages === undefined &&
     totalItems === undefined &&
-    pageSize === undefined
+    pageSize === undefined &&
+    nextCursor === undefined
   ) {
     for (const value of Object.values(data)) {
       if (!isObject(value)) continue;
@@ -1378,7 +1605,8 @@ const extractPagination = (data: JsonValue): PaginationResult | undefined => {
     page === undefined &&
     totalPages === undefined &&
     totalItems === undefined &&
-    pageSize === undefined
+    pageSize === undefined &&
+    nextCursor === undefined
   )
     return undefined;
 
@@ -1387,6 +1615,7 @@ const extractPagination = (data: JsonValue): PaginationResult | undefined => {
   if (totalPages !== undefined) result.totalPages = totalPages;
   if (totalItems !== undefined) result.total = totalItems;
   if (pageSize !== undefined) result.limit = pageSize;
+  if (nextCursor !== undefined) { result.nextCursor = nextCursor; result.hasNext = true; }
 
   return result;
 };

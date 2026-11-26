@@ -27,7 +27,7 @@ export const isStaleOrInvalidDescription = (desc?: string): boolean => {
 
 export const generateMcpDescription = (
   api: any,
-  company?: { companyName?: string; industry?: string },
+  company?: { companyName?: string },
   options?: { forceRegenerate?: boolean },
 ): string => {
   if (!api) return "Calls a registered company API.";

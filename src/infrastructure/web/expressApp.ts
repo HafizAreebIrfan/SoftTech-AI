@@ -12,7 +12,8 @@ import { CompanyLoginRoutes } from "../../adapters/http/routes/companies/login/c
 import { CompanyLogoutRoutes } from "../../adapters/http/routes/companies/logout/companylogoutroute";
 import { mcpRoutes } from "../../adapters/http/routes/mcp/mcpRoutes";
 import { ImageRoutes } from "../../adapters/http/routes/mcp/imageproxyroutes";
-import { adminRoutes } from "../../adapters/http/routes/admin/adminRoutes";
+import { McpSimulationRoutes } from "../../adapters/http/routes/mcp/mcpsimulationroutes";
+import { McpIntegrationHubRoutes } from "../../adapters/http/routes/mcp/mcpintegrationhubroutes";import { adminRoutes } from "../../adapters/http/routes/admin/adminRoutes";
 import { AdminDashboardRoutes } from "../../adapters/http/routes/admin/adminDashboardRoutes";
 import AdminLogsRoutes from "../../adapters/http/routes/admin/adminLogsRoutes";
 import SystemHealthRoutes from "../../adapters/http/routes/admin/systemHealthRoutes";
@@ -35,7 +36,7 @@ export const buildApp = (): Express => {
     cors({
       origin: env.CORS_ORIGINS,
       credentials: true,
-      exposedHeaders: ["x-new-token", "x-new-refresh-token"],
+      exposedHeaders: ["x-new-token", "x-new-refresh-token", "Content-Disposition"],
     }),
   );
 
@@ -87,6 +88,8 @@ export const buildApp = (): Express => {
 
   // MCP & Ecosystem Routes
   app.use("/mcp", mcpRoutes);
+  app.use("/api/mcp-simulation", McpSimulationRoutes);
+  app.use("/api/integration", McpIntegrationHubRoutes);
   app.use("/api/images", ImageRoutes);
   app.use("/api/oauth", oauthRoutes);
 

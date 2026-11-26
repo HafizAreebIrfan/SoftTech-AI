@@ -3,28 +3,80 @@ import {
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
 import { ICompany } from "../../../../domain/types/company.types";
+import { genericWidgetShellStyles } from "../../../presentation/renderedPageStyles";
+import { env } from "../../../../infrastructure/config/env";
+import { statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 
-const WIDGET_BASE_URL = "https://softtech-ai-app.onrender.com";
-const WIDGET_SERVER_URL = "https://softtech-ai.onrender.com";
+const DEVELOPMENT_PUBLIC_BASE_URL =
+  env.PUBLIC_BASE_URL || "https://scone-hatchling-relenting.ngrok-free.dev";
+const LOCAL_WIDGET_ASSETS_DIR = path.resolve(
+  env.WIDGET_ASSETS_DIR || "H:/SoftTech AI/Code/SoftTechAI/SoftTech-AI/dist",
+);
+const PRODUCTION_WIDGET_BASE_URL = "https://softtech-ai-app.onrender.com";
+const PRODUCTION_WIDGET_SERVER_URL = "https://softtech-ai.onrender.com";
+const WIDGET_BASE_URL = env.isDev ? undefined : PRODUCTION_WIDGET_BASE_URL;
+const WIDGET_SERVER_URL = env.isDev
+  ? DEVELOPMENT_PUBLIC_BASE_URL
+  : PRODUCTION_WIDGET_SERVER_URL;
+const defaultResourceVersion = env.isDev
+  ? (() => {
+      try {
+        return `local-${Math.trunc(statSync(path.join(LOCAL_WIDGET_ASSETS_DIR, "widget.js")).mtimeMs)}`;
+      } catch {
+        return "local-missing";
+      }
+    })()
+  : "production";
+const resourceVersion = String(
+  env.WIDGET_RESOURCE_VERSION || defaultResourceVersion,
+).replace(/[^a-zA-Z0-9._-]/g, "-");
+const LEGACY_GENERIC_WIDGET_RESOURCE_URI = "ui://generic/widgets.html";
+export const GENERIC_WIDGET_RESOURCE_URI = env.isDev
+  ? `ui://generic/widgets-${resourceVersion}.html`
+  : LEGACY_GENERIC_WIDGET_RESOURCE_URI;
+
+export const resolveGenericWidgetResourceUri = (savedUri?: string) =>
+  env.isDev ? GENERIC_WIDGET_RESOURCE_URI : savedUri || GENERIC_WIDGET_RESOURCE_URI;
+
+const loadWidgetAsset = async (asset: "widget.js" | "widget.css") => {
+  if (env.isDev) {
+    try {
+      return await readFile(path.join(LOCAL_WIDGET_ASSETS_DIR, asset), "utf8");
+    } catch (error) {
+      throw new Error(
+        `Local widget asset ${asset} is unavailable in ${LOCAL_WIDGET_ASSETS_DIR}. Run the frontend widget build first.`,
+        { cause: error },
+      );
+    }
+  }
+
+  const response = await fetch(`${PRODUCTION_WIDGET_BASE_URL}/${asset}`, {
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) {
+    throw new Error(`Widget asset ${asset} returned ${response.status}`);
+  }
+  return response.text();
+};
 
 export const registerGenericWidgetResources = (
   server: any,
   company: ICompany,
 ) => {
-  registerAppResource(
+  const widgetResource = registerAppResource(
     server,
     "Widgets",
-    "ui://generic/widgets.html",
+    GENERIC_WIDGET_RESOURCE_URI,
     {
       description: "Interactive Widgets visualizer.",
     },
-    async () => {
-      const HTML = await fetch(`${WIDGET_BASE_URL}/widget.js`).then((r) =>
-        r.text(),
-      );
-      const CSS = await fetch(`${WIDGET_BASE_URL}/widget.css`).then((r) =>
-        r.text(),
-      );
+    async (uri) => {
+      const [HTML, CSS] = await Promise.all([
+        loadWidgetAsset("widget.js"),
+        loadWidgetAsset("widget.css"),
+      ]);
       const widgetHtml = `
   <!DOCTYPE html>
   <html lang="en">
@@ -33,87 +85,31 @@ export const registerGenericWidgetResources = (
       <title>Generic Widget</title>
       <style>
         ${CSS}
-        
-        /* Base reset */
-        body {
-          background: transparent;
-          margin: 0;
-          padding: 0;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        }
-
-        /* Modern Shimmer Animation */
-        @keyframes shimmer {
-          0% { background-position: -1000px 0; }
-          100% { background-position: 1000px 0; }
-        }
-
-        /* Light Mode (Default) */
-        .skeleton-box {
-          animation: shimmer 2.5s infinite linear;
-          background: linear-gradient(to right, #f1f5f9 4%, #e2e8f0 25%, #f1f5f9 36%);
-          background-size: 1000px 100%;
-          border-radius: 8px;
-        }
-
-        /* Dark Mode Support */
-        @media (prefers-color-scheme: dark) {
-          .skeleton-box {
-            background: linear-gradient(to right, rgba(255,255,255,0.05) 4%, rgba(255,255,255,0.1) 25%, rgba(255,255,255,0.05) 36%);
-            background-size: 1000px 100%;
-          }
-        }
-
-        .container {
-          padding: 20px;
-          display: flex;
-          flex-direction: column;
-          gap: 20px;
-          max-width: 100%;
-          box-sizing: border-box;
-        }
-        
-        .header-group {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-
-        .metrics-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-          gap: 12px;
-        }
-
-        .list-group {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-        }
+        ${genericWidgetShellStyles}
       </style>
     </head>
     <body>
       <div id="root">
         <div class="container">
-          
+
           <!-- Title & Subtitle Skeleton -->
           <div class="header-group">
-            <div class="skeleton-box" style="height: 28px; width: 35%; border-radius: 6px;"></div>
-            <div class="skeleton-box" style="height: 16px; width: 60%; border-radius: 4px;"></div>
+            <div class="skeleton-box skeleton-title"></div>
+            <div class="skeleton-box skeleton-subtitle"></div>
           </div>
 
           <!-- Top Metrics / Cards Skeleton -->
           <div class="metrics-grid">
-            <div class="skeleton-box" style="height: 90px;"></div>
-            <div class="skeleton-box" style="height: 90px;"></div>
-            <div class="skeleton-box" style="height: 90px;"></div>
+            <div class="skeleton-box skeleton-metric"></div>
+            <div class="skeleton-box skeleton-metric"></div>
+            <div class="skeleton-box skeleton-metric"></div>
           </div>
 
           <!-- List / Table Skeleton -->
           <div class="list-group">
-            <div class="skeleton-box" style="height: 60px;"></div>
-            <div class="skeleton-box" style="height: 60px;"></div>
-            <div class="skeleton-box" style="height: 60px;"></div>
+            <div class="skeleton-box skeleton-row"></div>
+            <div class="skeleton-box skeleton-row"></div>
+            <div class="skeleton-box skeleton-row"></div>
           </div>
 
         </div>
@@ -146,7 +142,7 @@ export const registerGenericWidgetResources = (
 
       const connectDomains = Array.from(
         new Set([
-          WIDGET_BASE_URL,
+          ...(WIDGET_BASE_URL ? [WIDGET_BASE_URL] : []),
           WIDGET_SERVER_URL,
           ...customConnectDomains,
         ]),
@@ -176,10 +172,11 @@ export const registerGenericWidgetResources = (
 
       const resourceDomains = Array.from(
         new Set([
-          WIDGET_BASE_URL,
+          ...(WIDGET_BASE_URL ? [WIDGET_BASE_URL] : []),
           WIDGET_SERVER_URL,
           "https://fonts.googleapis.com",
           "https://fonts.gstatic.com",
+          "https://cdn.jsdelivr.net",
           "https://*.basemaps.cartocdn.com",
           "https://basemaps.cartocdn.com",
           "https://*.tile.openstreetmap.org",
@@ -198,18 +195,19 @@ export const registerGenericWidgetResources = (
       return {
         contents: [
           {
-            uri: "ui://generic/widgets.html",
+            uri: uri.href,
 
             mimeType: RESOURCE_MIME_TYPE,
             text: widgetHtml,
             _meta: {
-              "openai/outputTemplate": "ui://generic/widgets.html",
+              "openai/outputTemplate": GENERIC_WIDGET_RESOURCE_URI,
               "openai/widgetAccessible": true,
+              "openai/widgetDescription": "Interactive business records from the connected company's tools. Work items show a compact summary with returned status, priority, assignee and labels; supported edits are available inside the widget. Documents show returned content and explicit operation outcomes. When this widget is visible, do not create a duplicate record card or repeat its summary. Use conversational text for an explicitly requested description, explanation, comparison or report. If the widget is unavailable, summarize the returned business data in text.",
               "openai/toolInvocation/invoking": "Loading...",
               "openai/toolInvocation/invoked": "Loaded",
               ui: {
+                // Host-specific origins are optional; let each host choose its sandbox.
                 prefersBorder: true,
-                domain: WIDGET_SERVER_URL,
                 csp: {
                   connectDomains,
                   resourceDomains,
@@ -234,4 +232,30 @@ export const registerGenericWidgetResources = (
       };
     },
   );
+
+  if (env.isDev) {
+    const aliases = new Set([LEGACY_GENERIC_WIDGET_RESOURCE_URI]);
+    for (const api of company.apis || []) {
+      const savedUri = api.mcpResourceUri;
+      // Only this company's saved generic widget URIs may become aliases.
+      if (
+        typeof savedUri === "string" &&
+        /^ui:\/\/generic\/widgets(?:-[a-zA-Z0-9._-]+)?\.html$/.test(savedUri)
+      ) {
+        aliases.add(savedUri);
+      }
+    }
+    aliases.delete(GENERIC_WIDGET_RESOURCE_URI);
+    for (const alias of aliases) {
+      registerAppResource(
+        server,
+        "Widgets (legacy alias)",
+        alias,
+        {
+          description: "Interactive Widgets visualizer.",
+        },
+        widgetResource.readCallback,
+      );
+    }
+  }
 };

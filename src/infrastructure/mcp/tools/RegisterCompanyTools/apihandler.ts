@@ -444,6 +444,38 @@ const executeApiCall = async (
   }
 };
 
+/**
+ * Guards against a very common registration mistake: the company pastes the
+ * full request path into BOTH the API's base URL and its endpoint
+ * (e.g. baseUrl "https://api.weatherapi.com/v1/forecast.json" and endpoint
+ * "/v1/forecast.json"), which would resolve to
+ * ".../v1/forecast.json/v1/forecast.json". Removes the duplicated overlap —
+ * the endpoint's leading segment(s) that already appear as the base URL's
+ * trailing segment(s) — for every company, whatever product it registered.
+ */
+const dedupeBaseEndpointPath = (basePath: string, endpoint: string): string => {
+  const baseSegs = basePath.split("/").filter(Boolean);
+  const endSegs = endpoint.split("/").filter(Boolean);
+  if (baseSegs.length === 0 || endSegs.length === 0) return endpoint;
+
+  for (
+    let overlap = Math.min(baseSegs.length, endSegs.length);
+    overlap > 0;
+    overlap--
+  ) {
+    const baseTail = baseSegs.slice(-overlap).join("/");
+    const endpointHead = endSegs.slice(0, overlap).join("/");
+    if (baseTail === endpointHead) {
+      const rest = endSegs.slice(overlap);
+      // Return "" (not "/") when nothing is left: a bare "/" resolves to the
+      // domain root and would DROP the base URL's path, while an empty
+      // relative URL resolves to the full baseUrl.
+      return rest.length > 0 ? `/${rest.join("/")}` : "";
+    }
+  }
+  return endpoint;
+};
+
 const buildApiUrl = (api: IApi, input: any): URL => {
   const baseUrl = api.baseUrl.endsWith("/") ? api.baseUrl : `${api.baseUrl}/`;
   // Decode once so path placeholders like {id} (stored percent-encoded as
@@ -453,9 +485,19 @@ const buildApiUrl = (api: IApi, input: any): URL => {
   const endpointTemplate = decodeURIComponent(
     (api.endpoint || "").replace(/^\//, ""),
   );
-  let endpoint = endpointTemplate;
+  let baseBasePath = "";
+  try {
+    baseBasePath = new URL(baseUrl).pathname;
+  } catch {
+    baseBasePath = "";
+  }
+  let endpoint = dedupeBaseEndpointPath(
+    baseBasePath,
+    `/${endpointTemplate}`.replace(/\/+$/, ""),
+  );
   const rawInput = typeof input === "object" && input !== null ? input : {};
   const configuredParams = normalizeConfiguredParameters(api.params);
+  const httpMethod = (api.method || "GET").toUpperCase();
 
   const inputParams =
     rawInput.params && typeof rawInput.params === "object"
@@ -472,23 +514,30 @@ const buildApiUrl = (api: IApi, input: any): URL => {
     const key = cleanParameterKey(parameter.key);
     if (!key) continue;
 
-    let value = resolveParameterValue(parameter, allInputValues);
+    let value = resolveParameterValue(parameter, allInputValues, httpMethod);
     if (value === undefined || value === null || value === "") continue;
 
     // If this is a path parameter and contains spaces, format as slug
-    const isPath = endpointContainsParameter(endpointTemplate, key);
+    const isPath = isPathParam(api, endpointTemplate, key);
     if (isPath && typeof value === "string" && /\s/.test(value)) {
       value = value.trim().replace(/['"]/g, "").replace(/\s+/g, "-");
     }
 
     const encodedValue = encodeURIComponent(String(value));
-    endpoint = endpoint
-      .replace(new RegExp(`\\{${escapeRegExp(key)}\\}`, "gi"), encodedValue)
-      .replace(new RegExp(`:${escapeRegExp(key)}\\b`, "gi"), encodedValue)
-      .replace(
-        new RegExp(`(^|/)${escapeRegExp(key)}(/|$)`, "gi"),
-        (_, p1, p2) => `${p1}${encodedValue}${p2}`,
-      );
+    // Only substitute into the URL path when the parameter is actually a path
+    // parameter (inputFieldMap location or endpoint placeholder match).
+    // Unconditional substitution previously rewrote /search/jql into
+    // /search/project-=-SOFTTECHAI-... when a QUERY param coincidentally
+    // matched a path segment name.
+    if (isPath) {
+      endpoint = endpoint
+        .replace(new RegExp(`\\{${escapeRegExp(key)}\\}`, "gi"), encodedValue)
+        .replace(new RegExp(`:${escapeRegExp(key)}\\b`, "gi"), encodedValue)
+        .replace(
+          new RegExp(`(^|/)${escapeRegExp(key)}(/|$)`, "gi"),
+          (_, p1, p2) => `${p1}${encodedValue}${p2}`,
+        );
+    }
   }
 
   // Widget fallback: the ChatGPT widget always invokes get-by-id style tools
@@ -540,16 +589,21 @@ const buildApiUrl = (api: IApi, input: any): URL => {
     throw new Error(`Missing required path parameter for ${api.name || "API"}`);
   }
 
-  const url = new URL(endpoint, baseUrl);
+  // When the dedupe consumed the whole endpoint, the registered baseUrl
+  // already contains the full request path — resolve against it as-is
+  // (without the appended trailing slash, which many APIs reject).
+  const url = endpoint
+    ? new URL(endpoint, baseUrl)
+    : new URL(api.baseUrl.replace(/\/+$/, ""));
 
   for (const parameter of configuredParams) {
     const key = cleanParameterKey(parameter.key);
     if (!key) continue;
 
-    const isPathParameter = endpointContainsParameter(endpointTemplate, key);
+    const isPathParameter = isPathParam(api, endpointTemplate, key);
     if (isPathParameter) continue;
 
-    const value = resolveParameterValue(parameter, allInputValues);
+    const value = resolveParameterValue(parameter, allInputValues, httpMethod);
     if (value === undefined || value === null || String(value).trim() === "")
       continue;
 
@@ -570,12 +624,13 @@ const buildApiUrl = (api: IApi, input: any): URL => {
       "body",
     ]);
 
+    const consumedAliases = new Set(configuredParams.map((param) => String(param.inputName || "").trim()).filter(Boolean));
     for (const [rawKey, val] of Object.entries(allInputValues)) {
-      if (!rawKey || internalKeys.has(rawKey)) continue;
+      if (!rawKey || internalKeys.has(rawKey) || consumedAliases.has(rawKey)) continue;
       if (rawKey.startsWith("$")) continue;
       const key = cleanParameterKey(rawKey);
       if (!key) continue;
-      if (endpointContainsParameter(endpointTemplate, key)) continue;
+      if (isPathParam(api, endpointTemplate, key)) continue;
       if (url.searchParams.has(key)) continue;
       if (val === undefined || val === null || String(val).trim() === "")
         continue;
@@ -722,13 +777,17 @@ const buildRequestBody = (api: IApi, input: any): Record<string, any> => {
 
   const bodyFields = normalizeConfiguredParameters(api.body);
 
-  const isJiraIssueEndpoint =
-    /((\/rest\/api\/[23]\/issue(\/|$))|(\/issue\/?$))/i.test(api.endpoint || "") &&
-    !api.endpoint?.includes("/comment") &&
-    !api.endpoint?.includes("/transitions") &&
-    !api.endpoint?.includes("/worklog") &&
-    !api.endpoint?.includes("/attachments") &&
-    !api.endpoint?.includes("/assignee");
+  // Jira REQUIRES {"fields": {...}} for BOTH issue creation (POST …/issue)
+  // and updates (PUT …/issue/{idOrKey}) — including partial updates such as a
+  // duedate-only change. Detected by the exact PATH SHAPE (…/issue or
+  // …/issue/{one placeholder}) so sub-resource payloads with their own body
+  // shapes (/comment, /transitions, /worklog, /attachments, /assignee,
+  // /bulk) are never wrapped. Endpoint is stored percent-encoded (%7Bid%7D).
+  const isJiraIssueFieldsEndpoint = /^\/?rest\/api\/[23]\/issue(\/\{[^}]+\})?\/?$/i.test(
+    decodeURIComponent(String(api.endpoint || "")),
+  );
+
+  const method = (api.method || "GET").toUpperCase();
 
   if (bodyFields.length > 0) {
     let body: Record<string, any> = {};
@@ -738,10 +797,14 @@ const buildRequestBody = (api: IApi, input: any): Record<string, any> => {
       if (!key) continue;
 
       const value = coerceJsonValue(
-        resolveParameterValue(field, {
-          ...inputParams,
-          ...rawInput,
-        }),
+        resolveParameterValue(
+          field,
+          {
+            ...inputParams,
+            ...rawInput,
+          },
+          method,
+        ),
       );
 
       if (value !== undefined && value !== null) {
@@ -753,8 +816,13 @@ const buildRequestBody = (api: IApi, input: any): Record<string, any> => {
       }
     }
 
-    // Auto-wrap under "fields: { ... }" for Jira issue creation/updates if fields are unnested
-    if (isJiraIssueEndpoint && !body.fields && (body.summary || body.issuetype || body.project)) {
+    // Auto-wrap under "fields: { ... }" when the endpoint demands Jira's
+    // fields envelope and the configured payload is flat.
+    if (
+      isJiraIssueFieldsEndpoint &&
+      !body.fields &&
+      Object.keys(body).length > 0
+    ) {
       body = { fields: body };
     }
 
@@ -764,7 +832,6 @@ const buildRequestBody = (api: IApi, input: any): Record<string, any> => {
   // Fallback: If no body fields were explicitly configured, pass through the clean input data.
   // For DELETE requests, skip the body entirely unless the API explicitly expects one —
   // most REST DELETE endpoints only need the ID in the URL path.
-  const method = (api.method || "GET").toUpperCase();
   if (method === "DELETE") {
     return {};
   }
@@ -803,7 +870,11 @@ const buildRequestBody = (api: IApi, input: any): Record<string, any> => {
     }
   }
 
-  if (isJiraIssueEndpoint && !fallbackBody.fields && (fallbackBody.summary || fallbackBody.issuetype || fallbackBody.project)) {
+  if (
+    isJiraIssueFieldsEndpoint &&
+    !fallbackBody.fields &&
+    Object.keys(fallbackBody).length > 0
+  ) {
     return { fields: fallbackBody };
   }
 
@@ -830,23 +901,112 @@ const coerceJsonValue = (value: any): any => {
   }
 };
 
-const normalizeConfiguredParameters = (params: any): any[] => {
+/**
+ * Normalizes a company's configured parameter list into `[{ key, value, ... }]`
+ * objects. Handles every storage shape the app has ever produced:
+ *   - proper param objects (inputFieldMap style)
+ *   - single JSON-stringified arrays of params  <- DB persistence quirk:
+ *     params headers are stored as `['[{"key":"..."},...]']` (an array
+ *     containing one JSON string), which previously collapsed every real
+ *     field into a bogus param named after the whole JSON text
+ *   - single stringified param objects
+ *   - "Key: Value" strings (header style)
+ *   - bare key strings (dynamic param without a value)
+ *   - double-wrapped persistence artifacts: ONE entry (e.g. key "param_1")
+ *     whose value is a JSON string of the REAL param array — unwrapped into
+ *     that array's entries
+ * Exported so tool registration normalizes the SAME way the request
+ * executor does (see registercompanyapitools.ts).
+ */
+export const normalizeConfiguredParameters = (params: any): any[] => {
   if (!Array.isArray(params)) return [];
 
-  return params
-    .map((param) => {
-      if (!param) return null;
-      if (typeof param === "object" && param.key) return param;
-      if (typeof param === "string" && param.trim()) {
-        return {
-          key: param.trim(),
-          value: undefined,
-          isDynamic: true,
-        };
+  /**
+   * True only when a parsed value is an array whose every element is a
+   * param-shaped object ({ key, value?, ... }). This distinguishes real param
+   * bundles from legitimate JSON values such as {"name":"High"} or
+   * ["softtech-ai","automation"] — those must stay untouched as values.
+   */
+  const isParamShapedArray = (parsed: unknown): parsed is any[] =>
+    Array.isArray(parsed) &&
+    parsed.length > 0 &&
+    parsed.every(
+      (it) =>
+        it &&
+        typeof it === "object" &&
+        !Array.isArray(it) &&
+        typeof (it as any).key === "string" &&
+        (it as any).key.length > 0,
+    );
+
+  const coerce = (param: any, depth = 0): any[] => {
+    if (!param || depth > 5) return [];
+
+    if (typeof param === "string") {
+      const trimmed = param.trim();
+      if (!trimmed) return [];
+
+      // Stringified JSON array / object
+      if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) {
+            return parsed.flatMap((entry) => coerce(entry, depth + 1));
+          }
+          if (parsed && typeof parsed === "object") return coerce(parsed, depth + 1);
+        } catch {
+          // Not valid JSON — fall through to key/value string handling.
+        }
       }
-      return null;
-    })
-    .filter(Boolean);
+
+      // "Key: Value" string (header / postman style)
+      const separatorIndex = trimmed.indexOf(":");
+      if (separatorIndex > 0) {
+        const key = trimmed.slice(0, separatorIndex).trim();
+        const value = trimmed.slice(separatorIndex + 1).trim();
+        if (key && value) return [{ key, value, isDynamic: false }];
+      }
+
+      // Bare key name — dynamic param without a fixed value
+      return [{ key: trimmed, value: undefined, isDynamic: true }];
+    }
+
+    if (typeof param === "object") {
+      if (param.key || param.inputName) {
+        // Level-2 unwrap: an entry whose value is a JSON string of a param
+        // array is the double-wrapped DB persistence artifact (e.g. key
+        // "param_1"). Unwrap it into the real entries. Legitimate JSON
+        // values (objects like {"name":"High"}, or arrays whose items are
+        // NOT param-shaped like ["softtech-ai"]) pass through untouched.
+        if (typeof param.value === "string" && param.value.trim().startsWith("[")) {
+          try {
+            const parsed = JSON.parse(param.value);
+            if (isParamShapedArray(parsed)) {
+              return parsed.flatMap((entry: any) => coerce(entry, depth + 1));
+            }
+          } catch {
+            // Not valid JSON — treat as a normal string value below.
+          }
+        }
+
+        // Same unwrap for already-materialized nested param arrays.
+        if (isParamShapedArray(param.value)) {
+          return param.value.flatMap((entry: any) => coerce(entry, depth + 1));
+        }
+
+        const normalized: any = { ...param };
+        if (!normalized.key && normalized.inputName) {
+          normalized.key = normalized.inputName;
+        }
+        return [normalized];
+      }
+      return [];
+    }
+
+    return [];
+  };
+
+  return params.flatMap((param) => coerce(param));
 };
 
 const getStaticParameterValues = (params: any[]): Record<string, any> => {
@@ -869,11 +1029,16 @@ const getStaticParameterValues = (params: any[]): Record<string, any> => {
 const resolveParameterValue = (
   parameter: any,
   inputValues: Record<string, any>,
+  method?: string,
 ) => {
   const key = cleanParameterKey(parameter.key);
   if (!key) return undefined;
 
   if (parameter.isDynamic !== false) {
+    const inputName = String(parameter.inputName || "").trim();
+    if (inputName && Object.hasOwn(inputValues, inputName) && inputValues[inputName] !== undefined && inputValues[inputName] !== null && String(inputValues[inputName]).trim() !== "") {
+      return inputValues[inputName];
+    }
     if (
       inputValues[key] !== undefined &&
       inputValues[key] !== null &&
@@ -963,6 +1128,33 @@ const resolveParameterValue = (
     ) {
       return parameter.defaultValue;
     }
+
+    // Shape-default fallback: READ-style calls (GET queries, POST search/list
+    // bodies) may fall back to the stored template value for FILTER/PAGE
+    // parameters the model omitted — e.g. Jira's `fields` list (the API only
+    // returns what it is asked for) and `maxResults`. Never applied to write
+    // methods (PUT/PATCH/DELETE), where a template value would overwrite real
+    // data on partial updates. Skipped when the stored value is just the key
+    // name itself (a registration placeholder, not a value).
+    const upperMethod = String(method || "").toUpperCase();
+    const isReadShape =
+      !upperMethod ||
+      upperMethod === "GET" ||
+      upperMethod === "HEAD" ||
+      upperMethod === "POST";
+    if (
+      isReadShape &&
+      isFilterOrPageParamKey(key) &&
+      parameter.value !== undefined &&
+      parameter.value !== null &&
+      String(parameter.value).trim() !== "" &&
+      String(parameter.value)
+        .toLowerCase()
+        .replace(/[\s_-]/g, "") !==
+        key.toLowerCase().replace(/[\s_-]/g, "")
+    ) {
+      return parameter.value;
+    }
     return undefined;
   }
 
@@ -980,6 +1172,24 @@ const resolveParameterValue = (
   return undefined;
 };
 
+/**
+ * Names whose stored registration value is a READ-DEFAULT (a filter, sort,
+ * page size or response-shape selector), not sample write data. Keyed on name
+ * SHAPE only (separators stripped before matching) — generic for every
+ * company. Write data fields (title, price, status payloads…) never fall
+ * back to template values, so partial updates can never overwrite real
+ * records with registration samples.
+ */
+const isFilterOrPageParamKey = (key: string): boolean => {
+  const normalized = String(key || "")
+    .trim()
+    .replace(/[\s_-]+/g, "")
+    .toLowerCase();
+  return /^(fields?|maxresults|page|pagesize|perpage|limit|skip|offset|sort|sortby|order|orderby|ordering|filter|filters|expand|include|includes|select|groupby|jql|query|q|search|keyword|searchterm|type|types|top|count|range|window)$/.test(
+    normalized,
+  );
+};
+
 const cleanParameterKey = (key: unknown): string => {
   return String(key || "")
     .trim()
@@ -991,9 +1201,53 @@ const cleanParameterKey = (key: unknown): string => {
 const endpointContainsParameter = (endpoint: string, key: string): boolean => {
   return (
     new RegExp(`\\{${escapeRegExp(key)}\\}`, "i").test(endpoint) ||
-    new RegExp(`:${escapeRegExp(key)}\\b`, "i").test(endpoint) ||
-    new RegExp(`(^|/)${escapeRegExp(key)}(/|$)`, "i").test(endpoint)
+    new RegExp(`:${escapeRegExp(key)}\\b`, "i").test(endpoint)
   );
+};
+
+/**
+ * Reads the authoritative location for a parameter from the company's saved
+ * inputFieldMap (written at registration from the real API spec). Returns
+ * "path" / "query" when explicitly known, otherwise undefined.
+ */
+const inputFieldLocation = (api: IApi, key: string): string | undefined => {
+  const map = (api as any).inputFieldMap;
+  if (!Array.isArray(map)) return undefined;
+  const normalized = key.trim().toLowerCase();
+  const entry = map.find(
+    (e: any) => e && String(e.key || "").trim().toLowerCase() === normalized,
+  );
+  const location = String(entry?.location || "").trim().toLowerCase();
+  return location === "path" || location === "query" ? location : undefined;
+};
+
+/**
+ * Path-vs-query discriminator with the saved inputFieldMap as source of truth:
+ * a parameter recorded as a query (or body) field must never be substituted
+ * into the URL path — even when the endpoint coincidentally contains a segment
+ * with the same name (e.g. /rest/api/3/search/jql with a "jql" query param).
+ * Falls back to the segment heuristic for companies without an inputFieldMap.
+ */
+const isPathParam = (api: IApi, endpoint: string, key: string): boolean => {
+  // 1. Explicit template placeholders ({id} / :id) are unambiguous authorial
+  //    intent — they always mark a path parameter, for every company,
+  //    regardless of any saved field map (the map may be missing or
+  //    miscategorized).
+  const hasExplicitPlaceholder =
+    new RegExp(`\\{${escapeRegExp(key)}\\}`, "i").test(endpoint) ||
+    new RegExp(`:${escapeRegExp(key)}\\b`, "i").test(endpoint);
+  if (hasExplicitPlaceholder) return true;
+
+  // 2. Saved inputFieldMap location (written at registration from the real
+  //    API spec) — authoritative for the AMBIGUOUS case: a query/body field
+  //    whose name coincides with an endpoint segment (e.g. /search/jql with
+  //    a "jql" query param) must never be substituted into the URL path.
+  const location = inputFieldLocation(api, key);
+  if (location === "query") return false;
+  if (location === "path") return true;
+
+  // 3. Bare-segment heuristic fallback for companies without an inputFieldMap.
+  return endpointContainsParameter(endpoint, key);
 };
 
 const buildHeaders = async (
@@ -1007,19 +1261,14 @@ const buildHeaders = async (
     Accept: "application/json",
   };
 
-  (api.headers ?? []).forEach((header: any) => {
-    if (typeof header === "string") {
-      const [key, ...rest] = header.split(":");
-      const value = rest.join(":").trim();
-      if (key?.trim() && value) {
-        headers[key.trim()] = value;
-      }
-      return;
-    }
-
-    if (typeof header === "object" && header !== null && header.key) {
-      headers[String(header.key).trim()] = String(header.value ?? "").trim();
-    }
+  // normalizeConfiguredParameters handles the stringified-array header
+  // storage quirk (headers saved as `['[{"key":"..."},...]']`) as well as
+  // proper objects and "Key: Value" strings.
+  normalizeConfiguredParameters(api.headers).forEach((header: any) => {
+    const key = String(header.key || "").trim();
+    const value = String(header.value ?? "").trim();
+    if (!key || !value) return;
+    headers[key] = value;
   });
 
   // 1. Check for dynamic user Bearer token passed from ChatGPT / MCP Client

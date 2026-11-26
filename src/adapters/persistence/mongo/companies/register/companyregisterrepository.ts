@@ -24,6 +24,44 @@ export function createCompanyRepository(): ICompanyRepository {
       }).lean();
     },
 
+    async updatePlanSelectionIfCurrent(companyId, expectedUpdatedAt, updates): Promise<any> {
+      // Null matches both absent and null timestamps on legacy documents. Every
+      // successful write advances the version even when requests share a clock tick.
+      const updatedAt = new Date(Math.max(
+        updates.planSelection.requestedAt.getTime(),
+        (expectedUpdatedAt?.getTime() ?? 0) + 1,
+      ));
+      return await CompanyModel.findOneAndUpdate(
+        { _id: companyId, updatedAt: expectedUpdatedAt ?? null },
+        { $set: { ...updates, updatedAt } },
+        { returnDocument: "after", runValidators: true, timestamps: false },
+      ).lean();
+    },
+
+    async updateApisIfCurrent(companyId: string, expectedUpdatedAt: Date, apis): Promise<any> {
+      return await CompanyModel.findOneAndUpdate(
+        { _id: companyId, updatedAt: expectedUpdatedAt },
+        { $set: { apis, updatedAt: new Date(Math.max(Date.now(), expectedUpdatedAt.getTime() + 1)) } },
+        { returnDocument: "after", runValidators: true, timestamps: false },
+      ).lean();
+    },
+
+    async advanceDashboardOnboarding(companyId: string, step: number): Promise<any> {
+      const done = step >= 4;
+      const update = done
+        ? {
+            $max: { dashboardOnboardingStep: 3 },
+            $set: { isDashboardOnboardingDone: true, onBoarding: false, updatedAt: new Date() },
+          }
+        : {
+            $max: { dashboardOnboardingStep: step },
+            $set: { updatedAt: new Date() },
+          };
+      return await CompanyModel.findByIdAndUpdate(companyId, update, {
+        returnDocument: "after",
+      }).lean();
+    },
+
     async findTopCompanies(limit: number): Promise<any> {
       return await CompanyModel.find({})
         .sort({ totalSpent: -1, createdAt: -1 })

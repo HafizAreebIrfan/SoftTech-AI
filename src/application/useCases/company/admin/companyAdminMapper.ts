@@ -1,33 +1,55 @@
-export function mapCompanyForAdmin(company: any) {
-  const ui = company.uiPreference && typeof company.uiPreference === "object"
-    ? company.uiPreference
-    : company.ui ?? null;
+import { sanitizeCompanyForClient } from "../../../../domain/utils/sanitizeCompanyForClient";
 
+const dateString = (value: unknown): string | null => {
+  const date = value instanceof Date
+    ? value
+    : typeof value === "string" || typeof value === "number"
+      ? new Date(value)
+      : null;
+  return date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+};
+
+export function mapCompanyForAdmin(value: any) {
+  const source = value && typeof value.toObject === "function" ? value.toObject() : value;
+  const company = sanitizeCompanyForClient({
+    ...source,
+    createdAt: dateString(source?.createdAt),
+    updatedAt: dateString(source?.updatedAt),
+    planActivatedAt: dateString(source?.planActivatedAt),
+  });
+  const id = company._id || company.id || null;
+  const apis = Array.isArray(company.apis) ? company.apis : null;
   return {
-    id: company._id,
-    _id: company._id,
-    companyName: company.companyName || "Unknown Company",
-    name: company.companyName || "Unknown Company",
-    owner: company.companyName || company.email || "Unknown Owner",
-    registrationDate: company.createdAt ? new Date(company.createdAt).toISOString() : null,
-    createdAt: company.createdAt ? new Date(company.createdAt).toISOString() : null,
-    plan: company.currentPlan || company.plan || "Basic",
-    currentPlan: company.currentPlan || company.plan || "Basic",
-    status: company.status || "active",
-    actionUrl: `/api/admin/dashboard/${company._id}`,
+    id,
+    _id: id,
+    companyName: company.companyName || null,
+    name: company.companyName || null,
+    owner: company.owner || null,
+    registrationDate: dateString(company.createdAt),
+    createdAt: dateString(company.createdAt),
+    updatedAt: dateString(company.updatedAt),
+    plan: company.currentPlan || null,
+    currentPlan: company.currentPlan || null,
+    planStatus: company.planStatus || null,
+    planSelection: company.planSelection || null,
+    currentBillingPeriod: company.currentBillingPeriod || null,
+    planActivatedAt: dateString(company.planActivatedAt),
+    status: company.status || null,
+    actionUrl: id ? `/api/admin/dashboard/${id}` : null,
     email: company.email || null,
-    industry: company.industry || null,
-    apis: Array.isArray(company.apis) ? company.apis : [],
-    apisCount: Array.isArray(company.apis) ? company.apis.length : 0,
-    apiCount: Array.isArray(company.apis) ? company.apis.length : 0,
-    role: company.role || "company",
-    ui,
+    apis,
+    apisCount: apis ? apis.length : null,
+    apiCount: apis ? apis.length : null,
+    role: company.role || null,
+    ui: company.uiPreference && typeof company.uiPreference === "object" ? company.uiPreference : company.ui || null,
     phone: company.phone || null,
     mcpSlug: company.mcpSlug || null,
-    totalSpent: company.totalSpent ?? 0,
-    onBoarding: company.onBoarding ?? true,
+    totalSpent: typeof company.totalSpent === "number" && Number.isFinite(company.totalSpent) ? company.totalSpent : null,
+    onBoarding: typeof company.onBoarding === "boolean" ? company.onBoarding : null,
     onboardingStep: company.onboardingStep ?? null,
+    signupOnboardingStep: company.signupOnboardingStep ?? null,
+    isSignupOnboardingDone: typeof company.isSignupOnboardingDone === "boolean" ? company.isSignupOnboardingDone : null,
     dashboardOnboardingStep: company.dashboardOnboardingStep ?? null,
-    isDashboardOnboardingDone: company.isDashboardOnboardingDone ?? false,
+    isDashboardOnboardingDone: typeof company.isDashboardOnboardingDone === "boolean" ? company.isDashboardOnboardingDone : null,
   };
 }

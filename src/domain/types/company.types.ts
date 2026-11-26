@@ -1,4 +1,21 @@
 import { ApiParam } from "./apiparam.types";
+import type { BillingPeriod, PlanName, PlanSelectionStatus } from "../plans/planCatalog";
+
+export interface CompanyBillingContact {
+  name: string;
+  email: string;
+  company?: string;
+}
+
+/** One bounded, latest request; this is not a payment or subscription record. */
+export interface CompanyPlanSelection {
+  plan: PlanName;
+  billingPeriod: BillingPeriod;
+  status: PlanSelectionStatus;
+  requestedAt: Date;
+  idempotencyKey: string;
+  billingContact?: CompanyBillingContact;
+}
 
 export interface IOAuth {
   authorizationUrl?: string;
@@ -88,7 +105,6 @@ export interface ICompany {
   role?: "admin" | "company" | "user";
   companyName: string;
   mcpSlug?: string;
-  industry: string;
   email: string;
   password?: string;
   phone?: string;
@@ -106,6 +122,11 @@ export interface ICompany {
   status?: CompanyStatus | string;
   plan?: string;
   currentPlan?: string | null;
+  /** Absent on legacy rows: currentPlan alone does not establish an active plan. */
+  planStatus?: "active" | "inactive";
+  currentBillingPeriod?: BillingPeriod;
+  planActivatedAt?: Date;
+  planSelection?: CompanyPlanSelection;
   totalSpent?: number;
   passwordResetOTP?: string;
   passwordResetOTPExpires?: Date;

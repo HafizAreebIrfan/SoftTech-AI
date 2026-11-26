@@ -8,7 +8,7 @@ export const AIPrompt = ({
   sampleJson: string;
 }) => {
   return `You are an API response schema analyzer.
-Analyze the following raw API response sample from an API named "${options?.apiName}" (Endpoint: "${options?.endpoint}", Industry: "${options?.industry}").
+Analyze the following raw API response sample from an API named "${options?.apiName}" (Endpoint: "${options?.endpoint}").
 
 Your job is to identify the business entity, a clear MCP tool description for LLMs, and every meaningful field returned by the API.
 Return a JSON object matching this EXACT schema structure:

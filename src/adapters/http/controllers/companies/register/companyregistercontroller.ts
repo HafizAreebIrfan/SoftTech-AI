@@ -14,6 +14,8 @@ import {
   createRefreshToken,
 } from "../../../../../infrastructure/middlewares/AuthMiddleware/authmiddleware";
 import { getAILogs } from "../../../../../infrastructure/mcp/schema_analyzer/ailogsgenerator";
+import { sanitizeCompanyForClient } from "../../../../../domain/utils/sanitizeCompanyForClient";
+import { advanceDashboardOnboarding } from "../../../../../application/useCases/company/onboarding/advanceDashboardOnboarding";
 
 const companyRepository = createCompanyRepository();
 
@@ -30,10 +32,7 @@ export async function registerCompanyInfoController(
     res.cookie("jwt", token, authCookieOptions);
     res.cookie("refreshToken", refreshToken, refreshCookieOptions);
 
-    const safeResult =
-      typeof (result as any).toObject === "function"
-        ? (result as any).toObject()
-        : result;
+    const safeResult = sanitizeCompanyForClient(result);
 
     res.status(200).json({
       success: true,
@@ -96,7 +95,7 @@ export async function saveCompanyApiDetailsController(
     res.status(200).json({
       success: true,
       message: "API details saved successfully",
-      data: result,
+      data: result ? sanitizeCompanyForClient(result) : result,
     });
   } catch (error) {
     next(error);
@@ -118,7 +117,7 @@ export async function updateCompanyApiUiSettingsController(
     res.status(200).json({
       success: true,
       message: "API UI settings updated successfully",
-      data: result,
+      data: result ? sanitizeCompanyForClient(result) : result,
     });
   } catch (error) {
     next(error);
@@ -178,7 +177,7 @@ export async function saveCompanyUiSelectionController(
     res.status(200).json({
       success: true,
       message: "UI selection saved successfully",
-      data: result,
+      data: result ? sanitizeCompanyForClient(result) : result,
       token: logintoken,
     });
   } catch (error) {
@@ -223,7 +222,7 @@ export async function analyzeSingleApiController(
     res.status(200).json({
       success: true,
       message: `API #${apiIndex + 1} analyzed successfully with AI`,
-      data: result,
+      data: result ? sanitizeCompanyForClient(result) : result,
     });
   } catch (error) {
     next(error);
@@ -241,10 +240,7 @@ export async function getCompanyController(
       res.status(404).json({ success: false, error: "Company not found" });
       return;
     }
-    const sanitized: any = typeof (company as any).toObject === "function" ? (company as any).toObject() : { ...company };
-    delete sanitized.password;
-    delete sanitized.passwordResetOTP;
-    delete sanitized.passwordResetOTPExpires;
+    const sanitized: any = sanitizeCompanyForClient(company);
     res.status(200).json({ success: true, data: sanitized });
   } catch (error) {
     next(error);
@@ -276,16 +272,17 @@ export async function updateCompanyApisController(
       return;
     }
 
-    const updated = await companyRepository.update(companyId, {
+    const updated = await saveCompanyApiDetails(companyRepository, companyId, {
+      ...req.body,
       apis,
-      ...(googleMapsApiKey !== undefined ? { googleMapsApiKey } : {}),
-      updatedAt: new Date(),
+      googleMapsApiKey:
+        req.body.googleMapsApiKey ?? req.body.MapsApiKey ?? googleMapsApiKey,
     });
 
     res.status(200).json({
       success: true,
       message: "API details updated successfully",
-      data: updated,
+      data: updated ? sanitizeCompanyForClient(updated) : updated,
     });
   } catch (error) {
     next(error);
@@ -310,54 +307,22 @@ export async function updateCompanyOnboardingStepController(
     }
 
     const stepNumber = Number(step);
-    if (!Number.isFinite(stepNumber) || stepNumber < 1 || stepNumber > 10) {
-      res.status(422).json({
-        success: false,
-        message: "Invalid onboarding step. Must be a number between 1 and 10.",
+    try {
+      const progress = await advanceDashboardOnboarding(
+        companyRepository,
+        companyId,
+        stepNumber,
+      );
+      res.status(200).json({
+        success: true,
+        message: `Onboarding step saved (${stepNumber}).`,
+        data: progress,
       });
-      return;
+    } catch (error: any) {
+      const message = String(error?.message || "Could not save onboarding progress");
+      const status = /not found/i.test(message) ? 404 : /between 1 and 4|required/i.test(message) ? 422 : 500;
+      res.status(status).json({ success: false, message });
     }
-
-    const existingCompany = await companyRepository.findById(companyId);
-    if (!existingCompany) {
-      res.status(404).json({
-        success: false,
-        message: "Company not found. Please complete signup first.",
-      });
-      return;
-    }
-
-    // The onboarding-step endpoint tracks the DASHBOARD onboarding
-    // (MCP -> Plans -> Deploy). Canonical shape:
-    //   step >= 4  -> dashboardOnboardingStep stays 3 + isDashboardOnboardingDone
-    //   step < 4   -> dashboardOnboardingStep = step (current unlocked step)
-    // The legacy `onboardingStep` field belongs to the signup phase (1
-    // registered / 2 APIs / 3 UI selection) and must not be overwritten here.
-    const dashboardDone = stepNumber >= 4;
-    const clampedStep = dashboardDone ? 3 : stepNumber;
-
-    const update: Record<string, unknown> = {
-      dashboardOnboardingStep: clampedStep,
-      updatedAt: new Date(),
-    };
-    if (dashboardDone) {
-      update.isDashboardOnboardingDone = true;
-      // Fully onboarded companies are no longer "onboarding" for admin stats.
-      update.onBoarding = false;
-    }
-
-    const updated = await companyRepository.update(companyId, update);
-
-    res.status(200).json({
-      success: true,
-      message: `Onboarding step saved (${stepNumber}).`,
-      data: updated
-        ? {
-            dashboardOnboardingStep: (updated as any).dashboardOnboardingStep,
-            isDashboardOnboardingDone: (updated as any).isDashboardOnboardingDone,
-          }
-        : null,
-    });
   } catch (error) {
     next(error);
   }

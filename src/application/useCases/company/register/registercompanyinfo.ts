@@ -3,17 +3,16 @@ import { ICompany } from "../../../../domain/types/company.types";
 import { createCompanyRepositoryPort, ICompanyRepository } from "../../../ports/companies/register/companyregisterrepository";
 
 export async function registerCompanyInfo(companyRepository: ICompanyRepository, payload: any): Promise<ICompany> {
-  const { companyName, industry, email, password, phone, mcpSlug } = payload;
+  const { companyName, email, password, phone, mcpSlug } = payload;
   const repo = createCompanyRepositoryPort(companyRepository);
 
-  if (!companyName || !industry || !email || !password) {
-    throw new Error("companyName, industry, email and password are required");
+  if (!companyName || !email || !password) {
+    throw new Error("companyName, email and password are required");
   }
 
   const company = createCompany({
     companyName,
     mcpSlug,
-    industry,
     email,
     password,
     phone,

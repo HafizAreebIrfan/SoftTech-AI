@@ -1,11 +1,13 @@
 import express, { Response } from "express";
 import { requireAdmin, AuthenticatedRequest } from "../../../../infrastructure/middlewares/AuthMiddleware/authmiddleware";
 import { CompanyModel } from "../../../persistence/models/companies/register/companyinfo";
+import { updateCompanyStatusController } from "../../controllers/admin/companyStatusController";
 
 export const adminRoutes = express.Router();
 
 // Apply requireAdmin to all routes in this router
 adminRoutes.use(requireAdmin);
+adminRoutes.post("/companies/:companyId/status", updateCompanyStatusController);
 
 // GET /api/admin/me - Verify current admin session
 adminRoutes.get("/me", async (req: AuthenticatedRequest, res: Response): Promise<any> => {
@@ -21,7 +23,6 @@ adminRoutes.get("/companies", async (req: AuthenticatedRequest, res: Response): 
     const companies = await CompanyModel.find({}, {
       companyName: 1,
       email: 1,
-      industry: 1,
       role: 1,
       status: 1,
       onboardingStep: 1,

@@ -4,7 +4,7 @@
   "description": "",
   "main": "dist/infrastructure/server/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs",
     "build": "tsc",
     "start": "node dist/infrastructure/server/server.js",
     "dev": "nodemon --exec ts-node src/infrastructure/server/server.ts",
@@ -22,12 +22,14 @@
     "express": "^5.2.1",
     "express-jwt": "^8.5.1",
     "express-rate-limit": "^8.7.0",
+    "fflate": "^0.8.3",
     "helmet": "^8.2.0",
     "http": "^0.0.1-security",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.6.2",
     "nodemailer": "^6.9.4",
     "nodemon": "^3.1.14",
+    "pngjs": "^7.0.0",
     "socket.io": "^4.8.3",
     "zod": "^4.4.3"
   },
@@ -38,6 +40,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^25.9.5",
+    "@types/pngjs": "^6.0.5",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3"
   },

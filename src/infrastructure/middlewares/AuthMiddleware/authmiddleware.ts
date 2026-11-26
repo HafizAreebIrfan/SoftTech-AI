@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "../../config/env";
 import { CompanyModel } from "../../../adapters/persistence/models/companies/register/companyinfo";
+import { sanitizeCompanyForClient } from "../../../domain/utils/sanitizeCompanyForClient";
 
 export const ACCESS_TOKEN_MAX_AGE = 7 * 24 * 60 * 60; // 7 days in seconds (604800s)
 export const REFRESH_TOKEN_MAX_AGE = 60 * 24 * 60 * 60; // 60 days in seconds (5184000s)
@@ -175,10 +176,7 @@ export const GetrequireAuth = async (
       res.cookie("refreshToken", refreshToken, refreshCookieOptions);
     }
 
-    const userObj: any = user.toObject();
-    delete userObj.password;
-    delete userObj.passwordResetOTP;
-    delete userObj.passwordResetOTPExpires;
+    const userObj: any = sanitizeCompanyForClient(user);
     userObj.role = userRole;
 
     await applyOnboardingMigration(userObj);
@@ -204,10 +202,7 @@ export const PostrequireAuth = async (
     res.cookie("jwt", logintoken, authCookieOptions);
     res.cookie("refreshToken", refreshToken, refreshCookieOptions);
 
-    const userObj: any = user.toObject();
-    delete userObj.password;
-    delete userObj.passwordResetOTP;
-    delete userObj.passwordResetOTPExpires;
+    const userObj: any = sanitizeCompanyForClient(user);
     userObj.role = userRole;
 
     await applyOnboardingMigration(userObj);
@@ -251,10 +246,7 @@ export const RefreshTokenHandler = async (
     res.cookie("jwt", newAccessToken, authCookieOptions);
     res.cookie("refreshToken", newRefreshToken, refreshCookieOptions);
 
-    const userObj: any = user.toObject();
-    delete userObj.password;
-    delete userObj.passwordResetOTP;
-    delete userObj.passwordResetOTPExpires;
+    const userObj: any = sanitizeCompanyForClient(user);
     userObj.role = userRole;
 
     await applyOnboardingMigration(userObj);

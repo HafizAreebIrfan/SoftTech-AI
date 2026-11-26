@@ -1,6 +1,7 @@
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ICompany } from "../../../../domain/types/company.types";
+import { resolveApiUiPreferences } from "../../../../domain/utils/apiUiPreferences";
 import { genericWidgetOutputSchema } from "../../Schemas/OutputSchema/genericwidgetoutputschema";
 import {
   normalizeApiResponseToWidget,
@@ -12,14 +13,20 @@ import { buildCustomMcpInputSchema } from "../../Schemas/InputSchema/genericwidg
 import { formatCheckoutToolResult } from "../CheckoutHandle/index";
 import { mcpRequestContext } from "../../../../adapters/http/controllers/mcp/mcptransportlayer";
 import { generateMcpDescription } from "./mcpDescriptionGenerator";
+import { resolveGenericWidgetResourceUri } from "../../resources/GenericWidget/genericWidgetResource";
+import { buildRecordEditContract, buildRecordIdentifiers } from "../DynamicDomain/recordEditContract";
+import { buildDocumentEditContract } from "../DynamicDomain/documentEditContract";
+import { analyticsMetrics, isAnalyticsResult } from "../DynamicDomain/analyticsSemantics";
+import { inferSemanticKind } from "../DynamicDomain/recordSemantics";
 
 // We will extract the HTTP and execution logic into this new file in the next step
 import {
   callRegisteredApi,
   isUserAuthRequiredNotice,
+  normalizeConfiguredParameters,
   sanitizeResponseBody,
 } from "./apihandler";
-import { SearchRecoveryInfo, STOPWORDS, toggleNumber } from "./searchrecovery";
+import { SearchRecoveryInfo, STOPWORDS, toggleNumber, isEmptyResult } from "./searchrecovery";
 
 /**
  * Entity-agnostic extraction of the primary record array from normalized
@@ -37,6 +44,7 @@ const getRecordsArray = (
   if (data === null || data === undefined) return null;
   if (Array.isArray(data)) return { array: data };
   if (typeof data !== "object") return null;
+  if (inferSemanticKind(data, widgetContent?.collection?.fields || [])) return null;
 
   // (a) analyzer-declared data path — leaf segment as a top-level array key
   const dataPath = String(widgetContent?.collection?.dataPath || "").trim();
@@ -89,16 +97,88 @@ const stripInternalWidgetKeys = (val: any): any => {
  * structuredContent. Unwraps common collection wrappers via getRecordsArray;
  * a single-record or scalar payload is returned as-is.
  */
+/**
+ * Extracts upstream, field-level validation details from a 4xx error response
+ * body (e.g. Jira's {"errors":{"duedate":"…"}, "errorMessages":[…]} or the
+ * flat {"message": "…"} convention). These flow into the tool's text so the
+ * calling model can self-correct within one turn instead of flailing across
+ * tools on a generic "failed with status 400". Shape-keyed on common REST
+ * error conventions — generic for every company — and length-capped.
+ */
+const extractUpstreamFieldErrors = (
+  responseBody: string | undefined,
+): string | undefined => {
+  if (!responseBody || !responseBody.trim()) return undefined;
+  let parsed: any;
+  try {
+    parsed = JSON.parse(responseBody);
+  } catch {
+    return undefined; // non-JSON error bodies (HTML error pages etc.)
+  }
+  if (!parsed || typeof parsed !== "object") return undefined;
+
+  const parts: string[] = [];
+
+  // Shape 1: {"errors": {"field": "message"}} — field-level validation
+  if (
+    parsed.errors &&
+    typeof parsed.errors === "object" &&
+    !Array.isArray(parsed.errors)
+  ) {
+    for (const [field, message] of Object.entries(parsed.errors)) {
+      const msg = String(message ?? "").trim();
+      if (msg) parts.push(`${field}: ${msg}`);
+    }
+  }
+
+  // Shape 2: {"errorMessages": ["..."]} (Atlassian) / {"errors": ["..."]}
+  const errorLists = [
+    parsed.errorMessages,
+    Array.isArray(parsed.errors) ? parsed.errors : undefined,
+  ];
+  for (const list of errorLists) {
+    if (Array.isArray(list)) {
+      for (const item of list) {
+        const msg = String(item ?? "").trim();
+        if (msg) parts.push(msg);
+      }
+    }
+  }
+
+  // Shape 3: flat description conventions
+  if (parts.length === 0) {
+    for (const key of ["message", "detail", "error_description", "error"]) {
+      const msg = typeof parsed[key] === "string" ? String(parsed[key]).trim() : "";
+      if (msg) {
+        parts.push(msg);
+        break;
+      }
+    }
+  }
+
+  if (parts.length === 0) return undefined;
+  const joined = parts.join(" | ");
+  return joined.length > 400 ? `${joined.slice(0, 400)}…` : joined;
+};
+
 export const extractCleanData = (widgetContent: any): any => {
   const found = getRecordsArray(widgetContent);
   const raw = found ? found.array : widgetContent?.data;
   return stripInternalWidgetKeys(raw);
 };
 
+const uiPreferenceRefreshers = new WeakMap<McpServer, Array<(company: ICompany) => void>>();
+
+export const refreshCompanyToolUiPreferences = (server: McpServer, company: ICompany) => {
+  for (const refresh of uiPreferenceRefreshers.get(server) || []) refresh(company);
+};
+
 export const registerCompanyApiTools = (
   server: McpServer,
   company: ICompany,
 ) => {
+  const refreshers: Array<(company: ICompany) => void> = [];
+  uiPreferenceRefreshers.set(server, refreshers);
   const apis = company.apis ?? [];
   const companyId = String((company as any)._id || company.companyName || "");
 
@@ -130,18 +210,47 @@ export const registerCompanyApiTools = (
     const apiId = String((api as any)._id || api.name || `api_${index + 1}`);
     const toolName = apiToolNames[index];
 
-    const actionTools = resolveActionTools(api, toolDirectory);
+    const actionTools = { ...resolveActionTools(api, toolDirectory) };
+    const currentRoute = recordRouteFor(api);
+    const matchingUpdates = apis.map((candidate, index) => ({ api: candidate, index, route: recordRouteFor(candidate) })).filter((candidate) =>
+      ["PUT", "PATCH"].includes(String(candidate.api.method).toUpperCase()) && candidate.route?.endsWith("/{}") &&
+      (candidate.route === currentRoute || candidate.route.replace(/\/\{\}$/, "") === currentRoute));
+    if (matchingUpdates.length === 1) {
+      const update = matchingUpdates[0];
+      const matchingReads = apis.map((candidate, index) => ({ api: candidate, index })).filter((candidate) => String(candidate.api.method).toUpperCase() === "GET" && recordRouteFor(candidate.api) === update.route);
+      const refresh = matchingReads.length === 1 ? { api: matchingReads[0].api, tool: apiToolNames[matchingReads[0].index] } : undefined;
+      const documentEdit = buildDocumentEditContract(update.api, refresh);
+      if (documentEdit) {
+        actionTools.update = apiToolNames[update.index];
+        actionTools.updateDocumentEdit = documentEdit;
+        if (refresh) actionTools.detail = refresh.tool;
+      }
+    }
+    if (actionTools.detail) {
+      const detailIndex = apiToolNames.indexOf(actionTools.detail);
+      if (detailIndex >= 0) actionTools.detailIdentifiers = buildRecordIdentifiers(apis[detailIndex]);
+    }
     const isLocationTool = isLocationEntity(api.apiSchema?.entity as string | undefined, api.name, api.endpoint);
 
+    // api.params / api.body / api.headers arrive in several storage shapes
+    // (including arrays containing a JSON-stringified param array — the DB
+    // persistence quirk). They MUST be normalized before schema building:
+    // otherwise every real configured field is dropped and tools fall back
+    // to only the boilerplate context fields. The exact same normalizer is
+    // used by apihandler at execution time, so the advertised inputSchema
+    // and the request executor always agree.
     const configuredInputFields = [
-      ...(Array.isArray(api.params) ? api.params : []),
-      ...(Array.isArray(api.body) ? api.body : []),
+      ...normalizeConfiguredParameters(api.params),
+      ...normalizeConfiguredParameters(api.body),
     ];
 
-    const customInputSchema = buildCustomMcpInputSchema(configuredInputFields);
+    const customInputSchema = buildCustomMcpInputSchema(configuredInputFields, {
+      endpoint: api.endpoint,
+      method: api.method,
+    });
 
     const toolDescription = generateMcpDescription(api, company);
-    const resourceUri = api.mcpResourceUri;
+    const resourceUri = resolveGenericWidgetResourceUri(api.mcpResourceUri);
 
     const method = (api.method || "GET").toUpperCase();
     let readOnlyHint = false;
@@ -196,17 +305,9 @@ export const registerCompanyApiTools = (
         }
       : undefined;
 
-    const isWidgetEnabled =
-      api.isWidgetEnabled !== undefined
-        ? Boolean(api.isWidgetEnabled)
-        : (api as any).uiConfig?.uiEnabled !== false;
-
-    const isMapViewEnabled =
-      api.isMapViewEnabled !== undefined
-        ? Boolean(api.isMapViewEnabled)
-        : Boolean((api as any).uiConfig?.mapEnabled);
-
-    const isAppTool = isWidgetEnabled || isMapViewEnabled;
+    let { isWidgetEnabled, isMapViewEnabled } = resolveApiUiPreferences(api);
+    let uiRevision = 0;
+    const isAppTool = isWidgetEnabled;
 
     const toolHandler = async (input: any, extra: any) => {
         try {
@@ -214,11 +315,13 @@ export const registerCompanyApiTools = (
           const req = extra?.req || store?.req;
           const authHeader = store?.authHeader || req?.headers?.authorization;
 
-          console.log(`[MCP Tool Invocation] → Executing "${toolName}" (${api.name || apiId}) for "${company.companyName}"`, {
+          console.log(`[MCP Tool Invocation]`, {
+            toolName,
+            apiName: api.name || apiId,
+            company: company.companyName,
             hasAuthHeader: Boolean(authHeader),
-            authHeaderPreview: authHeader ? `${authHeader.substring(0, 18)}...` : "NONE",
-            sessionId: store?.sessionId || extra?.sessionId || "(none)",
-            inputArgs: input,
+            hasSession: Boolean(store?.sessionId || extra?.sessionId),
+            argumentKeys: input && typeof input === "object" ? Object.keys(input) : [],
           });
 
           const recovery: SearchRecoveryInfo = {};
@@ -232,6 +335,38 @@ export const registerCompanyApiTools = (
             req,
             recovery,
           );
+
+          // Write operations (POST/PUT/PATCH/DELETE) succeed the moment the
+          // upstream API answers 2xx — even when the body is empty (Jira
+          // returns 204 No Content for updates/deletes). An empty write
+          // result is a SUCCESS, not "no records found": without this branch
+          // it would fall through to the widget flow and surface the wrong
+          // "No <entity> found matching the search criteria" copy. Generic:
+          // keyed on HTTP method + empty result, never on company/entity.
+          if (
+            (method === "POST" ||
+              method === "PUT" ||
+              method === "PATCH" ||
+              method === "DELETE") &&
+            isEmptyResult(rawResponse)
+          ) {
+            console.log(
+              `[MCP Tool Response] "${toolName}" is a write op whose API confirmed the change with an empty body — returning success text instead of the no-records path.`,
+            );
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text: `"${api.name || "The requested operation"}" completed successfully via ${company.companyName}. The API confirmed the change with a success response (empty body — normal for updates and deletes). Verify with a corresponding read/lookup tool if you need to confirm the new state.`,
+                },
+              ],
+              structuredContent: {
+                title: String(api.name || "Operation"),
+                data: null,
+                total: 0,
+              },
+            };
+          }
 
           // 1. Handle Auth Requirement Widget
           if (isUserAuthRequiredNotice(rawResponse)) {
@@ -249,6 +384,8 @@ export const registerCompanyApiTools = (
               method,
               undefined,
               true,
+              isWidgetEnabled,
+              { mapEnabled: isMapViewEnabled },
             );
           }
 
@@ -315,11 +452,19 @@ export const registerCompanyApiTools = (
             console.log(
               `[MCP Tool Response] "${toolName}" is a helper tool — returning text-only (no widget).`,
             );
+            const helperData =
+              (processedResponse as any)?.data ?? processedResponse ?? null;
             return {
-              content: [{ type: "text" as const, text: `${api.name || toolName} result received.` }],
+              content: [
+                {
+                  type: "text" as const,
+                  text: `${api.name || toolName} result received.` +
+                    buildDataContentText(helperData),
+                },
+              ],
               structuredContent: {
                 title: String(api.name || toolName),
-                data: (processedResponse as any)?.data ?? processedResponse ?? null,
+                data: helperData,
                 total: 0,
               },
             };
@@ -330,7 +475,6 @@ export const registerCompanyApiTools = (
             api.name || `API ${index + 1}`,
             processedResponse,
             company.uiPreference?.layout,
-            company.industry,
             api.apiSchema as any,
             api.params ?? [],
             effectiveAudience as any,
@@ -343,15 +487,23 @@ export const registerCompanyApiTools = (
             (api as any).webCheckoutUrl,
             toolName,
             input,
-            (api as any).streamUrl,
+            api.isRealtimeApi === true ? api.streamUrl : undefined,
             checkoutLinks,
           );
 
           // Classify tool purpose from HTTP method + endpoint shape + response
           // data. This drives the frontend's layout routing and commerce guard.
-          const toolPurpose = classifyToolPurpose(api, processedResponse);
+          const wantsAnalytics = /\b(stats?|statistics|analytics|total sales|total revenue|chart|graph|breakdown|summary)\b/i.test(`${userRawPrompt || ""} ${inferredIntent || ""}`);
+          const toolPurpose = wantsAnalytics && (widgetContent.collection?.metrics?.length || 0) > 1 ? "analytics" : classifyToolPurpose(api, processedResponse);
           if (widgetContent.collection) {
-            widgetContent.collection.purpose = toolPurpose;
+            if (widgetContent.collection.purpose !== "work-item" && widgetContent.collection.purpose !== "document") {
+              widgetContent.collection.purpose = toolPurpose;
+              if (toolPurpose === "analytics") {
+                widgetContent.collection.layout = "dashboard";
+                const metrics = analyticsMetrics(processedResponse, (api.apiSchema?.fields || widgetContent.collection.fields || []) as any);
+                if (metrics.length && (isAnalyticsResult(processedResponse) || !widgetContent.collection.metrics?.length)) widgetContent.collection.metrics = metrics;
+              }
+            }
           }
 
           let locationSummary: string | undefined;
@@ -516,40 +668,9 @@ export const registerCompanyApiTools = (
           const sessionKey = store?.sessionId || extra?.sessionId || companyId;
           const signature = getWidgetDataSignature(widgetContent);
 
-          if (signature && isDuplicateWidget(sessionKey, `${toolName}:${signature}`)) {
-            console.log(
-              `[MCP Tool Response] Suppressed duplicate widget for "${toolName}" — already displayed in session ${sessionKey}.`
-            );
-            const cleanData = extractCleanData(widgetContent);
-            return {
-              content: [
-                {
-                  type: "text" as const,
-                  text: `The matching ${entityLabel} from ${company.companyName} are already displayed in the widget above.`,
-                },
-              ],
-              structuredContent: {
-                title: String(widgetContent.title || api.name || "Results"),
-                data: cleanData,
-                total:
-                  typeof widgetContent.collection?.total === "number"
-                    ? widgetContent.collection.total
-                    : Array.isArray(cleanData)
-                      ? cleanData.length
-                      : 1,
-              },
-            };
+          if (isWidgetEnabled && signature && isDuplicateWidget(sessionKey, `${toolName}:${uiRevision}:${signature}`)) {
+            return buildMcpSuccessResult(widgetContent, api.name || `API ${index + 1}`, company, resourceUri, method, finalSummary, false, isWidgetEnabled, { mapEnabled: isMapViewEnabled });
           }
-
-          const isWidgetEnabled =
-            api.isWidgetEnabled !== undefined
-              ? api.isWidgetEnabled
-              : (api as any).uiConfig?.uiEnabled !== false;
-
-          const isMapViewEnabled =
-            api.isMapViewEnabled !== undefined
-              ? api.isMapViewEnabled
-              : Boolean((api as any).uiConfig?.mapEnabled);
 
           return buildMcpSuccessResult(
             widgetContent,
@@ -579,6 +700,8 @@ export const registerCompanyApiTools = (
               method,
               undefined,
               true,
+              isWidgetEnabled,
+              { mapEnabled: isMapViewEnabled },
             );
           }
 
@@ -600,11 +723,24 @@ export const registerCompanyApiTools = (
             api.name || "service",
           );
 
+          // Surface upstream field-level errors (Fix 5): the raw 4xx body's
+          // field diagnostics are what lets the model fix its own payload in
+          // one turn, instead of retrying blind against a generic message.
+          const upstreamDetail = extractUpstreamFieldErrors(
+            error?.responseBody,
+          );
+
           // Fail-safe: on a genuine service failure, return a TEXT-ONLY result
           // with no structuredContent and no widget template. With nothing to
           // render, the host hides the widget and shows this text instead of a
           // broken/empty UI (Apps SDK: "with none, there's nothing to render").
-          const errorText = [translation.userMessage, translation.actionSuggestion]
+          const errorText = [
+            translation.userMessage,
+            upstreamDetail
+              ? `The upstream API reported: ${upstreamDetail}. Correct the reported field/problem and retry the same call with corrected inputs.`
+              : "",
+            translation.actionSuggestion,
+          ]
             .filter(Boolean)
             .join(" ");
 
@@ -626,49 +762,40 @@ export const registerCompanyApiTools = (
         }
       };
 
-      if (isAppTool) {
-        registerAppTool(
-          server,
-          toolName,
-          {
-            title: api.name || `API ${index + 1}`,
-            description: toolDescription,
-            inputSchema: customInputSchema,
-            outputSchema: genericWidgetOutputSchema,
-            securitySchemes,
-            annotations: {
-              readOnlyHint,
-              destructiveHint,
-            },
-            _meta: {
-              ui: {
-                resourceUri,
-              },
-              "openai/outputTemplate": resourceUri,
-              "openai/widgetAccessible": true,
-              "openai/toolInvocation/invoking": `Preparing ${api.name || "widget"}...`,
-              "openai/toolInvocation/invoked": "Loaded",
-            },
-          } as any,
-          toolHandler,
+      const appMetadata = {
+        ui: { resourceUri },
+        "ui/resourceUri": resourceUri,
+        "openai/outputTemplate": resourceUri,
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": `Preparing ${api.name || "widget"}...`,
+        "openai/toolInvocation/invoked": "Loaded",
+      };
+      const toolConfig = {
+        title: api.name || `API ${index + 1}`,
+        description: toolDescription,
+        inputSchema: customInputSchema,
+        outputSchema: genericWidgetOutputSchema,
+        securitySchemes,
+        annotations: { readOnlyHint, destructiveHint },
+      };
+      const registeredTool = isAppTool
+        ? registerAppTool(server, toolName, { ...toolConfig, _meta: appMetadata } as any, toolHandler)
+        : server.registerTool(toolName, toolConfig as any, toolHandler);
+
+      refreshers.push((updatedCompany) => {
+        const updatedApi = updatedCompany.apis?.find((entry: any) =>
+          (api.mcpToolName && entry.mcpToolName === api.mcpToolName) ||
+          (entry.endpoint === api.endpoint && entry.method === api.method),
         );
-      } else {
-        server.registerTool(
-          toolName,
-          {
-            title: api.name || `API ${index + 1}`,
-            description: toolDescription,
-            inputSchema: customInputSchema,
-            outputSchema: genericWidgetOutputSchema,
-            securitySchemes,
-            annotations: {
-              readOnlyHint,
-              destructiveHint,
-            },
-          } as any,
-          toolHandler,
-        );
-      }
+        const next = resolveApiUiPreferences(updatedApi || { isWidgetEnabled: false });
+        const changed = next.isWidgetEnabled !== isWidgetEnabled;
+        isWidgetEnabled = next.isWidgetEnabled;
+        isMapViewEnabled = next.isMapViewEnabled;
+        if (changed) {
+          uiRevision++;
+          registeredTool.update({ _meta: isWidgetEnabled ? appMetadata : {} });
+        }
+      });
     });
   };
 
@@ -687,7 +814,6 @@ const buildAuthWidget = (
     connectUrl,
   },
   layout: company.uiPreference?.layout ?? "dashboard",
-  industry: company.industry ?? "general",
   blocks: [
     {
       type: "keyValue",
@@ -706,6 +832,50 @@ const buildAuthWidget = (
     generatedAt: new Date().toISOString(),
   },
 });
+
+/**
+ * DUAL-CHANNEL RESULT TEXT — text-only MCP clients (Claude, Cursor,
+ * ChatGPT without widget rendering …) read ONLY `content[].text`, while
+ * ChatGPT app-connector widgets read `structuredContent`/`_meta`. A status
+ * label alone in content made every tool answer
+ * "results retrieved successfully" with zero usable records on those
+ * clients. Every success result therefore carries the real business data
+ * as JSON text in BOTH channels. The data text is capped: at most
+ * MCP_TEXT_RECORD_CAP records (arrays) and MCP_TEXT_CHARS_CAP characters,
+ * so large catalogs stay inside a sane token budget. Generic: operates on
+ * whatever the tool returned — never on entity/company names.
+ */
+const MCP_TEXT_RECORD_CAP = 50;
+const MCP_TEXT_CHARS_CAP = 12000;
+
+const buildDataContentText = (
+  cleanData: unknown,
+  totalCount?: number,
+): string => {
+  if (cleanData === null || cleanData === undefined) return "";
+  try {
+    let dataText: string;
+    let note = "";
+    if (Array.isArray(cleanData)) {
+      if (cleanData.length === 0) return "";
+      if (cleanData.length > MCP_TEXT_RECORD_CAP) {
+        note = ` (showing first ${MCP_TEXT_RECORD_CAP} of ${cleanData.length} records)`;
+        dataText = JSON.stringify(cleanData.slice(0, MCP_TEXT_RECORD_CAP));
+      } else {
+        dataText = JSON.stringify(cleanData);
+      }
+    } else {
+      dataText = JSON.stringify(cleanData);
+    }
+    if (dataText.length > MCP_TEXT_CHARS_CAP) {
+      dataText = `${dataText.slice(0, MCP_TEXT_CHARS_CAP)}…(truncated)`;
+    }
+    void totalCount;
+    return `\n\n[Result data${note}]: ${dataText}`;
+  } catch {
+    return "";
+  }
+};
 
 const buildMcpSuccessResult = (
   widgetContent: any,
@@ -734,29 +904,25 @@ const buildMcpSuccessResult = (
     ...(widgetContent.pagination ? { pagination: widgetContent.pagination } : {}),
   };
 
-  const isMapOnly = uiEnabled === false && Boolean(extraMetadata?.mapEnabled);
-
-  // If widgets are disabled for this tool (and map view is not enabled),
-  // return pure text and structured data without ANY _meta.
-  // This ensures ChatGPT operates as a standard text/structured MCP tool without provisioning or rendering an empty iframe container.
-  if (uiEnabled === false && !isMapOnly) {
+  // The master widget switch also suppresses maps and authorization widgets.
+  if (uiEnabled === false) {
     return {
-      structuredContent: cleanStructuredContent,
+      structuredContent: {
+        ...cleanStructuredContent,
+        metadata: { uiEnabled: false, mapEnabled: false },
+      },
       content: [
         {
           type: "text" as const,
           text:
-            summaryText ||
-            `${widgetContent.title || apiName} results retrieved successfully.`,
+            (summaryText ||
+              `${widgetContent.title || apiName} results retrieved successfully.`) +
+            buildDataContentText(
+              cleanData,
+              cleanStructuredContent.total as number | undefined,
+            ),
         },
       ],
-    };
-  }
-
-  if (isMapOnly && widgetContent.collection) {
-    cleanStructuredContent.collection = {
-      ...widgetContent.collection,
-      layout: "mapcatalog",
     };
   }
 
@@ -767,6 +933,9 @@ const buildMcpSuccessResult = (
     "openai/toolInvocation/invoking":
       method !== "GET" ? `Executing ${apiName}...` : `Loading ${apiName}...`,
     "openai/toolInvocation/invoked":
+      widgetContent.metadata?.operationReceipt?.outcome === "pending" ? "Request pending" :
+      widgetContent.metadata?.operationReceipt?.outcome === "failed" ? "Request not completed" :
+      widgetContent.metadata?.operationReceipt?.outcome === "unknown" ? "Result returned" :
       method !== "GET" ? "Action completed" : "Loaded",
     company: company.companyName,
     lastFetched: new Date().toISOString(),
@@ -777,9 +946,7 @@ const buildMcpSuccessResult = (
     widget: {
       title: widgetContent.title,
       subtitle: widgetContent.subtitle,
-      collection: isMapOnly && widgetContent.collection
-        ? { ...widgetContent.collection, layout: "mapcatalog" }
-        : widgetContent.collection,
+      collection: widgetContent.collection,
       capabilities: widgetContent.capabilities,
       pagination: widgetContent.pagination,
       actions: widgetContent.actions,
@@ -787,8 +954,7 @@ const buildMcpSuccessResult = (
       platformtype: widgetContent.platformtype,
       metadata: {
         ...widgetContent.metadata,
-        uiEnabled: isMapOnly ? false : true,
-        ...(isMapOnly ? { mapOnly: true, mapEnabled: true } : {}),
+        uiEnabled: true,
         ...(company.googleMapsApiKey ? { googleMapsApiKey: company.googleMapsApiKey } : {}),
         ...extraMetadata,
       },
@@ -807,7 +973,12 @@ const buildMcpSuccessResult = (
     content: [
       {
         type: "text" as const,
-        text: summaryText || `${widgetContent.title || apiName} rendered`,
+        text:
+          (summaryText || `${widgetContent.title || apiName} rendered`) +
+          buildDataContentText(
+            cleanData,
+            cleanStructuredContent.total as number | undefined,
+          ),
       },
     ],
     _meta: metaObject,
@@ -1194,6 +1365,65 @@ const recordMatchesParam = (
   return true;
 };
 
+/**
+ * Identity-shaped parameter keys name a record's identifier (id, key, code,
+ * slug, *Id, *IdOrKey…) rather than a business attribute (color, price…).
+ * Name-shape based, generic for every company.
+ */
+const IDENTITY_ALIAS_FIELDS = [
+  "id",
+  "_id",
+  "key",
+  "code",
+  "slug",
+  "uuid",
+  "guid",
+  "identifier",
+  "reference",
+  "handle",
+];
+
+const isIdentityParamKey = (key: string): boolean => {
+  const norm = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (IDENTITY_ALIAS_FIELDS.includes(norm)) return true;
+  // issueIdOrKey / idOrKey style composite identifiers
+  if (/id(o?r)?key$/.test(norm)) return true;
+  // Suffix form: issueid, productid, userid… (length guard excludes plain
+  // dictionary words like "paid"/"valid" only via the alias match being
+  // non-destructive — identity mismatches never drop records).
+  if (norm.length > 2 && norm.endsWith("id")) return true;
+  return false;
+};
+
+/**
+ * Loose identity equality across a record's identity-shaped fields: a model
+ * might send the key ("SOFTTECHAI-8") while the record's `id` numeric field
+ * holds "10071" — the identifier lives in a sibling field. Tries every
+ * identity alias field plus schema primary keys with exact, case-insensitive
+ * string equality.
+ */
+const identityMatch = (
+  record: any,
+  target: any,
+  schemaFields: any[],
+): boolean => {
+  const normTarget = String(target ?? "").trim().toLowerCase();
+  if (!normTarget) return true;
+  for (const field of IDENTITY_ALIAS_FIELDS) {
+    const v = resolveRecordValue(record, field, schemaFields);
+    if (v === undefined || v === null) continue;
+    if (String(v).trim().toLowerCase() === normTarget) return true;
+  }
+  for (const f of schemaFields || []) {
+    if (f?.key && /primary|identity/i.test(String(f.type || ""))) {
+      const v = resolveRecordValue(record, f.key, schemaFields);
+      if (v !== undefined && v !== null && String(v).trim().toLowerCase() === normTarget)
+        return true;
+    }
+  }
+  return false;
+};
+
 export const applyGenericAttributeFilter = (
   widgetContent: any,
   input: any,
@@ -1224,12 +1454,42 @@ export const applyGenericAttributeFilter = (
   ]);
 
   // 1. Handle business attributes dynamically against schema and records FIRST
+  const hasIdentityInput = Object.keys(input).some(
+    (k) => !SYSTEM_KEYS.has(k) && !k.startsWith("$") && isIdentityParamKey(k),
+  );
+
+  // Single-record identity guard: when the upstream call already resolved
+  // exactly ONE record through its own filters (path param / dedicated
+  // detail endpoint) and the model ALSO passed an identifier, re-filtering
+  // that record by identifier is double-checking done wrong — identifiers
+  // that don't mirror (numeric id vs "SOFTTECHAI-8" key) would discard the
+  // correct record. The single record IS the answer.
+  if (records.length === 1 && hasIdentityInput) {
+    return undefined;
+  }
+
   for (const [key, val] of Object.entries(input)) {
     if (SYSTEM_KEYS.has(key) || key.startsWith("$")) continue;
     if (/^(limit|pagesize|page_size|count|take|perpage|per_page)$/i.test(key))
       continue;
     if (val === undefined || val === null || String(val).trim() === "") continue;
     if (typeof val === "object" && !Array.isArray(val)) continue;
+
+    // Identity keys use alias-aware exact matching: the model's identifier
+    // may live in a sibling identity field of the record (id vs key vs
+    // slug). When NOTHING matches, keep the records — the identity was most
+    // likely already enforced upstream (path param / query), and an
+    // identifier-shape mismatch must never empty a result set.
+    if (isIdentityParamKey(key)) {
+      const identityMatched = records.filter((r) =>
+        identityMatch(r, val, schemaFields),
+      );
+      if (identityMatched.length > 0 && identityMatched.length < records.length) {
+        records = identityMatched;
+        filterDescriptions.push(`${key}: ${val}`);
+      }
+      continue;
+    }
 
     // Check if any record in the dataset possesses this attribute
     const hasField = records.some(
@@ -1580,6 +1840,8 @@ const classifyToolPurpose = (
     return "action";
   }
 
+  if (isAnalyticsResult(response)) return "analytics";
+
   // 2. Location / branch / shop endpoints → "location"
   if (
     /\/locations?\b|\/branch(es)?\b|\/shops?\b|\/stores?\b|\/warehouses?\b|\/offices?\b/i.test(endpoint) ||
@@ -1665,6 +1927,13 @@ const entityKeyFor = (api: any): string => {
     .toLowerCase();
   const base = fromSchema || firstPathSegment(api?.endpoint);
   return base.replace(/s$/, "");
+};
+
+const recordRouteFor = (api: any): string | undefined => {
+  try {
+    const url = new URL(String(api.endpoint || ""), String(api.baseUrl || ""));
+    return `${url.origin}${decodeURIComponent(url.pathname).replace(/\{[a-zA-Z0-9_-]+\}|(?<=\/)\:[a-zA-Z0-9_-]+/g, "{}").replace(/\/$/, "")}`;
+  } catch { return undefined; }
 };
 
 /**
@@ -1775,6 +2044,16 @@ const buildEntityToolDirectory = (
     directory.set(key, roles);
   });
 
+  for (const roles of directory.values()) {
+    const updateIndex = apiToolNames?.findIndex((name) => name === roles.update) ?? -1;
+    const detailIndex = apiToolNames?.findIndex((name) => name === roles.detail) ?? -1;
+    if (updateIndex >= 0) {
+      roles.updateEditRoute = recordRouteFor(apis[updateIndex]);
+      const refresh = detailIndex >= 0 && roles.detail && recordRouteFor(apis[detailIndex]) === roles.updateEditRoute ? { api: apis[detailIndex], tool: roles.detail } : undefined;
+      roles.updateEdit = roles.updateEditRoute?.endsWith("/{}") ? buildRecordEditContract(apis[updateIndex], refresh) : undefined;
+      roles.updateDocumentEdit = roles.updateEditRoute?.endsWith("/{}") ? buildDocumentEditContract(apis[updateIndex], refresh) : undefined;
+    }
+  }
   return directory;
 };
 
@@ -1782,4 +2061,9 @@ const buildEntityToolDirectory = (
 const resolveActionTools = (
   api: any,
   directory: Map<string, ActionToolLinks>,
-): ActionToolLinks => directory.get(entityKeyFor(api)) || {};
+): ActionToolLinks => {
+  const roles = directory.get(entityKeyFor(api)) || {};
+  if ((!roles.updateEdit && !roles.updateDocumentEdit) || !roles.updateEditRoute) return roles;
+  const sourceRoute = recordRouteFor(api);
+  return sourceRoute === roles.updateEditRoute || sourceRoute === roles.updateEditRoute.replace(/\/\{\}$/, "") ? roles : { ...roles, updateEdit: undefined, updateDocumentEdit: undefined };
+};

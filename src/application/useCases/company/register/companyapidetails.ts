@@ -1,5 +1,6 @@
 import { ICompanyRepository } from "../../../ports/companies/register/companyregisterrepository";
 import { ICompany } from "../../../../domain/types/company.types";
+import { resolveApiUiPreferences } from "../../../../domain/utils/apiUiPreferences";
 import {
   generateMcpDescription,
   isStaleOrInvalidDescription,
@@ -160,6 +161,36 @@ export const buildOutputFieldMap = (api: any): any[] => {
   return [];
 };
 
+const mergeConfiguredEntries = (incoming: any, existing: any): any[] => {
+  const next = Array.isArray(incoming) ? incoming : [];
+  const previous = Array.isArray(existing) ? existing : [];
+  if (next.length === 0) return previous;
+  return next.map((entry: any, index: number) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
+    const key = String(entry.key || entry.name || "").toLowerCase();
+    const prior = previous.find((candidate: any) =>
+      String(candidate?.key || candidate?.name || "").toLowerCase() === key,
+    ) || previous[index];
+    return {
+      ...(prior && typeof prior === "object" ? prior : {}),
+      ...entry,
+      ...(entry.value === undefined && prior?.value !== undefined
+        ? { value: prior.value }
+        : {}),
+    };
+  });
+};
+
+const mergeOAuthConfig = (incoming: any, existing: any) => {
+  if (!incoming) return existing;
+  return {
+    ...(existing || {}),
+    ...incoming,
+    clientSecret:
+      incoming.clientSecret || existing?.clientSecret || undefined,
+  };
+};
+
 const transformApiEntry = (api: any, index: number, companyName?: string): any => {
   const params = parseParams(api);
   const headers = parseHeaders(api);
@@ -192,12 +223,14 @@ const transformApiEntry = (api: any, index: number, companyName?: string): any =
     baseUrl: api.baseUrl || "",
     endpoint: api.endpoint || api.apiEndpoint || "",
     authType: api.authType || api.authtype || api.apiAuthType || "NONE",
+    authHeader: api.authHeader || undefined,
     params,
     headers,
     body,
     apiKey: api.apiKey || api.apiKeyVal || undefined,
     bearerToken: api.bearerToken || undefined,
     oauth,
+    oauthClientSecret: api.oauthClientSecret || undefined,
     platformType: api.platformType || "web",
     audience: api.audience || "",
     isCheckout: Boolean(api.isCheckout),
@@ -221,27 +254,7 @@ const transformApiEntry = (api: any, index: number, companyName?: string): any =
     inputFieldMap,
     outputFieldMap,
     fallbackWidget: api.fallbackWidget || "",
-    isWidgetEnabled:
-      api.isWidgetEnabled !== undefined
-        ? Boolean(api.isWidgetEnabled)
-        : api.uiConfig?.uiEnabled !== undefined
-          ? Boolean(api.uiConfig.uiEnabled)
-          : true,
-    isMapViewEnabled:
-      api.isMapViewEnabled !== undefined
-        ? Boolean(api.isMapViewEnabled)
-        : api.uiConfig?.mapEnabled !== undefined
-          ? Boolean(api.uiConfig.mapEnabled)
-          : false,
-    uiConfig: api.uiConfig || {
-      uiEnabled:
-        api.isWidgetEnabled !== undefined ? Boolean(api.isWidgetEnabled) : true,
-      uiType: api.uiType || "auto",
-      mapEnabled:
-        api.isMapViewEnabled !== undefined
-          ? Boolean(api.isMapViewEnabled)
-          : false,
-    },
+    ...resolveApiUiPreferences(api),
     testedonregister: Boolean(api.testedonregister),
   };
 };
@@ -298,14 +311,24 @@ export async function saveCompanyApiDetails(
     const merged = {
       ...(existing ? (typeof existing.toObject === "function" ? existing.toObject() : existing) : {}),
       ...api,
+      ...resolveApiUiPreferences(api, existing),
       // If incoming payload has no params/schema, retain existing
       apiSchema: api.apiSchema || api.schema || existing?.apiSchema || null,
-      params: (Array.isArray(api.params) && api.params.length > 0) ? api.params : (existing?.params || []),
-      headers: (Array.isArray(api.headers) && api.headers.length > 0) ? api.headers : (existing?.headers || []),
-      body: (Array.isArray(api.body) && api.body.length > 0) ? api.body : (existing?.body || []),
+      params: (Array.isArray(api.params) && api.params.length > 0)
+        ? mergeConfiguredEntries(api.params, existing?.params)
+        : (existing?.params || []),
+      headers: (Array.isArray(api.headers) && api.headers.length > 0)
+        ? mergeConfiguredEntries(api.headers, existing?.headers)
+        : (existing?.headers || []),
+      body: (Array.isArray(api.body) && api.body.length > 0)
+        ? mergeConfiguredEntries(api.body, existing?.body)
+        : (existing?.body || []),
       apiKey: api.apiKey || api.apiKeyVal || existing?.apiKey,
+      authHeader: api.authHeader || existing?.authHeader,
       bearerToken: api.bearerToken || existing?.bearerToken,
-      oauth: api.oauth || existing?.oauth,
+      oauth: mergeOAuthConfig(api.oauth, existing?.oauth),
+      oauthClientSecret:
+        api.oauthClientSecret || existing?.oauthClientSecret || undefined,
       inputFieldMap: (api.inputFieldMap && api.inputFieldMap.length > 0) ? api.inputFieldMap : (existing?.inputFieldMap || []),
       outputFieldMap: (api.outputFieldMap && api.outputFieldMap.length > 0) ? api.outputFieldMap : (existing?.outputFieldMap || []),
       fallbackWidget: api.fallbackWidget || existing?.fallbackWidget || "",
@@ -402,41 +425,13 @@ export async function updateSingleApiUiSettings(
     );
   }
   if (targetIndex === -1) {
-    // Gracefully append or target first item rather than failing
-    if (apis.length > 0 && (payload.apiIndex === undefined || payload.apiIndex === 0)) {
-      targetIndex = 0;
-    } else {
-      targetIndex = apis.length;
-      apis.push({
-        _id: payload.apiId,
-        name: payload.apiName || "API",
-        method: payload.apiMethod || "GET",
-        endpoint: payload.apiEndpoint || "/",
-        mcpToolName: payload.mcpToolName || "api_" + targetIndex,
-      });
-    }
+    throw new Error("API not found");
   }
 
-  const existing = apis[targetIndex];
-  const isWidgetEnabled =
-    payload.isWidgetEnabled !== undefined
-      ? Boolean(payload.isWidgetEnabled)
-      : payload.uiConfig?.uiEnabled !== undefined
-        ? Boolean(payload.uiConfig.uiEnabled)
-        : existing.isWidgetEnabled ?? true;
-
-  const isMapViewEnabled =
-    payload.isMapViewEnabled !== undefined
-      ? Boolean(payload.isMapViewEnabled)
-      : payload.uiConfig?.mapEnabled !== undefined
-        ? Boolean(payload.uiConfig.mapEnabled)
-        : existing.isMapViewEnabled ?? false;
-
-  const uiConfig = payload.uiConfig || {
-    uiEnabled: isWidgetEnabled,
-    uiType: payload.uiConfig?.uiType || existing.uiConfig?.uiType || "auto",
-    mapEnabled: isMapViewEnabled,
-  };
+  const current = apis[targetIndex];
+  const existing = typeof current.toObject === "function" ? current.toObject() : current;
+  const { isWidgetEnabled, isMapViewEnabled, uiConfig } =
+    resolveApiUiPreferences(payload, existing);
 
   const newMcpDesc = payload.mcpDescription !== undefined ? payload.mcpDescription : existing.mcpDescription;
   const newSchema = payload.apiSchema || (existing.apiSchema

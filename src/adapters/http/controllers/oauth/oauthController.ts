@@ -13,6 +13,8 @@ import {
 import { exchangeAuthorizationCode } from "../../../../application/services/oauth/OAuthTokenService";
 import { env } from "../../../../infrastructure/config/env";
 import { resolveMcpUserId } from "../../../../infrastructure/middlewares/McpMiddleware/mcpUserAuthMiddleware";
+import { oauthPageStyles } from "../../../../infrastructure/presentation/renderedPageStyles";
+import { successIconMarkup } from "../../../../infrastructure/presentation/renderedPageIcons";
 
 const TRANSACTION_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
@@ -31,7 +33,6 @@ export async function createTestOAuthCompanyController(
       {
         companyName: "Test OAuth Company",
         mcpSlug: "test-oauth-company",
-        industry: "Technology",
         email: "testoauth@example.com",
         apis: [
           {
@@ -198,11 +199,14 @@ export async function handleOAuthCallbackController(
       res.status(400).send(`
         <!DOCTYPE html>
         <html>
-          <head><title>Authorization Failed</title></head>
-          <body style="font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0;">
-            <div style="text-align: center; max-width: 420px; padding: 2rem; background: #1e293b; border-radius: 12px;">
-              <h2 style="color: #f87171;">Authorization Failed</h2>
-              <p style="color: #94a3b8;">${String(desc)}</p>
+          <head>
+            <title>Authorization Failed</title>
+            <style>${oauthPageStyles}</style>
+          </head>
+          <body class="oauth-page">
+            <div class="oauth-card">
+              <h2 class="oauth-title--error">Authorization Failed</h2>
+              <p class="oauth-message">${String(desc)}</p>
             </div>
           </body>
         </html>
@@ -261,12 +265,15 @@ export async function handleOAuthCallbackController(
     res.status(200).send(`
       <!DOCTYPE html>
       <html>
-        <head><title>Authorization Complete</title></head>
-        <body style="font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0;">
-          <div style="text-align: center; max-width: 420px; padding: 2.5rem; background: #1e293b; border-radius: 12px; border: 1px solid #334155;">
-            <div style="font-size: 3rem; margin-bottom: 1rem;">✅</div>
-            <h2 style="color: #38bdf8; margin-top: 0;">Authorization Successful</h2>
-            <p style="color: #94a3b8; line-height: 1.5;">Your account has been connected. You can now close this window and return to ChatGPT.</p>
+        <head>
+          <title>Authorization Complete</title>
+          <style>${oauthPageStyles}</style>
+        </head>
+        <body class="oauth-page">
+          <div class="oauth-card oauth-card--success">
+            <div class="oauth-success-icon">${successIconMarkup}</div>
+            <h2 class="oauth-title--success">Authorization Successful</h2>
+            <p class="oauth-message oauth-message--success">Your account has been connected. You can now close this window and return to ChatGPT.</p>
           </div>
         </body>
       </html>

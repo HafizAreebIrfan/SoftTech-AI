@@ -1,4 +1,11 @@
 import express from "express";
+import { getPlanCatalogController, selectCompanyPlanController } from "../../../controllers/companies/billing/companyplancontroller";
+import { manageCompanyApiController } from "../../../controllers/companies/register/companyapimanagementcontroller";
+import {
+  getOpenAiPluginPackageController,
+  downloadOpenAiPluginPackageController,
+  openAiPluginPackageHeaders,
+} from "../../../controllers/openai/openAiPluginPackageController";
 import {
   registerCompanyInfoController,
   saveCompanyApiDetailsController,
@@ -18,6 +25,31 @@ import {
 } from "../../../../../infrastructure/middlewares/AuthMiddleware/authmiddleware";
 
 export const CompanyRoutes = express.Router();
+
+CompanyRoutes.get("/plan-catalog", getPlanCatalogController);
+CompanyRoutes.post("/:companyId/plan-selection", authenticateToken, requireCompanyOrAdmin, selectCompanyPlanController);
+
+CompanyRoutes.post(
+  "/:companyId/api-management",
+  authenticateToken,
+  requireCompanyOrAdmin,
+  manageCompanyApiController,
+);
+
+CompanyRoutes.get(
+  "/:companyId/openai-plugin-package",
+  openAiPluginPackageHeaders,
+  authenticateToken,
+  requireCompanyOrAdmin,
+  getOpenAiPluginPackageController,
+);
+CompanyRoutes.post(
+  "/:companyId/openai-plugin-package",
+  openAiPluginPackageHeaders,
+  authenticateToken,
+  requireCompanyOrAdmin,
+  downloadOpenAiPluginPackageController,
+);
 
 // Public route: Initial company registration step
 CompanyRoutes.post("/registerstep", registerCompanyInfoController);

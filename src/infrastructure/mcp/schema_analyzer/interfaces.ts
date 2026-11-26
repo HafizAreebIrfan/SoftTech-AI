@@ -38,7 +38,6 @@ export interface ApiSchema {
 }
 
 export interface AnalyzerOptions {
-  industry?: string;
   apiName?: string;
   endpoint?: string;
 }

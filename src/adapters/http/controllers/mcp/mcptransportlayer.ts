@@ -5,6 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createCompanyMcpServer } from "../../../../infrastructure/mcp/server/companymcpserver";
 import { CompanyModel } from "../../../persistence/models/companies/register/companyinfo";
+import { refreshCompanyToolUiPreferences } from "../../../../infrastructure/mcp/tools/RegisterCompanyTools/registercompanyapitools";
 
 export interface McpRequestContext {
   authHeader?: string;
@@ -21,6 +22,7 @@ type McpSession = {
   transport: StreamableHTTPServerTransport;
   lastSeenAt: number;
   authHeader?: string;
+  mcpSlug: string;
 };
 
 const SESSION_TTL_MS = 30 * 60 * 1000;
@@ -41,10 +43,11 @@ export const McpTransportLayer = async (req: Request, res: Response) => {
   const sessionId = getSessionIdFromHeader(req) || (req.query.sessionId as string);
   const mcpSlug = normalizeMcpSlug(req.params.mcpSlug);
 
-  console.log(`[MCP Transport] Incoming ${req.method} /mcp/${mcpSlug}`, {
+  console.log(`[MCP Transport] Incoming request`, {
+    method: req.method,
+    mcpSlug,
     hasAuthHeader: Boolean(authHeader),
-    authHeaderPreview: authHeader ? `${authHeader.substring(0, 18)}...` : "NONE",
-    sessionId: sessionId || "(new/none)",
+    hasSession: Boolean(sessionId),
     jsonRpcMethod: req.body?.method,
     toolName: req.body?.params?.name,
   });
@@ -103,6 +106,7 @@ const handleInitializeRequest = async (req: Request, res: Response) => {
       transport,
       lastSeenAt: Date.now(),
       authHeader,
+      mcpSlug: normalizeMcpSlug(req.params.mcpSlug),
     });
   });
 
@@ -147,6 +151,17 @@ const handleExistingSessionRequest = async (
   const currentContext = mcpRequestContext.getStore();
   if (currentContext && !currentContext.authHeader && session.authHeader) {
     currentContext.authHeader = session.authHeader;
+  }
+
+  if (session.mcpSlug !== normalizeMcpSlug(req.params.mcpSlug)) {
+    sendSessionNotFound(res);
+    return;
+  }
+  if (req.method === "POST" && ["tools/list", "tools/call"].includes(req.body?.method)) {
+    const company = await CompanyModel.findOne({ mcpSlug: session.mcpSlug })
+      .select("apis.endpoint apis.method apis.mcpToolName apis.isWidgetEnabled apis.isMapViewEnabled apis.uiConfig")
+      .lean();
+    refreshCompanyToolUiPreferences(session.server, (company || { apis: [] }) as any);
   }
 
   await session.transport.handleRequest(req, res, req.body);

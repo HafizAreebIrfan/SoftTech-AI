@@ -1,5 +1,9 @@
 import nodemailer from "nodemailer";
 import { env } from "../../../infrastructure/config/env";
+import {
+  passwordResetEmailInlineStyles,
+  passwordResetEmailStyles,
+} from "../../../infrastructure/presentation/renderedPageStyles";
 
 const isSmtpConfigured = Boolean(
   env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.MAIL_FROM,
@@ -23,12 +27,13 @@ export async function sendPasswordResetOtpEmail(
 ): Promise<void> {
   const subject = "Your SoftTech AI password reset code";
   const text = `Your password reset code is ${otp}. It expires in 5 minutes.`;
-  const html = `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #ffffff; border-radius: 8px;">
-    <h2 style="color: #4F46E5;">SoftTech AI</h2>
-    <p>We received a request to reset your password.</p>
-    <p>Your 6-digit verification code is:</p>
-    <div style="font-size: 28px; font-weight: bold; letter-spacing: 4px; color: #111827; padding: 16px 24px; background: #F3F4F6; border-radius: 6px; display: inline-block; margin: 12px 0;">${otp}</div>
-    <p style="color: #6B7280; font-size: 14px;">This code will expire in 5 minutes. If you did not request this, you can safely ignore this email.</p>
+  const html = `<style>${passwordResetEmailStyles}</style>
+  <div class="password-reset-email" style="${passwordResetEmailInlineStyles.container}">
+    <h2 class="password-reset-heading" style="${passwordResetEmailInlineStyles.heading}">SoftTech AI</h2>
+    <p class="password-reset-copy" style="${passwordResetEmailInlineStyles.paragraph}">We received a request to reset your password.</p>
+    <p class="password-reset-copy" style="${passwordResetEmailInlineStyles.paragraph}">Your 6-digit verification code is:</p>
+    <div class="password-reset-code" style="${passwordResetEmailInlineStyles.code}">${otp}</div>
+    <p class="password-reset-note" style="${passwordResetEmailInlineStyles.note}">This code will expire in 5 minutes. If you did not request this, you can safely ignore this email.</p>
   </div>`;
 
   if (!transporter) {

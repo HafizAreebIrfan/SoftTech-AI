@@ -12,4 +12,11 @@ export type ApiParam = {
   type?: "string" | "number" | "boolean" | "object" | "array";
   inputName?: string;
   description?: string;
+  required?: boolean;
+  inputSchema?: Record<string, unknown>;
+  options?: Array<string | number | { label: string; value: string | number }>;
+  enum?: Array<string | number>;
+  uiRole?: string;
+  recordPath?: string;
+  editFormat?: "text-document";
 };

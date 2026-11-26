@@ -1,10 +1,18 @@
 import { ICompany } from "../../../../domain/types/company.types";
 
+export type CompanyPlanSelectionUpdate = Pick<ICompany,
+  "currentPlan" | "planStatus" | "currentBillingPeriod" | "planActivatedAt"
+> & { planSelection: NonNullable<ICompany["planSelection"]> };
+
 export interface ICompanyRepository {
   create(companyData: ICompany): Promise<ICompany>;
   findById(companyId: string): Promise<ICompany | null>;
   findByEmail(email: string): Promise<ICompany | null>;
   update(companyId: string, updates: Partial<ICompany>): Promise<ICompany | null>;
+  /** Atomic, timestamp-guarded write; undefined also supports legacy rows without timestamps. */
+  updatePlanSelectionIfCurrent?(companyId: string, expectedUpdatedAt: Date | undefined, updates: CompanyPlanSelectionUpdate): Promise<ICompany | null>;
+  updateApisIfCurrent?(companyId: string, expectedUpdatedAt: Date, apis: NonNullable<ICompany["apis"]>): Promise<ICompany | null>;
+  advanceDashboardOnboarding?(companyId: string, step: number): Promise<ICompany | null>;
   findTopCompanies?(limit: number): Promise<ICompany[] | null>;
   findLatestCompanies(limit: number): Promise<ICompany[] | null>;
   findAllCompanies(): Promise<ICompany[] | null>;

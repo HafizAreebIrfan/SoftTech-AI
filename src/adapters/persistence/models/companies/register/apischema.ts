@@ -25,9 +25,12 @@ export const ApiSchema = new mongoose.Schema(
     bearerToken: { type: String },
 
     oauth: {
+      authorizationUrl: { type: String },
       tokenUrl: { type: String },
       clientId: { type: String },
       clientSecret: { type: String },
+      scopes: { type: [String], default: undefined },
+      flow: { type: String },
     },
 
     platformType: { type: String, default: "web" },

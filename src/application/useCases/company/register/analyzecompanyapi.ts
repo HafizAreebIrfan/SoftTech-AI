@@ -46,7 +46,6 @@ export async function analyzeSingleApi(
   const generatedSchema = await analyzeApiResponse(parsedSample, {
     apiName: targetApi.name,
     endpoint: targetApi.endpoint,
-    industry: (company as any).industry,
   });
 
   company.apis[apiIndex].apiSchema = generatedSchema as any;

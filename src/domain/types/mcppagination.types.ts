@@ -5,4 +5,5 @@ export type PaginationResult = {
   limit?: number;
   hasNext?: boolean;
   hasPrevious?: boolean;
+  nextCursor?: string;
 };
