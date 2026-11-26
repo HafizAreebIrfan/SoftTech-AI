@@ -1,0 +1,3 @@
+.page { box-sizing:border-box; width:100%; max-width:70rem; margin:0 auto; padding:1.5rem; }
+.footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem; border-top:1px solid var(--app-card-border); margin-top:2rem; padding-top:1.25rem; }
+@media(max-width:600px) { .page { padding:1rem; } }

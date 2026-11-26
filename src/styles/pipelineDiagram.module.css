@@ -1,0 +1,114 @@
+.diagram {
+  width: 100%;
+  color: var(--app-brand-panel-text);
+}
+
+.node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 65px;
+  padding: 12px;
+  border: 1px solid var(--app-brand-panel-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--app-brand-panel-bg) 82%, transparent);
+}
+
+.nodeIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 34px;
+  color: var(--app-brand-panel-text);
+}
+
+.node > div {
+  min-width: 0;
+}
+
+.node strong,
+.node > div > span {
+  display: block;
+}
+
+.node strong {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.node > div > span {
+  margin-top: 5px;
+  color: var(--app-brand-panel-muted);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.gateway {
+  border-color: color-mix(in srgb, var(--app-brand-panel-text) 38%, transparent);
+}
+
+.gateway .nodeIcon {
+  background: var(--app-accent);
+  border-radius: 8px;
+}
+
+.halo {
+  position: absolute;
+  inset: -5px;
+  border: 1px solid var(--app-brand-panel-muted);
+  border-radius: 17px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.connector {
+  position: relative;
+  height: 54px;
+  margin-left: 27px;
+}
+
+.connector::before,
+.line {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 2px;
+  background: var(--app-brand-panel-border);
+}
+
+.line {
+  background: var(--app-brand-panel-text);
+  transform-origin: top;
+}
+
+.packet {
+  position: absolute;
+  left: -3px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--app-brand-panel-text);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--app-brand-panel-text) 42%, transparent);
+  opacity: 0;
+}
+
+.connectorLabel {
+  position: absolute;
+  left: 17px;
+  top: 18px;
+  color: var(--app-brand-panel-muted);
+  font-size: 10px;
+}
+
+.caption {
+  margin: 21px 0 0;
+  color: var(--app-brand-panel-muted);
+  font-size: 10px;
+  line-height: 1.75;
+}

@@ -1,0 +1,39 @@
+.document { color:var(--app-text-primary); font-family:var(--font-body,"Poppins",sans-serif); font-size:.875rem; line-height:1.75; overflow-wrap:anywhere; max-width:85ch; }
+.document :where(h1,h2,h3,h4,h5,h6) { color:var(--app-text-heading); font-family:var(--font-heading,"Jost",sans-serif); line-height:1.35; margin:1.5rem 0 .75rem; font-weight:600; }
+.document h1 { font-size:1.65rem; }
+.document h2 { font-size:1.35rem; }
+.document h3 { font-size:1.15rem; }
+.document :where(h4,h5,h6) { font-size:1rem; }
+.document > :first-child { margin-top:0; }
+.document p { margin:.75rem 0; }
+.document :where(ul,ol) { margin:.75rem 0; padding-left:1.5rem; }
+.document li { margin:.3rem 0; }
+.document strong,.document b { font-weight:700; }
+.document a { color:var(--app-text-highlighted-heading); text-decoration:underline; text-underline-offset:3px; }
+.document blockquote { margin:1rem 0; padding:.5rem 1rem; border-left:3px solid var(--app-card-border); color:var(--app-text-secondary); }
+.document :where(pre,code) { font-family:ui-monospace,Consolas,monospace; font-size:.8rem; background:var(--app-bg-secondary); border-radius:.25rem; }
+.document code { padding:.15rem .3rem; }
+.document pre { padding:.8rem; white-space:pre-wrap; }
+.document table { display:block; max-width:100%; overflow-x:auto; border-collapse:collapse; margin:1rem 0; font-size:.8125rem; }
+.document :where(th,td) { padding:.65rem .8rem; border:1px solid var(--app-card-border); text-align:left; vertical-align:top; min-width:6rem; }
+.document th { background:var(--app-bg-secondary); font-weight:600; }
+.document :where(th,td) p { margin:.2rem 0; }
+.document hr { border:0; border-top:1px solid var(--app-card-border); margin:1.25rem 0; }
+.editor { margin-top:1.5rem; padding:1.25rem; border:1px solid var(--app-card-border); background:var(--app-bg-secondary); border-radius:.5rem; }
+.editorHeader { display:flex; align-items:center; gap:.5rem; }
+.editorHeader h2 { margin:0; font-family:var(--font-heading,"Jost",sans-serif); font-size:1.15rem; }
+.help { margin:.6rem 0 1rem; color:var(--app-text-secondary); font-size:.75rem; line-height:1.65; }
+.formatToolbar { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; margin-bottom:.75rem; }
+.formatToolbar button,.actions button { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-height:38px; padding:.5rem .7rem; background:var(--app-bg); border:1px solid var(--app-card-border); border-radius:.35rem; font:inherit; font-size:.75rem; color:var(--app-text-primary); cursor:pointer; }
+.editable { padding:1rem; background:var(--app-bg); border:1px solid var(--app-card-border); border-radius:.35rem; min-height:14rem; max-height:38rem; overflow:auto; }
+.editable[contenteditable=false] { color:var(--app-text-secondary); }
+.sourceField { display:grid; gap:.5rem; font-size:.8125rem; }
+.sourceField textarea { box-sizing:border-box; width:100%; resize:vertical; padding:.8rem; border:1px solid var(--app-card-border); border-radius:.35rem; background:var(--app-bg); color:var(--app-text-primary); font:400 .8rem/1.65 ui-monospace,Consolas,monospace; }
+.actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
+.actions .primary { background:var(--app-btn-primary-bg); color:var(--app-btn-primary-text); border-color:transparent; }
+.actions > span { display:inline-flex; align-items:center; gap:.5rem; font-size:.75rem; color:var(--app-text-secondary); }
+.editor button:disabled { opacity:.5; cursor:default; }
+.editor :where(button,textarea,[contenteditable]):focus-visible { outline:2px solid var(--app-card-active-border); outline-offset:3px; }
+.error,.notice { padding:.8rem; border:1px solid var(--app-warning-border); border-radius:.35rem; background:var(--app-warning-background); color:var(--app-warning-text); font-size:.8125rem; line-height:1.65; }
+.error { border-color:var(--app-error-badge-border); background:var(--app-error-badge-bg); color:var(--app-error-badge-text); }
+@media(max-width:600px) { .editor { padding:1rem; } .editable { padding:.75rem; } .formatToolbar button,.actions button { min-height:44px; } .document h1 { font-size:1.4rem; } .document h2 { font-size:1.2rem; } }

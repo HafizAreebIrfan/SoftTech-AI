@@ -1,12 +1,9 @@
 import React from "react";
 import { IconProps } from "../../../types/icontypes";
 
-const RefreshIcon: React.FC<IconProps> = ({
-  color = "currentColor",
-  size = 24,
-}) => {
+const RefreshIcon: React.FC<IconProps> = ({ color = "currentColor", size = 24, focused: _focused, ...svgProps }) => {
   return (
-    <svg
+    <svg aria-hidden={svgProps["aria-label"] ? undefined : true} focusable="false" {...svgProps}
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}

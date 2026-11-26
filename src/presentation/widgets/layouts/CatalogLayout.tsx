@@ -10,6 +10,14 @@ import { useRealtimeStream } from "../hooks/useRealtimeStream";
 import { capOn } from "../helper/AudienceHelper";
 import { extractCoordinates } from "../helper/geoHelper";
 import { MapCatalogLayout } from "./MapCatalogLayout";
+import CartIcon from "../../../assets/icons/CartIcon";
+import SearchIcon from "../../../assets/icons/SearchIcon";
+import CloseIcon from "../../../assets/icons/CloseIcon";
+import LayoutGridIcon from "../../../assets/icons/LayoutGridIcon";
+import SlidersIcon from "../../../assets/icons/SlidersIcon";
+import LeftArrowIcon from "../../../assets/icons/LeftArrow";
+import RightArrowIcon from "../../../assets/icons/RightArrow";
+import { MapIcon } from "../../../assets/icons/WidgetIcons";
 
 export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
   title,
@@ -701,7 +709,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
           <div className={styles.toolbar}>
             {canSearch && (
               <div className={styles.searchContainer}>
-                <span className={styles.searchIcon}>🔍</span>
+                <span className={styles.searchIcon}><SearchIcon size={16} /></span>
                 <input
                   type="text"
                   className={styles.searchInput}
@@ -716,7 +724,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                     className={styles.searchClearBtn}
                     aria-label="Clear search"
                   >
-                    ✕
+                    <CloseIcon size={12} />
                   </button>
                 )}
               </div>
@@ -730,7 +738,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                   onClick={() => setViewMode("grid")}
                   title="Grid View"
                 >
-                  <span>⊞</span>
+                  <LayoutGridIcon size={16} />
                   <span>Grid</span>
                 </button>
                 <button
@@ -739,7 +747,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                   onClick={() => setViewMode("map")}
                   title="Map View"
                 >
-                  <span>🗺️</span>
+                  <MapIcon size={16} />
                   <span>Map</span>
                 </button>
               </div>
@@ -751,7 +759,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                   onClick={openCart}
                   aria-label={`View Shopping Cart (${totalCartCount} items)`}
                 >
-                  <span>🛒</span>
+                  <CartIcon size={16} />
                   <span>Cart</span>
                   {totalCartCount > 0 && (
                     <span className={styles.cartCountBadge}>{totalCartCount}</span>
@@ -786,7 +794,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
         <div className={styles.toolbar}>
           {canSearch && (
             <div className={styles.searchContainer}>
-              <span className={styles.searchIcon}>🔍</span>
+              <span className={styles.searchIcon}><SearchIcon size={16} /></span>
               <input
                 type="text"
                 className={styles.searchInput}
@@ -801,7 +809,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                   className={styles.searchClearBtn}
                   aria-label="Clear search"
                 >
-                  ✕
+                  <CloseIcon size={12} />
                 </button>
               )}
             </div>
@@ -816,7 +824,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                   onClick={() => setViewMode("grid")}
                   title="Grid View"
                 >
-                  <span>⊞</span>
+                  <LayoutGridIcon size={16} />
                   <span>Grid</span>
                 </button>
                 <button
@@ -825,7 +833,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                   onClick={() => setViewMode("map")}
                   title="Map View"
                 >
-                  <span>🗺️</span>
+                  <MapIcon size={16} />
                   <span>Map</span>
                 </button>
               </div>
@@ -837,7 +845,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
               onClick={() => setIsFilterDrawerOpen(true)}
               aria-label="Open filter and sort drawer"
             >
-              <span>🎛️</span>
+              <SlidersIcon size={16} />
               <span>Filters</span>
               {activeFiltersCount > 0 && (
                 <span className={styles.filterCountBadge}>
@@ -853,7 +861,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                 onClick={openCart}
                 aria-label={`View Shopping Cart (${totalCartCount} items)`}
               >
-                <span>🛒</span>
+                <CartIcon size={16} />
                 <span>Cart</span>
                 {totalCartCount > 0 && (
                   <span className={styles.cartCountBadge}>{totalCartCount}</span>
@@ -882,7 +890,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                 onClick={() => setIsFilterDrawerOpen(false)}
                 aria-label="Close filters"
               >
-                ✕
+                <CloseIcon size={12} />
               </button>
             </div>
 
@@ -1041,7 +1049,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                 onClick={() => handleCategorySelect("All")}
                 title="Remove Category filter"
               >
-                ✕
+                <CloseIcon size={12} />
               </button>
             </span>
           )}
@@ -1064,7 +1072,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                   }
                   title={`Remove ${facetLabel} filter`}
                 >
-                  ✕
+                  <CloseIcon size={12} />
                 </button>
               </span>
             );
@@ -1079,7 +1087,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                 onClick={() => setSearchTerm("")}
                 title="Remove Search filter"
               >
-                ✕
+                <CloseIcon size={12} />
               </button>
             </span>
           )}
@@ -1093,7 +1101,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                 onClick={() => setSortOption("default")}
                 title="Reset Sort"
               >
-                ✕
+                <CloseIcon size={12} />
               </button>
             </span>
           )}
@@ -1200,7 +1208,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                     disabled={currentPage === 1}
                     aria-label="Previous Page"
                   >
-                    &larr; Prev
+                    <LeftArrowIcon size={14} /> Prev
                   </button>
 
                   {Array.from({ length: totalPages }, (_, idx) => idx + 1)
@@ -1240,7 +1248,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
                     disabled={currentPage === totalPages}
                     aria-label="Next Page"
                   >
-                    Next &rarr;
+                    Next <RightArrowIcon size={14} />
                   </button>
                 </div>
               )}

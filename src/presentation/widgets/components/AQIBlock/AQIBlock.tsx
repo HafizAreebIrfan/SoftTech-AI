@@ -1,5 +1,6 @@
 import React from "react";
 import styles from "../../../../styles/aqiblock.module.css";
+import { CircleIcon, LeafIcon } from "../../../../assets/icons/WidgetIcons";
 
 export interface AQIBlockProps {
   title?: string;
@@ -10,41 +11,29 @@ export interface AQIBlockProps {
 
 interface AQIConfig {
   label: string;
-  color: string;
   description: string;
-  icon: string;
 }
 
 const AQI_LEVELS: Record<number, AQIConfig> = {
   1: {
     label: "Good",
-    color: "#10b981",
     description: "Air quality is satisfactory and poses little or no risk.",
-    icon: "🟢",
   },
   2: {
     label: "Fair",
-    color: "#84cc16",
     description: "Air quality is acceptable; very sensitive groups should take care.",
-    icon: "🟡",
   },
   3: {
     label: "Moderate",
-    color: "#f59e0b",
     description: "Sensitive groups may experience minor health effects.",
-    icon: "🟠",
   },
   4: {
     label: "Poor",
-    color: "#ef4444",
     description: "Everyone may begin to experience minor respiratory effects.",
-    icon: "🔴",
   },
   5: {
     label: "Very Poor",
-    color: "#a855f7",
     description: "Health alert: serious health effects for all populations.",
-    icon: "🟣",
   },
 };
 
@@ -108,7 +97,7 @@ export const AQIBlock: React.FC<AQIBlockProps> = ({
             </h3>
             {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
           </div>
-          <span className={styles.headerIcon}>🍃</span>
+          <LeafIcon size={32} className={styles.headerIcon} />
         </div>
 
         {/* AQI Gauge Display */}
@@ -144,7 +133,7 @@ export const AQIBlock: React.FC<AQIBlockProps> = ({
                   : styles.statusName5
               }`}
             >
-              {config.icon} {config.label}
+              <CircleIcon size={18} /> {config.label}
             </div>
             <p className={styles.statusDescription}>{config.description}</p>
           </div>

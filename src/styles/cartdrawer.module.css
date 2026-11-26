@@ -1,7 +1,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgb(var(--palette-000000) / 0.65);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   z-index: 9998;
@@ -16,21 +16,35 @@
 }
 
 .drawer {
+  font-family: var(--font-body, 'Poppins', sans-serif);
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
   width: 100%;
   max-width: 400px;
-  background: var(--app-bg, #090d16);
-  border-left: 1px solid var(--widget-card-border, rgba(255, 255, 255, 0.1));
-  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.5);
+  background: var(--app-bg, rgb(var(--palette-090d16)));
+  border-left: 1px solid var(--widget-card-border, rgb(var(--palette-ffffff) / 0.1));
+  box-shadow: -8px 0 32px rgb(var(--palette-000000) / 0.5);
   z-index: 9999;
   display: flex;
   flex-direction: column;
   transform: translateX(100%);
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  color: var(--app-text-primary, #f8fafc);
+  color: var(--app-text-primary, rgb(var(--palette-f8fafc)));
+}
+
+.drawer :where(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-heading, 'Jost', sans-serif);
+}
+
+.drawer :where(button) {
+  font-family: var(--font-body, 'Poppins', sans-serif);
+}
+
+.drawer :where(svg) {
+  vertical-align: -0.125em;
+  flex-shrink: 0;
 }
 
 .drawerOpen {
@@ -42,8 +56,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--widget-card-border, rgba(255, 255, 255, 0.08));
-  background: var(--app-card, rgba(15, 23, 42, 0.6));
+  border-bottom: 1px solid var(--widget-card-border, rgb(var(--palette-ffffff) / 0.08));
+  background: var(--app-card, rgb(var(--palette-0f172a) / 0.6));
 }
 
 .headerTitleGroup {
@@ -56,12 +70,12 @@
   margin: 0;
   font-size: 18px;
   font-weight: 700;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
 }
 
 .badge {
-  background: var(--widget-accent, #6366f1);
-  color: var(--widget-accent-contrast, #ffffff);
+  background: var(--widget-accent, rgb(var(--palette-6366f1)));
+  color: var(--widget-accent-contrast, rgb(var(--palette-ffffff)));
   font-size: 12px;
   font-weight: 700;
   padding: 2px 8px;
@@ -69,9 +83,9 @@
 }
 
 .closeButton {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--app-text-secondary, #94a3b8);
+  background: rgb(var(--palette-ffffff) / 0.06);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.1);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   width: 32px;
   height: 32px;
   border-radius: 8px;
@@ -84,8 +98,8 @@
 }
 
 .closeButton:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  background: rgb(var(--palette-ffffff) / 0.15);
+  color: rgb(var(--palette-ffffff));
 }
 
 .content {
@@ -105,7 +119,7 @@
   justify-content: center;
   text-align: center;
   gap: 12px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   padding: 40px 20px;
 }
 
@@ -118,7 +132,7 @@
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
 }
 
 .emptyText {
@@ -132,15 +146,15 @@
   display: flex;
   gap: 12px;
   padding: 12px;
-  background: var(--app-card, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--widget-card-border, rgba(255, 255, 255, 0.08));
+  background: var(--app-card, rgb(var(--palette-ffffff) / 0.03));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-ffffff) / 0.08));
   border-radius: 12px;
   align-items: center;
   transition: border-color 0.15s ease;
 }
 
 .cartItem:hover {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgb(var(--palette-ffffff) / 0.18);
 }
 
 .itemImage {
@@ -148,7 +162,7 @@
   height: 56px;
   border-radius: 8px;
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.2);
+  background: rgb(var(--palette-000000) / 0.2);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -166,7 +180,7 @@
 .itemTitle {
   font-size: 14px;
   font-weight: 600;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -175,9 +189,9 @@
 .itemTier {
   font-size: 11px;
   font-weight: 600;
-  color: var(--app-text-heading, #ffffff);
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
+  background: rgb(var(--palette-ffffff) / 0.1);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.15);
   padding: 2px 6px;
   border-radius: 4px;
   width: fit-content;
@@ -186,7 +200,7 @@
 .itemPrice {
   font-size: 13px;
   font-weight: 700;
-  color: var(--app-text-primary, #e2e8f0);
+  color: var(--app-text-primary, rgb(var(--palette-e2e8f0)));
 }
 
 .itemActions {
@@ -199,8 +213,8 @@
 .stepper {
   display: flex;
   align-items: center;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgb(var(--palette-ffffff) / 0.06);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.1);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -208,7 +222,7 @@
 .stepperBtn {
   background: transparent;
   border: none;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   padding: 4px 8px;
   cursor: pointer;
   font-size: 13px;
@@ -217,7 +231,7 @@
 }
 
 .stepperBtn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--palette-ffffff) / 0.1);
 }
 
 .stepperQty {
@@ -231,7 +245,7 @@
 .deleteBtn {
   background: transparent;
   border: none;
-  color: #ef4444;
+  color: rgb(var(--palette-ef4444));
   cursor: pointer;
   padding: 2px;
   font-size: 14px;
@@ -245,8 +259,8 @@
 
 .footer {
   padding: 18px 20px;
-  border-top: 1px solid var(--widget-card-border, rgba(255, 255, 255, 0.08));
-  background: var(--app-card, rgba(15, 23, 42, 0.6));
+  border-top: 1px solid var(--widget-card-border, rgb(var(--palette-ffffff) / 0.08));
+  background: var(--app-card, rgb(var(--palette-0f172a) / 0.6));
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -260,19 +274,19 @@
 
 .summaryLabel {
   font-size: 14px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
 }
 
 .summaryValue {
   font-size: 18px;
   font-weight: 800;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
 }
 
 .checkoutBtn {
   width: 100%;
-  background: var(--widget-accent, #6366f1);
-  color: var(--widget-accent-contrast, #ffffff);
+  background: var(--widget-accent, rgb(var(--palette-6366f1)));
+  color: var(--widget-accent-contrast, rgb(var(--palette-ffffff)));
   border: none;
   border-radius: 10px;
   padding: 12px 16px;
@@ -283,7 +297,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 14px rgb(var(--palette-000000) / 0.35);
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
@@ -295,7 +309,7 @@
 .clearCartBtn {
   background: transparent;
   border: none;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   font-size: 12px;
   cursor: pointer;
   text-align: center;
@@ -304,7 +318,7 @@
 }
 
 .clearCartBtn:hover {
-  color: #ef4444;
+  color: rgb(var(--palette-ef4444));
 }
 
 .headerIcon {
@@ -323,14 +337,14 @@
   margin: 0;
   font-size: 18px;
   font-weight: 700;
-  color: #10b981;
+  color: rgb(var(--palette-10b981));
 }
 
 .emptyTitleWarning {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: #f59e0b;
+  color: rgb(var(--palette-f59e0b));
 }
 
 .continueShoppingBtn {
@@ -364,14 +378,14 @@
 .itemPriceVal {
   font-size: 12px;
   font-weight: 700;
-  color: var(--app-text-primary, #ffffff);
+  color: var(--app-text-primary, rgb(var(--palette-ffffff)));
 }
 
 .viewFullCartBtn {
-  background: var(--widget-cta-bg, rgba(99, 102, 241, 0.15));
-  color: var(--widget-cta-text, #818cf8);
+  background: var(--widget-cta-bg, rgb(var(--palette-6366f1) / 0.15));
+  color: var(--widget-cta-text, rgb(var(--palette-818cf8)));
   text-decoration: none;
-  border: 1px solid rgba(99, 102, 241, 0.25);
+  border: 1px solid rgb(var(--palette-6366f1) / 0.25);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 13px;
@@ -385,5 +399,5 @@
 }
 
 .viewFullCartBtn:hover {
-  background: rgba(99, 102, 241, 0.25);
+  background: rgb(var(--palette-6366f1) / 0.25);
 }

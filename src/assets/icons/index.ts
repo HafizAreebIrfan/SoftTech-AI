@@ -48,3 +48,4 @@ export { default as GlobeIcon } from './GlobeIcon/index';
 export { default as DevicesIcon } from './DevicesIcon/index';
 export { default as AlertCircleIcon } from './AlertCircleIcon/index';
 export { default as GridPatternIcon } from './GridPatternIcon/index';
+export { ActivityIcon, ArrowUpRightIcon, BoxIcon, BracesIcon, CreditCardIcon, LogOutIcon, InfoIcon, PencilIcon, DownloadIcon, ExternalLinkIcon, FileArchiveIcon, SaveIcon, FileJsonIcon, TableIcon, BarChartIcon } from './WorkspaceIcons';

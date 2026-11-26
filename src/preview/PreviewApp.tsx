@@ -1,4 +1,9 @@
-import React, { useState, useEffect, useMemo } from "react";
+import controls from "./previewControls.module.css";
+import { useCssVariables } from "../hooks/useCssVariables";
+import { DevicesIcon, SearchIcon, SunIcon, MoonIcon, ListIcon, RefreshIcon } from "../assets/icons";
+import { useThemeStore } from "../infrastructure/store/themeStore";
+import viewStyles from "./PreviewApp.presentation.module.css";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { GenericWidgetRenderer } from "../presentation/widgets/components";
 import { applyReQueryResult } from "../utils/mcp";
 import { useCartStore } from "../infrastructure/store/cartStore";
@@ -7,10 +12,13 @@ import {
   useMcpWidgetStore,
 } from "../infrastructure/store/mcpWidgetStore";
 import { PREVIEW_FIXTURES } from "./mocks";
+import { createDocumentPreviewSession, DOCUMENT_PREVIEW_TOOLS } from "./mocks/documents";
+import { createTicketPreviewSession, TICKET_PREVIEW_TOOLS } from "./mocks/tickets";
 import { baseCar } from "./mocks/detail";
 import { productDetailPayload } from "./mocks/productDetail";
 import type {
   WidgetAudience,
+  McpToolResultPayload,
 } from "../domain/entities/GenericWidget";
 
 export interface PreviewCompany {
@@ -79,12 +87,17 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
   initialFixtureIndex = 1,
 }) => {
   const { user } = useAuthStore();
+  const { isDark, toggleTheme } = useThemeStore();
   const [fixtureIndex, setFixtureIndex] = useState(initialFixtureIndex);
   const [audience, setAudience] = useState<WidgetAudience>("customer");
   const [viewport, setViewport] = useState<ViewportMode>(initialViewport);
   const [showStateInspector, setShowStateInspector] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [refreshCounter, setRefreshCounter] = useState(0);
+  const [ticketResetVersion, setTicketResetVersion] = useState(0);
+  const ticketSession = useRef<ReturnType<typeof createTicketPreviewSession> | null>(null);
+  const documentSession = useRef<ReturnType<typeof createDocumentPreviewSession> | null>(null);
+  const ticketContext = useRef<McpToolResultPayload["structuredContent"] | null>(null);
   const [activeTestHint, setActiveTestHint] = useState<string | null>(
     "Tap '📱 Test Mobile Map Fullscreen' or '📱 Test Mobile Catalog' below to quickly verify your changes.",
   );
@@ -110,6 +123,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
   }, [user]);
 
   const [company, setCompany] = useState<PreviewCompany>(companiesList[0]);
+  const companySelectRef = useCssVariables<HTMLSelectElement>({ "--preview-company-accent": company.themeColor });
 
   const addLog = (msg: string) => {
     setLogs((prev) => [
@@ -130,8 +144,33 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
 
     host.callTool = async (toolName: string, args: any) => {
       addLog(`Tool call dispatched: "${toolName}" with ${JSON.stringify(args)}`);
+      const currentTicketSession = ticketSession.current;
+      const currentDocumentSession = documentSession.current;
+      const currentTicketContext = ticketContext.current;
       // Simulate network response latency
       await new Promise((r) => setTimeout(r, 120));
+
+      if (Object.values(DOCUMENT_PREVIEW_TOOLS).includes(toolName as typeof DOCUMENT_PREVIEW_TOOLS[keyof typeof DOCUMENT_PREVIEW_TOOLS])) {
+        if (!currentDocumentSession || currentDocumentSession !== documentSession.current) throw new Error("The local document fixture changed.");
+        const result = currentDocumentSession.call(toolName, args);
+        return result;
+      }
+
+      if (Object.values(TICKET_PREVIEW_TOOLS).includes(toolName as typeof TICKET_PREVIEW_TOOLS[keyof typeof TICKET_PREVIEW_TOOLS])) {
+        if (!currentTicketSession || currentTicketSession !== ticketSession.current) throw new Error("The ticket preview changed before this local action completed.");
+        const result = currentTicketSession.call(toolName, args);
+        if (!result) throw new Error("Select a ticket-management fixture before using its local tools.");
+        const context = currentTicketContext;
+        result.structuredContent = {
+          ...result.structuredContent,
+          audience: context?.audience,
+          metadata: { ...context?.metadata, ...result.structuredContent.metadata },
+          ...(context && (context as any).authStrategy ? { authStrategy: (context as any).authStrategy } : {}),
+        };
+        if (toolName === TICKET_PREVIEW_TOOLS.list || toolName === TICKET_PREVIEW_TOOLS.delete) applyReQueryResult(result);
+        addLog(`Local ticket preview updated. No network request was made.`);
+        return result;
+      }
 
       if (toolName === "get_car" || /car|vehicle/i.test(toolName)) {
         return {
@@ -228,6 +267,9 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
     cart.clearCart();
 
     addLog(`Loading fixture: "${fixture.label}" for company: "${company.name}"`);
+    documentSession.current = fixture.kind === "documents" ? createDocumentPreviewSession() : null;
+    ticketSession.current = fixture.kind === "tickets" ? createTicketPreviewSession(fixture.ticketScenario) : null;
+    ticketContext.current = fixture.kind === "tickets" ? preparedPayload.structuredContent : null;
     applyReQueryResult(preparedPayload);
 
     if (fixture.kind === "cart" && fixture.cartItems) {
@@ -239,7 +281,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
       }, 80);
       return () => clearTimeout(t);
     }
-  }, [preparedPayload, fixture.kind, fixture.cartItems, company.name, fixture.label]);
+  }, [preparedPayload, fixture.kind, fixture.ticketScenario, fixture.cartItems, company.name, fixture.label]);
 
   // Track subview transitions
   useEffect(() => {
@@ -276,10 +318,29 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
   const activeVarName = `company_${company.slug}`;
   const activeStorageKey = `mcp_widget_result_${company.slug}`;
 
+  const resetTicketPreview = () => {
+    if (!ticketSession.current || !ticketContext.current) return;
+    const session = createTicketPreviewSession(fixture.ticketScenario);
+    ticketSession.current = session;
+    setTicketResetVersion((version) => version + 1);
+    const result = session.snapshot();
+    result.structuredContent.audience = ticketContext.current.audience;
+    result.structuredContent.metadata = { ...ticketContext.current.metadata, ...result.structuredContent.metadata };
+    useMcpWidgetStore.getState().clearSubViews();
+    applyReQueryResult(result);
+    addLog("Ticket preview reset to its synthetic starting records.");
+  };
+
   // Quick verification presets for user convenience
   const handleRunPreset = (presetId: string) => {
     popSubView();
-    if (presetId === "mobile_map") {
+    if (presetId === "tickets") {
+      const index = PREVIEW_FIXTURES.findIndex((entry) => entry.kind === "tickets" && entry.ticketScenario === "list");
+      if (index >= 0) setFixtureIndex(index);
+      setAudience("admin");
+      setActiveTestHint("Ticket management uses synthetic data only. Click Edit beside a ticket for status, assignee and description. Use Table view for search, create and delete. Reset tickets restores the starting samples. Use the fixture selector for nested detail and empty results.");
+      addLog("Preset activated: Ticket management with local mock actions");
+    } else if (presetId === "mobile_map") {
       setViewport("mobile");
       // Find "Map catalog (cars)" fixture
       const idx = PREVIEW_FIXTURES.findIndex((f) => /map catalog/i.test(f.label));
@@ -316,56 +377,22 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
 
   return (
     <div
-      style={{
-        minHeight: embedded ? "640px" : "100vh",
-        background: "#09090b",
-        color: "#ffffff",
-        fontFamily: "'Poppins', sans-serif",
-        display: "flex",
-        flexDirection: "column",
-        borderRadius: embedded ? "12px" : "0",
-        overflow: "hidden",
-        border: embedded ? "1px solid #27272a" : "none",
-      }}
+      className={[viewStyles.layout7, (embedded ? viewStyles.element1 : viewStyles.element2), (embedded ? viewStyles.element3 : viewStyles.element4), (embedded ? viewStyles.element5 : viewStyles.element6)].filter(Boolean).join(" ")}
     >
       {/* Top Testing Header Bar */}
       <header
-        style={{
-          position: "sticky",
-          top: 0,
-          zIndex: 1000,
-          background: "#121316",
-          borderBottom: "1px solid #22242a",
-          padding: "10px 16px",
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
-          flexWrap: "wrap",
-        }}
+        className={viewStyles.layout8}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div className={viewStyles.layout9} >
           <div
-            style={{
-              width: "10px",
-              height: "10px",
-              borderRadius: "50%",
-              background: "#22c55e",
-              boxShadow: "0 0 10px #22c55e",
-            }}
+            className={viewStyles.surface10}
           />
-          <span style={{ fontSize: "13px", fontWeight: 700, color: "#ffffff" }}>
+          <span className={viewStyles.text11} >
             Widget Preview Harness
           </span>
           {embedded && (
             <span
-              style={{
-                fontSize: "10px",
-                background: "rgba(59, 130, 246, 0.2)",
-                color: "#60a5fa",
-                padding: "2px 6px",
-                borderRadius: "4px",
-                fontWeight: 600,
-              }}
+              className={viewStyles.text12}
             >
               EMBEDDED
             </span>
@@ -373,10 +400,10 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
         </div>
 
         {/* Layout Selector */}
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+        <div className={viewStyles.layout13} >
           <label
             htmlFor="fixture-select"
-            style={{ fontSize: "12px", fontWeight: 600, color: "#94a3b8" }}
+            className={viewStyles.text14}
           >
             Fixture:
           </label>
@@ -387,15 +414,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
               popSubView();
               setFixtureIndex(Number(e.target.value));
             }}
-            style={{
-              background: "#09090b",
-              border: "1px solid #27272a",
-              borderRadius: "8px",
-              color: "#ffffff",
-              padding: "6px 10px",
-              fontSize: "12.5px",
-              outline: "none",
-            }}
+            className={viewStyles.text15}
           >
             {PREVIEW_FIXTURES.map((f, i) => (
               <option key={f.label} value={i}>
@@ -406,39 +425,21 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
         </div>
 
         {/* Viewport Switcher */}
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ fontSize: "12px", fontWeight: 600, color: "#94a3b8" }}>
+        <div className={viewStyles.layout16} >
+          <span className={viewStyles.text17} >
             Viewport:
           </span>
           <div
-            style={{
-              display: "flex",
-              background: "#09090b",
-              borderRadius: "8px",
-              padding: "2px",
-              border: "1px solid #27272a",
-            }}
+            className={viewStyles.layout18}
           >
             {(["desktop", "mobile", "mobile-plus"] as ViewportMode[]).map((v) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => setViewport(v)}
-                style={{
-                  background: viewport === v ? "#3b82f6" : "transparent",
-                  color: viewport === v ? "#ffffff" : "#94a3b8",
-                  border: "none",
-                  borderRadius: "6px",
-                  padding: "5px 10px",
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "4px",
-                }}
+                className={[viewStyles.button23, (viewport === v ? viewStyles.button19 : viewStyles.button20), (viewport === v ? viewStyles.button21 : viewStyles.button22)].filter(Boolean).join(" ")}
               >
-                <span>{VIEWPORT_CONFIG[v].icon}</span>
+                <DevicesIcon size={16} />
                 <span>
                   {v === "desktop"
                     ? "Desktop"
@@ -452,8 +453,8 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
         </div>
 
         {/* Company Switcher */}
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ fontSize: "12px", fontWeight: 600, color: "#94a3b8" }}>
+        <div className={viewStyles.layout24} >
+          <span className={viewStyles.text25} >
             Company:
           </span>
           <select
@@ -465,15 +466,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
                 setCompany(selected);
               }
             }}
-            style={{
-              background: "#09090b",
-              border: `1px solid ${company.themeColor}`,
-              borderRadius: "8px",
-              color: "#ffffff",
-              padding: "6px 10px",
-              fontSize: "12.5px",
-              outline: "none",
-            }}
+            className={`${viewStyles.text26} ${controls.companySelect}`} ref={companySelectRef}
           >
             {companiesList.map((c) => (
               <option key={c.slug} value={c.slug}>
@@ -484,61 +477,34 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
         </div>
 
         {/* Audience */}
-        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+        <div className={viewStyles.layout27} >
           <button
             type="button"
             onClick={() => setAudience("customer")}
-            style={{
-              background: audience === "customer" ? "#3b82f6" : "transparent",
-              color: audience === "customer" ? "#ffffff" : "#94a3b8",
-              border: `1px solid ${audience === "customer" ? "#3b82f6" : "#27272a"}`,
-              borderRadius: "8px",
-              padding: "5px 10px",
-              fontSize: "12px",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
+            className={[viewStyles.button32, controls.audience, (audience === "customer" ? viewStyles.button28 : viewStyles.button29), (audience === "customer" ? viewStyles.button30 : viewStyles.button31)].filter(Boolean).join(" ")} aria-pressed={audience === "customer"}
           >
             Customer
           </button>
           <button
             type="button"
             onClick={() => setAudience("admin")}
-            style={{
-              background: audience === "admin" ? "#3b82f6" : "transparent",
-              color: audience === "admin" ? "#ffffff" : "#94a3b8",
-              border: `1px solid ${audience === "admin" ? "#3b82f6" : "#27272a"}`,
-              borderRadius: "8px",
-              padding: "5px 10px",
-              fontSize: "12px",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
+            className={[viewStyles.button37, controls.audience, (audience === "admin" ? viewStyles.button33 : viewStyles.button34), (audience === "admin" ? viewStyles.button35 : viewStyles.button36)].filter(Boolean).join(" ")} aria-pressed={audience === "admin"}
           >
             Admin
           </button>
         </div>
 
+        <button type="button" className={controls.themeButton} onClick={toggleTheme} aria-label={isDark ? "Switch preview to light theme" : "Switch preview to dark theme"}>
+          {isDark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+        </button>
+
         {/* State Inspector Toggle */}
         <button
           type="button"
           onClick={() => setShowStateInspector(!showStateInspector)}
-          style={{
-            marginLeft: "auto",
-            background: showStateInspector ? "#8b5cf6" : "#1e1e24",
-            color: "#ffffff",
-            border: "1px solid #3f3f46",
-            borderRadius: "8px",
-            padding: "6px 12px",
-            fontSize: "12px",
-            fontWeight: 600,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-          }}
+          className={[viewStyles.button40, (showStateInspector ? viewStyles.button38 : viewStyles.button39)].filter(Boolean).join(" ")}
         >
-          <span>🔍</span>
+          <SearchIcon size={16} />
           <span>{showStateInspector ? "Hide State Inspector" : "Inspect State Variables"}</span>
         </button>
 
@@ -548,19 +514,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
             href="/preview"
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              background: "rgba(59, 130, 246, 0.15)",
-              color: "#60a5fa",
-              border: "1px solid rgba(59, 130, 246, 0.3)",
-              borderRadius: "8px",
-              padding: "6px 12px",
-              fontSize: "12px",
-              fontWeight: 600,
-              textDecoration: "none",
-              display: "flex",
-              alignItems: "center",
-              gap: "4px",
-            }}
+            className={viewStyles.layout41}
           >
             <span>Open Studio</span>
             <span>↗</span>
@@ -570,38 +524,17 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
 
       {/* Quick Test Presets Navigation Bar */}
       <div
-        style={{
-          background: "#16171d",
-          borderBottom: "1px solid #22242a",
-          padding: "8px 16px",
-          display: "flex",
-          alignItems: "center",
-          gap: "10px",
-          flexWrap: "wrap",
-        }}
+        className={viewStyles.layout42}
       >
-        <span style={{ fontSize: "11px", fontWeight: 700, color: "#cbd5e1" }}>
+        <span className={viewStyles.text43} >
           ⚡ 1-Click Verification Tests:
         </span>
+        <button type="button" className={controls.ticketButton} onClick={() => handleRunPreset("tickets")}><ListIcon size={16} />Ticket management</button>
+        {fixture.kind === "tickets" && <button type="button" className={controls.ticketButton} onClick={resetTicketPreview}><RefreshIcon size={16} />Reset tickets</button>}
         <button
           type="button"
           onClick={() => handleRunPreset("mobile_map")}
-          style={{
-            background:
-              viewport === "mobile" && /map/i.test(fixture.label)
-                ? "#2563eb"
-                : "rgba(255, 255, 255, 0.06)",
-            color: "#ffffff",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
-            borderRadius: "6px",
-            padding: "4px 10px",
-            fontSize: "11.5px",
-            fontWeight: 600,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "5px",
-          }}
+          className={[viewStyles.button46, (viewport === "mobile" && /map/i.test(fixture.label) ? viewStyles.button44 : viewStyles.button45)].filter(Boolean).join(" ")}
         >
           <span>📱</span>
           <span>Test Mobile Map Drilldown</span>
@@ -609,22 +542,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
         <button
           type="button"
           onClick={() => handleRunPreset("mobile_catalog")}
-          style={{
-            background:
-              viewport === "mobile" && /catalog \(products\)/i.test(fixture.label)
-                ? "#2563eb"
-                : "rgba(255, 255, 255, 0.06)",
-            color: "#ffffff",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
-            borderRadius: "6px",
-            padding: "4px 10px",
-            fontSize: "11.5px",
-            fontWeight: 600,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "5px",
-          }}
+          className={[viewStyles.button49, (viewport === "mobile" && /catalog \(products\)/i.test(fixture.label) ? viewStyles.button47 : viewStyles.button48)].filter(Boolean).join(" ")}
         >
           <span>📱</span>
           <span>Test Mobile Catalog Drilldown</span>
@@ -632,19 +550,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
         <button
           type="button"
           onClick={() => handleRunPreset("company_isolation")}
-          style={{
-            background: showStateInspector ? "#7c3aed" : "rgba(255, 255, 255, 0.06)",
-            color: "#ffffff",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
-            borderRadius: "6px",
-            padding: "4px 10px",
-            fontSize: "11.5px",
-            fontWeight: 600,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "5px",
-          }}
+          className={[viewStyles.button52, (showStateInspector ? viewStyles.button50 : viewStyles.button51)].filter(Boolean).join(" ")}
         >
           <span>🏢</span>
           <span>Test Company State Separation</span>
@@ -652,58 +558,28 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
         <button
           type="button"
           onClick={() => handleRunPreset("desktop_map")}
-          style={{
-            background:
-              viewport === "desktop" && /map/i.test(fixture.label)
-                ? "#2563eb"
-                : "rgba(255, 255, 255, 0.06)",
-            color: "#ffffff",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
-            borderRadius: "6px",
-            padding: "4px 10px",
-            fontSize: "11.5px",
-            fontWeight: 600,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "5px",
-          }}
+          className={[viewStyles.button55, (viewport === "desktop" && /map/i.test(fixture.label) ? viewStyles.button53 : viewStyles.button54)].filter(Boolean).join(" ")}
         >
           <span>💻</span>
           <span>Test Desktop Map Dock</span>
         </button>
       </div>
 
+      {fixture.kind === "tickets" && <p className={controls.ticketNotice} role="note">Ticket preview only: all records and tool responses are dummy data. Create, update and delete stay in memory; changing fixture, company or audience resets them. Use Admin and the inline Edit button for supported fields; use the table for create and delete.</p>}
+
       {/* Guided Test Hint Callout Banner */}
       {activeTestHint && (
         <div
-          style={{
-            background: "linear-gradient(90deg, #1e1b4b, #172554)",
-            borderBottom: "1px solid rgba(99, 102, 241, 0.3)",
-            padding: "8px 16px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            fontSize: "12px",
-            color: "#e0e7ff",
-            lineHeight: 1.4,
-          }}
+          className={viewStyles.layout56}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <div className={viewStyles.layout57} >
             <span>💡</span>
             <span>{activeTestHint}</span>
           </div>
           <button
             type="button"
             onClick={() => setActiveTestHint(null)}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "#a5b4fc",
-              fontSize: "14px",
-              cursor: "pointer",
-              padding: "2px 6px",
-            }}
+            className={viewStyles.button58}
           >
             ✕
           </button>
@@ -712,77 +588,43 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
 
       {/* Real-time Status Banner */}
       <div
-        style={{
-          background: "#0c0d12",
-          borderBottom: "1px solid #1a1c23",
-          padding: "6px 16px",
-          display: "flex",
-          alignItems: "center",
-          gap: "14px",
-          fontSize: "11.5px",
-          color: "#94a3b8",
-          overflowX: "auto",
-          whiteSpace: "nowrap",
-        }}
+        className={viewStyles.layout59}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ color: "#64748b" }}>Active Company:</span>
-          <span style={{ color: "#38bdf8", fontWeight: 700 }}>{company.name}</span>
+        <div className={viewStyles.layout60} >
+          <span className={viewStyles.text61} >Active Company:</span>
+          <span className={viewStyles.text62} >{company.name}</span>
           <span
-            style={{
-              background: "rgba(56, 189, 248, 0.15)",
-              color: "#38bdf8",
-              padding: "1px 6px",
-              borderRadius: "4px",
-              fontFamily: "monospace",
-              fontSize: "10.5px",
-            }}
+            className={viewStyles.text63}
           >
             slug: {company.slug}
           </span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ color: "#64748b" }}>State Variable:</span>
-          <code style={{ color: "#34d399", fontSize: "11px" }}>
+        <div className={viewStyles.layout64} >
+          <span className={viewStyles.text65} >State Variable:</span>
+          <code className={viewStyles.text66} >
             openai.widgetState.{activeVarName}
           </code>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ color: "#64748b" }}>Storage Key:</span>
-          <code style={{ color: "#fbbf24", fontSize: "11px" }}>
+        <div className={viewStyles.layout67} >
+          <span className={viewStyles.text68} >Storage Key:</span>
+          <code className={viewStyles.text69} >
             {activeStorageKey}
           </code>
         </div>
 
         {subViewHistory.length > 0 && (
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginLeft: "auto" }}>
+          <div className={viewStyles.layout70} >
             <span
-              style={{
-                background: "rgba(139, 92, 246, 0.25)",
-                color: "#c084fc",
-                padding: "2px 8px",
-                borderRadius: "4px",
-                fontWeight: 600,
-                border: "1px solid rgba(139, 92, 246, 0.35)",
-              }}
+              className={viewStyles.text71}
             >
               Full-Screen SubView: {subViewHistory[subViewHistory.length - 1].title}
             </span>
             <button
               type="button"
               onClick={() => popSubView()}
-              style={{
-                background: "#4f46e5",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: "4px",
-                padding: "2px 8px",
-                fontSize: "11px",
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
+              className={viewStyles.button72}
             >
               ← Pop to Root
             </button>
@@ -792,92 +634,36 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
 
       {/* Main Preview Container */}
       <main
-        style={{
-          flex: 1,
-          display: "flex",
-          justifyContent: "center",
-          alignItems: viewport === "desktop" ? "stretch" : "center",
-          padding: viewport === "desktop" ? "0" : embedded ? "16px 8px" : "32px 16px",
-          background: viewport === "desktop" ? "#09090b" : "#050507",
-        }}
+        className={[viewStyles.layout77, controls.stage, (viewport === "desktop" ? viewStyles.element73 : viewStyles.element74), (viewport === "desktop" ? viewStyles.surface75 : viewStyles.surface76)].filter(Boolean).join(" ")} data-mobile={viewport !== "desktop"} data-embedded={embedded}
       >
         {viewport === "desktop" ? (
           /* Desktop Mode: Full width widget rendering */
-          <div style={{ width: "100%", maxWidth: "100%", minHeight: embedded ? "580px" : "100vh" }}>
-            <GenericWidgetRenderer />
+          <div className={[viewStyles.element80, (embedded ? viewStyles.element78 : viewStyles.element79)].filter(Boolean).join(" ")} >
+            <GenericWidgetRenderer key={`${company.slug}:${fixtureIndex}:${audience}:${ticketResetVersion}`} />
           </div>
         ) : (
           /* Mobile Mode: Realistic Phone Device Mockup */
           <div
-            style={{
-              width: VIEWPORT_CONFIG[viewport].width,
-              height: embedded ? "640px" : VIEWPORT_CONFIG[viewport].height,
-              maxHeight: embedded ? "680px" : "92vh",
-              background: "#09090b",
-              borderRadius: "44px",
-              border: "3.5px solid #27272a",
-              boxShadow:
-                "0 25px 60px -15px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.08)",
-              display: "flex",
-              flexDirection: "column",
-              overflow: "hidden",
-              position: "relative",
-            }}
+            className={[viewStyles.layout83, controls.frame, (embedded ? viewStyles.element81 : viewStyles.element82)].filter(Boolean).join(" ")} data-viewport={viewport} data-embedded={embedded}
           >
             {/* Phone Top Notch / Dynamic Island */}
             <div
-              style={{
-                position: "absolute",
-                top: "10px",
-                left: "50%",
-                transform: "translateX(-50%)",
-                width: "116px",
-                height: "28px",
-                background: "#000000",
-                borderRadius: "20px",
-                zIndex: 2000,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-              }}
+              className={viewStyles.layout84}
             >
               <div
-                style={{
-                  width: "10px",
-                  height: "10px",
-                  borderRadius: "50%",
-                  background: "#18181b",
-                }}
+                className={viewStyles.surface85}
               />
               <div
-                style={{
-                  width: "7px",
-                  height: "7px",
-                  borderRadius: "50%",
-                  background: "#09090b",
-                }}
+                className={viewStyles.surface86}
               />
             </div>
 
             {/* Mobile Status Bar */}
             <div
-              style={{
-                height: "44px",
-                padding: "0 22px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                fontSize: "12px",
-                fontWeight: 600,
-                color: "#ffffff",
-                background: "#09090b",
-                flexShrink: 0,
-                zIndex: 1500,
-              }}
+              className={viewStyles.layout87}
             >
               <span>9:41</span>
-              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+              <div className={viewStyles.layout88} >
                 <span>5G</span>
                 <span>📶</span>
                 <span>🔋 100%</span>
@@ -887,34 +673,16 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
             {/* Mobile Sub-view back bar indicator */}
             {subViewHistory.length > 0 && (
               <div
-                style={{
-                  background: "rgba(99, 102, 241, 0.15)",
-                  borderBottom: "1px solid rgba(99, 102, 241, 0.3)",
-                  padding: "5px 12px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  fontSize: "11px",
-                  zIndex: 1400,
-                }}
+                className={viewStyles.layout89}
               >
                 <button
                   type="button"
                   onClick={() => popSubView()}
-                  style={{
-                    background: "#3b82f6",
-                    color: "#ffffff",
-                    border: "none",
-                    borderRadius: "4px",
-                    padding: "3px 8px",
-                    fontSize: "11px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
+                  className={viewStyles.button90}
                 >
                   &larr; Back to {/map/i.test(fixture.label) ? "Map" : "Catalog"}
                 </button>
-                <span style={{ color: "#a5b4fc", fontWeight: 600 }}>
+                <span className={viewStyles.text91} >
                   Full Screen Drilldown Active
                 </span>
               </div>
@@ -922,35 +690,17 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
 
             {/* Scrollable Widget Content inside Phone Container */}
             <div
-              style={{
-                flex: 1,
-                overflowY: "auto",
-                overflowX: "hidden",
-                WebkitOverflowScrolling: "touch",
-                position: "relative",
-              }}
+              className={viewStyles.element92}
             >
-              <GenericWidgetRenderer />
+              <GenericWidgetRenderer key={`${company.slug}:${fixtureIndex}:${audience}:${ticketResetVersion}`} />
             </div>
 
             {/* Bottom Home Indicator Bar */}
             <div
-              style={{
-                height: "24px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background: "#09090b",
-                flexShrink: 0,
-              }}
+              className={viewStyles.layout93}
             >
               <div
-                style={{
-                  width: "134px",
-                  height: "4.5px",
-                  background: "rgba(255, 255, 255, 0.45)",
-                  borderRadius: "3px",
-                }}
+                className={viewStyles.surface94}
               />
             </div>
           </div>
@@ -960,45 +710,18 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
       {/* State Inspector Drawer */}
       {showStateInspector && (
         <aside
-          style={{
-            position: "fixed",
-            bottom: 0,
-            right: 0,
-            width: "min(640px, 100%)",
-            height: "70vh",
-            background: "#111215",
-            borderTop: "2px solid #8b5cf6",
-            borderLeft: "1px solid #27272a",
-            zIndex: 3000,
-            boxShadow: "0 -20px 50px rgba(0, 0, 0, 0.85)",
-            display: "flex",
-            flexDirection: "column",
-          }}
+          className={viewStyles.layout95}
         >
           <div
-            style={{
-              padding: "12px 18px",
-              borderBottom: "1px solid #22242a",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              background: "#16171d",
-            }}
+            className={viewStyles.layout96}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{ fontSize: "15px" }}>🔍</span>
-              <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 700, color: "#ffffff" }}>
+            <div className={viewStyles.layout97} >
+              <span className={viewStyles.element98} >🔍</span>
+              <h3 className={viewStyles.heading99} >
                 MCP Company State Inspector
               </h3>
               <span
-                style={{
-                  fontSize: "11px",
-                  background: "rgba(34, 197, 94, 0.15)",
-                  color: "#22c55e",
-                  padding: "2px 8px",
-                  borderRadius: "4px",
-                  fontWeight: 600,
-                }}
+                className={viewStyles.text100}
               >
                 ✓ Isolated per company
               </span>
@@ -1006,40 +729,18 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
             <button
               type="button"
               onClick={() => setShowStateInspector(false)}
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "#94a3b8",
-                fontSize: "18px",
-                cursor: "pointer",
-                padding: "4px 8px",
-              }}
+              className={viewStyles.button101}
             >
               ✕
             </button>
           </div>
 
           <div
-            style={{
-              flex: 1,
-              overflowY: "auto",
-              padding: "16px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-            }}
+            className={viewStyles.layout102}
           >
             {/* Quick Test Instructions */}
             <div
-              style={{
-                background: "rgba(59, 130, 246, 0.08)",
-                border: "1px solid rgba(59, 130, 246, 0.2)",
-                borderRadius: "8px",
-                padding: "12px",
-                fontSize: "12px",
-                color: "#93c5fd",
-                lineHeight: 1.5,
-              }}
+              className={viewStyles.text103}
             >
               <strong>State Isolation Verification:</strong> When you switch companies above, this
               company&apos;s state is stored in its own dedicated variable <code>{activeVarName}</code>{" "}
@@ -1050,23 +751,12 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
             {/* Active Company Dedicated Variable */}
             <div>
               <div
-                style={{ fontSize: "12px", fontWeight: 700, color: "#38bdf8", marginBottom: "6px" }}
+                className={viewStyles.text104}
               >
                 1. window.openai.widgetState.{activeVarName}
               </div>
               <pre
-                style={{
-                  margin: 0,
-                  padding: "10px",
-                  borderRadius: "8px",
-                  background: "#09090b",
-                  border: "1px solid #27272a",
-                  color: "#a5b4fc",
-                  fontSize: "11.5px",
-                  fontFamily: "monospace",
-                  maxHeight: "180px",
-                  overflowY: "auto",
-                }}
+                className={viewStyles.text105}
               >
                 {JSON.stringify(
                   currentStateSnapshot.openaiState[activeVarName] || {
@@ -1081,23 +771,12 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
             {/* All Isolated Companies in State */}
             <div>
               <div
-                style={{ fontSize: "12px", fontWeight: 700, color: "#34d399", marginBottom: "6px" }}
+                className={viewStyles.text106}
               >
                 2. window.openai.widgetState.companies (All Registered Companies)
               </div>
               <pre
-                style={{
-                  margin: 0,
-                  padding: "10px",
-                  borderRadius: "8px",
-                  background: "#09090b",
-                  border: "1px solid #27272a",
-                  color: "#6ee7b7",
-                  fontSize: "11.5px",
-                  fontFamily: "monospace",
-                  maxHeight: "140px",
-                  overflowY: "auto",
-                }}
+                className={viewStyles.text107}
               >
                 {JSON.stringify(currentStateSnapshot.openaiState.companies || {}, null, 2)}
               </pre>
@@ -1106,23 +785,12 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
             {/* LocalStorage Keys */}
             <div>
               <div
-                style={{ fontSize: "12px", fontWeight: 700, color: "#fbbf24", marginBottom: "6px" }}
+                className={viewStyles.text108}
               >
                 3. Isolated LocalStorage Entries
               </div>
               <pre
-                style={{
-                  margin: 0,
-                  padding: "10px",
-                  borderRadius: "8px",
-                  background: "#09090b",
-                  border: "1px solid #27272a",
-                  color: "#fde047",
-                  fontSize: "11.5px",
-                  fontFamily: "monospace",
-                  maxHeight: "160px",
-                  overflowY: "auto",
-                }}
+                className={viewStyles.text109}
               >
                 {JSON.stringify(currentStateSnapshot.localStorageState, null, 2)}
               </pre>
@@ -1131,22 +799,12 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
             {/* Recent Event Logs */}
             <div>
               <div
-                style={{ fontSize: "12px", fontWeight: 700, color: "#94a3b8", marginBottom: "6px" }}
+                className={viewStyles.text110}
               >
                 4. Live Activity Stream
               </div>
               <div
-                style={{
-                  background: "#09090b",
-                  border: "1px solid #27272a",
-                  borderRadius: "8px",
-                  padding: "8px 12px",
-                  fontSize: "11px",
-                  fontFamily: "monospace",
-                  maxHeight: "120px",
-                  overflowY: "auto",
-                  color: "#94a3b8",
-                }}
+                className={viewStyles.text111}
               >
                 {logs.length === 0 ? (
                   <div>No activity recorded yet</div>
@@ -1154,7 +812,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
                   logs.map((log, idx) => (
                     <div
                       key={idx}
-                      style={{ padding: "2px 0", borderBottom: "1px solid #18181b" }}
+                      className={viewStyles.element112}
                     >
                       {log}
                     </div>

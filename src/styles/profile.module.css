@@ -1,0 +1,27 @@
+.standalone { max-width:70rem; margin:0 auto; padding:2rem; }
+.identity { display:flex; align-items:center; gap:1rem; }
+.identityIcon { width:3rem; height:3rem; border:1px solid var(--app-card-border); border-radius:.5rem; display:grid; place-items:center; color:var(--app-text-highlighted-heading); background:var(--app-bg); }
+.details { margin:0; padding:.5rem 1.35rem; }
+.details > div { display:grid; grid-template-columns:minmax(9rem,1fr) 2fr; gap:1rem; padding:1rem 0; border-bottom:1px solid var(--app-card-border); font-size:.825rem; }
+.details > div:last-child { border-bottom:0; }
+.details dt { color:var(--app-text-secondary); }
+.details dd { margin:0; color:var(--app-text-primary); overflow-wrap:anywhere; }
+.details small { display:block; font-size:.72rem; color:var(--app-text-secondary); line-height:1.6; margin-top:.3rem; }
+.presets { margin:0; padding:0; border:0; }
+.presets legend { margin-bottom:.7rem; }
+.presets > div { display:flex; flex-wrap:wrap; gap:.6rem; }
+.preset { display:flex; gap:.5rem; align-items:center; min-height:2.5rem; padding:.45rem .6rem; border:1px solid var(--app-card-border); border-radius:.4rem; color:var(--app-text-secondary); background:var(--app-bg); font:inherit; font-size:.75rem; cursor:pointer; }
+.presetSelected { color:var(--app-text-primary); border-color:var(--app-card-active-border); }
+.preset:focus-visible { outline:2px solid var(--app-card-active-border); outline-offset:2px; }
+.swatch { width:.8rem; height:.8rem; border-radius:50%; }
+.indigo { background:var(--swatch-indigo); }
+.emerald { background:var(--swatch-emerald); }
+.crimson { background:var(--swatch-crimson); }
+.ocean { background:var(--swatch-ocean); }
+.violet { background:var(--swatch-violet); }
+.amber { background:var(--swatch-amber); }
+.slate { background:var(--swatch-slate); }
+.colorInput { display:flex; gap:.6rem; }
+.colorInput input[type=color] { width:3rem; height:2.6rem; border:1px solid var(--app-card-border); padding:.2rem; border-radius:.4rem; background:var(--app-bg); cursor:pointer; }
+.saved { display:inline-flex; gap:.4rem; align-items:center; color:var(--app-success-badge-text); font-size:.78rem; }
+@media(max-width:600px) { .standalone { padding:1rem; } .details { padding:.5rem 1rem; } .details > div { grid-template-columns:1fr; gap:.4rem; } }

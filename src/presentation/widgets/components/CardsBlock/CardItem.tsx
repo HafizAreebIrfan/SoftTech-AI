@@ -5,26 +5,11 @@ import { extractFirstImageUrl } from "../../helper/RenderImage/getproxiedimageur
 import { renderImage } from "../../helper/RenderImage";
 import { parseNumericPrice } from "../../../../infrastructure/store/cartStore";
 import { deriveCtaLabel } from "../../helper/cardMeta";
-
-/** Neutral, industry-agnostic placeholder shown when an item has no image. */
-const GenericItemIcon: React.FC = () => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    className={styles.bannerSilhouette}
-    aria-hidden="true"
-  >
-    <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.4" />
-    <circle cx="8.5" cy="9" r="1.6" stroke="currentColor" strokeWidth="1.4" />
-    <path
-      d="M4 17l5-5 4 4 3-3 4 4"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
+import RatingStarIcon from "../../../../assets/icons/RatingStarIcon";
+import MapMarkerIcon from "../../../../assets/icons/MapMarkerIcon";
+import RightArrowIcon from "../../../../assets/icons/RightArrow";
+import { BoxIcon } from "../../../../assets/icons/WorkspaceIcons";
+import { FuelIcon, GearIcon, ImagePlaceholderIcon, RoadIcon, TagIcon, UsersIcon } from "../../../../assets/icons/WidgetIcons";
 
 const BANNER_CLASSES = [
   styles.bannerOlive,
@@ -229,7 +214,7 @@ export const CardItem: React.FC<CardItemProps> = ({
   })();
 
   // Universal spec pills: rating, stock, vehicle specs, location
-  const specs: Array<{ icon: string; text: string }> = [];
+  const specs: Array<{ icon: React.ReactNode; text: string }> = [];
   const ratingNum =
     typeof rec.rating === "number"
       ? rec.rating
@@ -237,26 +222,26 @@ export const CardItem: React.FC<CardItemProps> = ({
         ? Number(rec.rating)
         : NaN;
   if (isFinite(ratingNum) && ratingNum > 0) {
-    specs.push({ icon: "★", text: ratingNum.toFixed(1) });
+    specs.push({ icon: <RatingStarIcon size={12} />, text: ratingNum.toFixed(1) });
   }
   if (typeof rec.stock === "number" && rec.stock >= 0) {
-    specs.push({ icon: "📦", text: `${rec.stock} in stock` });
+    specs.push({ icon: <BoxIcon size={12} />, text: `${rec.stock} in stock` });
   }
   if (rec.transmission) {
-    specs.push({ icon: "⚙️", text: String(rec.transmission).toLowerCase() });
+    specs.push({ icon: <GearIcon size={12} />, text: String(rec.transmission).toLowerCase() });
   }
   if (rec.fuelType || rec.fuel) {
-    specs.push({ icon: "⛽", text: String(rec.fuelType || rec.fuel).toLowerCase() });
+    specs.push({ icon: <FuelIcon size={12} />, text: String(rec.fuelType || rec.fuel).toLowerCase() });
   }
   if (rec.seats || rec.capacity) {
-    specs.push({ icon: "👥", text: `${rec.seats || rec.capacity} seats` });
+    specs.push({ icon: <UsersIcon size={12} />, text: `${rec.seats || rec.capacity} seats` });
   }
   if (rec.mileage) {
-    specs.push({ icon: "🛣️", text: `${Number(rec.mileage).toLocaleString()} km` });
+    specs.push({ icon: <RoadIcon size={12} />, text: `${Number(rec.mileage).toLocaleString()} km` });
   }
   const locStr = rec.location?.city || rec.location?.name || rec.city;
   if (locStr) {
-    specs.push({ icon: "📍", text: String(locStr) });
+    specs.push({ icon: <MapMarkerIcon size={12} />, text: String(locStr) });
   }
 
   // Price — supports sale price & discounts with fallback default to '$'
@@ -360,7 +345,7 @@ export const CardItem: React.FC<CardItemProps> = ({
         </div>
       ) : (
         <div className={`${styles.bannerWrapper} ${bannerClass}`}>
-          <GenericItemIcon />
+          <ImagePlaceholderIcon className={styles.bannerSilhouette} strokeWidth={1.4} />
           {showBadge && (
             <span className={isOut ? styles.outOfStockBadge : styles.availableBadge}>
               {statusStr || "Unavailable"}
@@ -380,7 +365,7 @@ export const CardItem: React.FC<CardItemProps> = ({
 
         {categoryStr && (
           <p className={styles.locationRow}>
-            <span>🏷️</span>
+            <TagIcon size={13} />
             <span>{categoryStr}</span>
           </p>
         )}
@@ -423,7 +408,7 @@ export const CardItem: React.FC<CardItemProps> = ({
             }}
           >
             <span>{ctaLabel}</span>
-            <span>&rarr;</span>
+            <RightArrowIcon size={14} />
           </button>
         </div>
       </div>

@@ -1,0 +1,10 @@
+.text1.text1 {
+  color: var(--app-footer-text);
+  font-weight: 800;
+}
+
+.text2.text2 {
+  color: var(--app-text-grad-1);
+  font-size: 1.5rem;
+  line-height: 1;
+}

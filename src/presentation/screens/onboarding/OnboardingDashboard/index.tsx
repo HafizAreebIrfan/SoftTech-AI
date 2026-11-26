@@ -1,4 +1,4 @@
-import { FC, useState } from "react";
+import { FC, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, Outlet, useRouterState } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -22,7 +22,7 @@ import styles from "../../../../styles/onboardingDashboard.module.css";
 
 const OnboardingDashboard: FC = () => {
   const navigate = useNavigate();
-  const { colors, isDark, toggleTheme } = useThemeStore();
+  const { isDark, toggleTheme } = useThemeStore();
   const { user, setOnboardingStep, clearAuth } = useAuthStore();
 
   // Active step: 1 (MCP Simulation), 2 (Plan Selection), 3 (ChatGPT Deployment)
@@ -32,6 +32,12 @@ const OnboardingDashboard: FC = () => {
   const [isExitModalOpen, setIsExitModalOpen] = useState(false);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
+  const exitDialogRef = useRef<HTMLDivElement>(null);
+  const helpDialogRef = useRef<HTMLDivElement>(null);
+  const exitCloseRef = useRef<HTMLButtonElement>(null);
+  const helpCloseRef = useRef<HTMLButtonElement>(null);
+  const exitReturnFocusRef = useRef<HTMLElement | null>(null);
+  const helpReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const stepItems = [
     {
@@ -50,24 +56,24 @@ const OnboardingDashboard: FC = () => {
       step: 2,
       segment: "plans",
       route: "/plans",
-      title: "2. Computational Plan",
-      desc: "Select request quota & enterprise tier",
+      title: "2. Plan & billing details",
+      desc: "Choose a plan and save your selection",
       detail:
-        "Scale your API intelligence layer with our precision-engineered computational tiers. Select your request volume, edge latency routing, and checkout options.",
-      badge: "STEP 2 OF 3 • COMPUTATIONAL CAPACITY",
-      cta: "Configure Computational Plan",
+        "Compare the plans, review billing contact details and save your choice. Starter can be activated for free; paid plans remain pending until payment is available.",
+      badge: "STEP 2 OF 3 • PLAN SELECTION",
+      cta: "Choose a plan",
       icon: CodeIcon,
     },
     {
       step: 3,
       segment: "deploy",
       route: "/deployment",
-      title: "3. Deploy to ChatGPT",
-      desc: "Connect Custom GPT & launch gateway",
+      title: "3. Connect your MCP server",
+      desc: "Client setup and an OpenAI draft package",
       detail:
-        "Obtain your production OpenAPI 3.1 schema and MCP SSE tunnel credentials to connect with Custom GPTs and launch your live integration into OpenAI's ecosystem.",
-      badge: "STEP 3 OF 3 • DEPLOYMENT & GATEWAY",
-      cta: "Deploy to ChatGPT",
+        "Copy your registered MCP URL for Claude, Cursor, Claude Code or Gemini, or prepare an OpenAI plugin ZIP. Connection, OAuth and directory submission still require separate verification.",
+      badge: "STEP 3 OF 3 • CLIENT CONNECTION",
+      cta: "Open connector setup",
       icon: RocketIcon,
     },
   ];
@@ -95,6 +101,61 @@ const OnboardingDashboard: FC = () => {
     }
     navigate({ to: `/onboarding_dashboard/${item.segment}` });
   };
+
+  const closeExitModal = useCallback(() => {
+    if (!isExiting) setIsExitModalOpen(false);
+  }, [isExiting]);
+  const closeHelpModal = useCallback(() => setIsHelpModalOpen(false), []);
+
+  useEffect(() => {
+    const isExit = isExitModalOpen;
+    const isHelp = isHelpModalOpen;
+    if (!isExit && !isHelp) return;
+
+    const dialogRef = isExit ? exitDialogRef : helpDialogRef;
+    const closeRef = isExit ? exitCloseRef : helpCloseRef;
+    const returnFocusRef = isExit ? exitReturnFocusRef : helpReturnFocusRef;
+    const closeDialog = isExit ? closeExitModal : closeHelpModal;
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const frame = window.requestAnimationFrame(() => closeRef.current?.focus());
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeDialog();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      returnFocusRef.current?.focus();
+    };
+  }, [closeExitModal, closeHelpModal, isExitModalOpen, isHelpModalOpen]);
 
   const handleConfirmExit = async () => {
     setIsExiting(true);
@@ -125,12 +186,14 @@ const OnboardingDashboard: FC = () => {
     <div className={styles.pageShell}>
       <header className={styles.topbar}>
         <div className={styles.brandGroup}>
-          <span
+          <button
+            type="button"
             className={styles.brandLogo}
             onClick={() => navigate({ to: "/onboarding_dashboard" })}
+            aria-label="Go to setup console overview"
           >
             SoftTech AI
-          </span>
+          </button>
           <span className={styles.brandBadge}>Setup Console</span>
         </div>
 
@@ -149,7 +212,8 @@ const OnboardingDashboard: FC = () => {
             onClick={toggleTheme}
             className={styles.headerIconBtn}
             title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            aria-label="Toggle Theme"
+            aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            aria-pressed={isDark}
           >
             {isDark ? (
               <SunIcon size={18} color="currentColor" />
@@ -195,7 +259,7 @@ const OnboardingDashboard: FC = () => {
                 </p>
               </div>
 
-              <div className={styles.stepsList}>
+              <div className={styles.stepsList} aria-label="Setup steps">
                 {stepItems.map((item, idx) => {
                   const isLocked = item.step > currentStep;
                   const isPast = currentStep > item.step;
@@ -212,6 +276,7 @@ const OnboardingDashboard: FC = () => {
                         className={`${styles.stepRow} ${isActive ? styles.stepRowActive : ""} ${
                           isLocked ? styles.stepRowLocked : ""
                         }`}
+                        aria-current={isActive ? "step" : undefined}
                         aria-disabled={isLocked || undefined}
                         onClick={(e) => {
                           e.preventDefault();
@@ -261,7 +326,7 @@ const OnboardingDashboard: FC = () => {
                       </a>
 
                       {idx < stepItems.length - 1 && (
-                        <div style={{ paddingLeft: "1.45rem" }}>
+                        <div className={styles.stepConnectorIndent} aria-hidden="true">
                           <div
                             className={`${styles.stepConnectingLine} ${
                               isPast ? styles.lineCompleted : ""
@@ -397,24 +462,36 @@ const OnboardingDashboard: FC = () => {
       {isExitModalOpen && (
         <div
           className={styles.modalBackdrop}
-          onClick={() => setIsExitModalOpen(false)}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeExitModal();
+          }}
         >
           <div
+            ref={exitDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dashboard-exit-title"
+            aria-describedby="dashboard-exit-description"
+            aria-busy={isExiting}
             className={styles.modalCard}
-            onClick={(e) => e.stopPropagation()}
           >
             <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>Save Progress &amp; Exit?</h3>
+              <h3 id="dashboard-exit-title" className={styles.modalTitle}>
+                Save Progress &amp; Exit?
+              </h3>
               <button
+                ref={exitCloseRef}
                 type="button"
                 className={styles.modalCloseBtn}
-                onClick={() => setIsExitModalOpen(false)}
+                onClick={closeExitModal}
+                disabled={isExiting}
+                aria-label="Close save and exit dialog"
               >
                 <CloseIcon size={18} color="currentColor" />
               </button>
             </div>
 
-            <p className={styles.modalText}>
+            <p id="dashboard-exit-description" className={styles.modalText}>
               Your current setup progress (Step {currentStep} of 3) will be
               preserved in your account. You will be safely signed out and can
               resume your onboarding anytime by logging back in.
@@ -424,7 +501,7 @@ const OnboardingDashboard: FC = () => {
               <button
                 type="button"
                 className={styles.modalCancelBtn}
-                onClick={() => setIsExitModalOpen(false)}
+                onClick={closeExitModal}
                 disabled={isExiting}
               >
                 Stay Here
@@ -445,27 +522,35 @@ const OnboardingDashboard: FC = () => {
       {isHelpModalOpen && (
         <div
           className={styles.modalBackdrop}
-          onClick={() => setIsHelpModalOpen(false)}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeHelpModal();
+          }}
         >
           <div
+            ref={helpDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dashboard-help-title"
+            aria-describedby="dashboard-help-description"
             className={styles.modalCard}
-            onClick={(e) => e.stopPropagation()}
           >
             <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>
+              <h3 id="dashboard-help-title" className={styles.modalTitle}>
                 Model Context Protocol (MCP) Guide
               </h3>
               <button
+                ref={helpCloseRef}
                 type="button"
                 className={styles.modalCloseBtn}
-                onClick={() => setIsHelpModalOpen(false)}
+                onClick={closeHelpModal}
+                aria-label="Close MCP guide dialog"
               >
                 <CloseIcon size={18} color="currentColor" />
               </button>
             </div>
 
-            <p className={styles.modalText}>
-              <strong>What is MCP?</strong> Model Context Protocol is an open
+            <p id="dashboard-help-description" className={styles.modalText}>
+              <strong>What is MCP?</strong>
               standard that enables AI models like ChatGPT to securely call
               external tools and retrieve live structured business data.
             </p>
@@ -487,7 +572,7 @@ const OnboardingDashboard: FC = () => {
               <button
                 type="button"
                 className={styles.modalCancelBtn}
-                onClick={() => setIsHelpModalOpen(false)}
+                onClick={closeHelpModal}
               >
                 Close
               </button>

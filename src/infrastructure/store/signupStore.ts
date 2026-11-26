@@ -11,6 +11,7 @@ import {
   saveCompanyUiSelection,
 } from "../../adapters/api/authApi";
 import { showToast } from "../../utils/toast";
+import { resolveApiUiPreferences } from "../../utils/mcp/apiUiPreferences";
 
 const getBaseUrl = (urlStr: string): string => {
   try {
@@ -367,79 +368,34 @@ export const truncateSampleResponse = (
   return jsonStr.substring(0, maxChars);
 };
 
+/**
+ * Generic API-shape suggestion templates. Keyed off the HTTP method plus verb
+ * hints in the API name only — never off company or industry names.
+ */
 export const getSuggestionTemplate = (
-  industry: string,
   apiName: string,
   method: string,
 ): Record<string, any> => {
-  const ind = (industry || "").toLowerCase();
+  const n = (apiName || "").toLowerCase();
   const m = (method || "GET").toUpperCase();
 
-  if (ind.includes("travel") || ind.includes("booking")) {
-    if (m === "GET") {
-      return {
-        search: "",
-        status: "active",
-        category: "",
-        sortBy: "title",
-        limit: 10,
-        page: 1,
-      };
+  if (m === "GET") {
+    if (n.includes("search") || n.includes("find") || n.includes("query")) {
+      return { query: "", limit: 20, page: 1 };
     }
-    return {
-      name: "",
-      phone: "",
-      email: "",
-      packageName: "",
-      bookingDate: "",
-      notes: "",
-    };
-  } else if (ind.includes("ecommerce") || ind.includes("e-commerce")) {
-    if (m === "GET") {
-      return {
-        search: "",
-        category: "",
-        status: "",
-        sortBy: "price_asc",
-        limit: 20,
-        page: 1,
-      };
+    if (n.includes("list") || n.includes("all") || n.includes("get")) {
+      return { search: "", sortBy: "", limit: 20, page: 1 };
     }
-    return {
-      customerName: "",
-      email: "",
-      productId: "",
-      quantity: 1,
-      totalAmount: 0.0,
-      shippingAddress: "",
-    };
-  } else if (ind.includes("food") || ind.includes("hospitality")) {
-    if (m === "GET") {
-      return { search: "", category: "", available: true, limit: 20, page: 1 };
-    }
-    return {
-      customerName: "",
-      phoneNumber: "",
-      address: "",
-      items: [{ itemId: "", quantity: 1 }],
-      notes: "",
-    };
-  } else if (ind.includes("logistics")) {
-    if (m === "GET") {
-      return { search: "", status: "in-transit", limit: 10, page: 1 };
-    }
-    return {
-      sender: "",
-      recipient: "",
-      origin: "",
-      destination: "",
-      weight: "",
-    };
+    return { id: "" };
   }
 
-  if (m === "GET") {
-    return { search: "", limit: 20, page: 1 };
+  if (m === "PUT" || m === "PATCH") {
+    return { id: "", status: "", notes: "" };
   }
+  if (m === "DELETE") {
+    return { id: "" };
+  }
+  // POST / create-style writes
   return { title: "", description: "" };
 };
 
@@ -686,7 +642,6 @@ export const useSignupStore = create<SignupStore>()(
         adminEmail: "",
         password: "",
         subdomain: "",
-        primaryIndustry: "saas",
         targetPlatform: "web",
       },
       lastSavedStepOneData: null,
@@ -769,6 +724,7 @@ export const useSignupStore = create<SignupStore>()(
         const newCompanyId = user.id || user._id || "";
         set((state) => {
           const shouldUpdateApis =
+            (newCompanyId && newCompanyId !== state.companyId) ||
             !state.apisList ||
             state.apisList.length === 0 ||
             (state.apisList.length === 1 && !state.apisList[0].apiName?.trim());
@@ -793,16 +749,14 @@ export const useSignupStore = create<SignupStore>()(
                 apiMethod: api.method || "GET",
                 apiEndpoint: endpointStr,
                 apiAuthType: api.authType || "No Auth",
-                apiCredentials:
-                  api.apiKey ||
-                  api.bearerToken ||
-                  api.oauthClientSecret ||
-                  "",
-                apiAuthHeader: api.authHeader || "",
-                basicUsername: api.basicUsername || "",
-                basicPassword: api.basicPassword || "",
-                bearerToken: api.bearerToken || "",
-                apiKeyVal: api.apiKey || "",
+                apiCredentials: "",
+                apiAuthHeader: "",
+                hasApiKey: Boolean(api.hasApiKey),
+                hasBearerToken: Boolean(api.hasBearerToken),
+                hasOAuthSecret: Boolean(api.hasOAuthSecret),
+                hasBasicCredentials: Boolean(api.hasBasicCredentials),
+                oauthTokenUrl: api.oauth?.tokenUrl || api.oauthTokenUrl || "",
+                oauthClientId: api.oauth?.clientId || api.oauthClientId || "",
                 apiQueryParams: Array.isArray(api.params)
                   ? JSON.stringify(api.params)
                   : api.params || "",
@@ -814,11 +768,7 @@ export const useSignupStore = create<SignupStore>()(
                   : api.body || "",
                 sampleResponse:
                   api.sampleResponse || api.sampleresponse || "",
-                isWidgetEnabled:
-                  api.isWidgetEnabled !== undefined
-                    ? Boolean(api.isWidgetEnabled)
-                    : true,
-                isMapViewEnabled: Boolean(api.isMapViewEnabled),
+                ...resolveApiUiPreferences(api),
                 platformType: api.platformType || "web",
                 audience: api.audience || "customer",
                 mcpDescription: api.mcpDescription || "",
@@ -868,7 +818,15 @@ export const useSignupStore = create<SignupStore>()(
       updateApiField: (id, field, value) => {
         set((state) => ({
           apisList: state.apisList.map((api) =>
-            api.id === id ? { ...api, [field]: value } : api,
+            api.id === id
+              ? {
+                  ...api,
+                  [field]: value,
+                  ...((field === "isWidgetEnabled" || field === "isMapViewEnabled")
+                    ? resolveApiUiPreferences({ [field]: value }, api)
+                    : {}),
+                }
+              : api,
           ),
         }));
         // Trigger auto save whenever a field is updated
@@ -913,7 +871,6 @@ export const useSignupStore = create<SignupStore>()(
             adminEmail: "",
             password: "",
             subdomain: "",
-            primaryIndustry: "saas",
             targetPlatform: "web",
           },
           apisList: [
@@ -1536,6 +1493,7 @@ export const useSignupStore = create<SignupStore>()(
                   api.schema ||
                   get().apiTestStates[api.id]?.apiSchema ||
                   undefined,
+                ...resolveApiUiPreferences(api),
                 ...isbearertoken,
                 ...isapikey,
                 ...isoauth,
@@ -1767,11 +1725,7 @@ export const useSignupStore = create<SignupStore>()(
               ...isoauth,
               ...isuseroauth,
               mcpDescription: api.mcpDescription || undefined,
-              isWidgetEnabled:
-                api.isWidgetEnabled !== undefined
-                  ? Boolean(api.isWidgetEnabled)
-                  : true,
-              isMapViewEnabled: Boolean(api.isMapViewEnabled),
+              ...resolveApiUiPreferences(api),
             };
           });
 
@@ -1970,11 +1924,7 @@ export const useSignupStore = create<SignupStore>()(
               ...isoauth,
               ...isuseroauth,
               mcpDescription: api.mcpDescription || undefined,
-              isWidgetEnabled:
-                api.isWidgetEnabled !== undefined
-                  ? Boolean(api.isWidgetEnabled)
-                  : true,
-              isMapViewEnabled: Boolean(api.isMapViewEnabled),
+              ...resolveApiUiPreferences(api),
             };
           });
 
@@ -2143,9 +2093,9 @@ export const useSignupStore = create<SignupStore>()(
           "success",
         );
       },
-      applyTemplateSuggestions: (apiId, field, industry, apiName, method) => {
+      applyTemplateSuggestions: (apiId, field, apiName, method) => {
         const { updateApiField } = get();
-        const template = getSuggestionTemplate(industry, apiName, method);
+        const template = getSuggestionTemplate(apiName, method);
         const rows: ParamRow[] = Object.entries(template).map(
           ([k, v], idx) => ({
             id: `row-${Date.now()}-${idx}`,
@@ -2155,7 +2105,7 @@ export const useSignupStore = create<SignupStore>()(
           }),
         );
         updateApiField(apiId, field, rowsToJsonStr(rows));
-        showToast("Applied industry template suggestions!", "success");
+        showToast("Applied generic template suggestions!", "success");
       },
     }),
     {

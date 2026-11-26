@@ -1,0 +1,15 @@
+.page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2rem;
+  color: var(--app-text-primary);
+}
+
+.embedded { padding: 0; }
+
+@media (max-width: 520px) {
+  .page { padding: 1rem; }
+  .embedded { padding: 0; }
+}

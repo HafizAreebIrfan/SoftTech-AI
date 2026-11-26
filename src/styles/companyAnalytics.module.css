@@ -1,0 +1,24 @@
+.standalone { max-width:76rem; margin:0 auto; padding:2rem; }
+.summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-top:1px solid var(--app-card-border); border-bottom:1px solid var(--app-card-border); padding:1.5rem 0; margin:0; gap:1.25rem; }
+.summary div { display:grid; align-content:start; gap:.6rem; min-width:0; }
+.summary dt { font-size:.78rem; color:var(--app-text-secondary); }
+.summary dd { margin:0; font-size:2rem; letter-spacing:-.045em; font-weight:600; font-variant-numeric:tabular-nums; }
+.summary span { font-size:.72rem; color:var(--app-text-secondary); line-height:1.6; }
+.distribution { display:grid; gap:1.35rem; padding:1.35rem; }
+.distributionRow { display:grid; gap:.65rem; }
+.distributionRow > div { display:flex; align-items:center; justify-content:space-between; gap:1rem; font-size:.8rem; }
+.distributionRow strong { font-weight:600; font-variant-numeric:tabular-nums; }
+.distributionRow small { margin-left:.65rem; font-size:.7rem; color:var(--app-text-secondary); font-weight:400; }
+.distributionRow meter { display:block; width:100%; height:.55rem; border:0; border-radius:2px; background:var(--app-bg-secondary); }
+.distributionRow meter::-webkit-meter-bar { background:var(--app-bg-secondary); border:0; border-radius:2px; }
+.distributionRow meter::-webkit-meter-optimum-value { background:var(--app-card-active-border); border-radius:2px; }
+.distributionRow meter::-moz-meter-bar { background:var(--app-card-active-border); }
+.telemetry { display:flex; gap:1rem; padding:1.5rem 0; border-top:1px solid var(--app-card-border); color:var(--app-text-secondary); }
+.telemetry svg { flex:0 0 auto; }
+.telemetry h2 { font-size:1rem; font-weight:600; color:var(--app-text-primary); margin:0 0 .55rem; }
+.telemetry p { margin:0; max-width:75ch; line-height:1.7; font-size:.825rem; }
+.provenance { display:flex; align-items:flex-start; gap:.6rem; color:var(--app-text-secondary); }
+.provenance svg { flex:0 0 auto; margin-top:.15rem; }
+.provenance p { font-size:.73rem; line-height:1.7; margin:0; }
+@media(max-width:900px) { .summary { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .standalone { padding:1rem; } .distribution { padding:1rem; } }

@@ -1,0 +1,12 @@
+.hiddenImage.hiddenImage {
+  display: none;
+}
+
+.element1.element1 {
+  opacity: 0.75;
+}
+
+.paragraph2.paragraph2 {
+  color: var(--app-text-secondary, var(--app-text-secondary));
+  font-style: italic;
+}

@@ -1,0 +1,22 @@
+.paragraph1.paragraph1 {
+  color: var(--app-text-secondary);
+}
+
+.text2.text2 {
+  font-size: 1rem;
+  color: var(--app-text-secondary);
+}
+
+.element3.element3 {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 1.5rem;
+}
+
+.surface4.surface4 {
+  background: var(--app-text-highlighted-heading);
+}
+
+.surface5.surface5 {
+  background: var(--app-error-badge-text);
+}

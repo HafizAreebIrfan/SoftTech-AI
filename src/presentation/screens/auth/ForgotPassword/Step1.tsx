@@ -10,7 +10,7 @@ import styles from "../../../../styles/forgotpassword.module.css";
 
 const ForgotPasswordStep1: FC = () => {
   const navigate = useNavigate();
-  const { isDark, colors } = useThemeStore();
+  const { colors } = useThemeStore();
   const { email, setEmail, setOtpVerified } = useForgotPasswordStore();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -50,26 +50,14 @@ const ForgotPasswordStep1: FC = () => {
   return (
     <div className="flex flex-col items-center text-center">
       {/* Icon Box */}
-      <div
-        className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-6 shadow-sm ${
-          isDark
-            ? "border-slate-800 bg-slate-900/60"
-            : "border-slate-200 bg-white"
-        }`}
-      >
-        <LockIcon size={22} color={isDark ? "#94a3b8" : "#475569"} />
+      <div className={styles.stepIconBox}>
+        <LockIcon size={22} color="currentColor" />
       </div>
 
-      <h1
-        className={`text-2xl sm:text-3xl font-bold mb-2 tracking-tight ${
-          isDark ? "text-white" : "text-slate-900"
-        }`}
-      >
+      <h1 className={styles.stepTitle}>
         Forgot password?
       </h1>
-      <p
-        className={`text-sm mb-8 ${isDark ? "text-slate-400" : "text-slate-500"}`}
-      >
+      <p className={styles.stepSubtitle}>
         No worries, we'll send you reset instructions.
       </p>
 
@@ -77,9 +65,7 @@ const ForgotPasswordStep1: FC = () => {
         <div>
           <label
             htmlFor="forgot-email"
-            className={`block text-sm font-medium mb-1.5 ${
-              isDark ? "text-slate-300" : "text-slate-700"
-            }`}
+            className={styles.fieldLabel}
           >
             Email
           </label>
@@ -92,16 +78,14 @@ const ForgotPasswordStep1: FC = () => {
               setEmail(e.target.value);
               if (errorMsg) setErrorMsg(null);
             }}
-            className={`block w-full px-4 py-3 rounded-xl outline-none transition-all text-base border focus:ring-2 focus:ring-opacity-50 ${
-              errorMsg
-                ? "border-red-500 focus:border-red-500 focus:ring-red-500/20"
-                : isDark
-                  ? "bg-[#0f1115] border-slate-800 text-white focus:border-indigo-500 focus:ring-indigo-500/20"
-                  : "bg-slate-50/50 border-slate-200 text-slate-900 focus:border-blue-500 focus:bg-white focus:ring-blue-500/20"
-            }`}
+            autoComplete="email"
+            inputMode="email"
+            aria-invalid={Boolean(errorMsg) || undefined}
+            aria-describedby={errorMsg ? "forgot-email-error" : undefined}
+            className={`${styles.authInput} ${errorMsg ? styles.authInputError : ""}`}
           />
           {errorMsg && (
-            <span className="text-xs text-red-500 mt-1.5 block font-medium ml-1">
+            <span id="forgot-email-error" role="alert" className={styles.fieldError}>
               {errorMsg}
             </span>
           )}
@@ -110,10 +94,10 @@ const ForgotPasswordStep1: FC = () => {
         <button
           type="submit"
           disabled={isPending}
-          className={`cursor-pointer w-full flex justify-center items-center py-3.5 px-4 rounded-xl text-base font-semibold text-white transition-all duration-200 shadow-sm ${styles.primaryActionBtn} ${
+          className={`cursor-pointer w-full flex justify-center items-center py-3.5 px-4 rounded-xl text-base font-semibold transition-all duration-200 shadow-sm ${styles.primaryActionBtn} ${
             isPending
               ? "opacity-70 cursor-not-allowed"
-              : "hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              : "hover:shadow-md"
           }`}
         >
           {isPending ? "Sending..." : "Reset password"}
@@ -123,9 +107,7 @@ const ForgotPasswordStep1: FC = () => {
       <button
         type="button"
         onClick={() => navigate({ to: "/login" })}
-        className={`cursor-pointer flex items-center justify-center gap-2 text-sm font-semibold mt-8 transition-colors 
-          ${isDark ? "text-slate-300" : "text-slate-700"}
-          `}
+        className={styles.backToLoginButton}
       >
         <LeftArrowIcon size={16} color={colors.IconColor} /> Back to log in
       </button>

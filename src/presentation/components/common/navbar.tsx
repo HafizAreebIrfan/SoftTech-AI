@@ -1,217 +1,69 @@
-import React, { useEffect } from "react";
-import styles from "../../../styles/navbar.module.css";
-import { useThemeStore } from "../../../infrastructure/store/themeStore";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from "../../../assets/icons";
-import { useHomeState } from "../../../hooks";
-import { env } from "../../../infrastructure/config/env";
+import BoltIcon from "../../../assets/icons/BoltIcon";
+import CloseIcon from "../../../assets/icons/CloseIcon";
+import MenuIcon from "../../../assets/icons/MenuIcon";
+import MoonIcon from "../../../assets/icons/MoonIcon";
+import SunIcon from "../../../assets/icons/SunIcon";
+import { useThemeStore } from "../../../infrastructure/store/themeStore";
+import { PublicAnchor } from "./PublicAnchor";
+import styles from "../../../styles/navbar.module.css";
 
-const Navbar: React.FC = () => {
-  const { isDark, colors, toggleTheme } = useThemeStore();
-  const { isMobileMenuOpen, toggleMobileMenu, closeMobileMenu } =
-    useHomeState();
+const navigation = [
+  { label: "Product", hash: "features-section" },
+  { label: "How it works", hash: "scroll-track" },
+  { label: "Use cases", hash: "industry-stack-section" },
+  { label: "Pricing", hash: "pricing-section" },
+] as const;
+
+const Navbar = () => {
+  const isDark = useThemeStore((state) => state.isDark);
+  const toggleTheme = useThemeStore((state) => state.toggleTheme);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const isDev = import.meta.env.DEV;
 
   useEffect(() => {
     const globalNavbar = document.getElementById("top-navbar");
+    if (!globalNavbar) return;
+    const wasHidden = globalNavbar.hidden;
+    globalNavbar.hidden = true;
+    return () => { globalNavbar.hidden = wasHidden; };
+  }, []);
 
-    if (globalNavbar) {
-      globalNavbar.style.display = "none";
-    }
-
-    return () => {
-      if (globalNavbar) {
-        globalNavbar.style.display = "";
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButton.current?.focus();
       }
     };
-  }, []);
+    const desktop = window.matchMedia?.("(min-width: 1040px)");
+    const closeOnDesktop = () => { if (desktop?.matches) setMenuOpen(false); };
+    document.addEventListener("keydown", handleKey);
+    desktop?.addEventListener("change", closeOnDesktop);
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      desktop?.removeEventListener("change", closeOnDesktop);
+    };
+  }, [menuOpen]);
+
   return (
-    <>
-      <nav className={styles.navbar}>
-        <div className={styles.navbarContainer}>
-          <div className={styles.logoContainer}>
-            <span className={styles.logoText}>SoftTech AI</span>
-          </div>
-
-          <div className={styles.navLinks}>
-            <Link to="/" hash="scroll-track" className={styles.navLink}>
-              How it works
-            </Link>
-            <Link to="/" hash="features-section" className={styles.navLink}>
-              Features
-            </Link>
-            <Link
-              to="/"
-              hash="industry-stack-section"
-              className={styles.navLink}
-            >
-              Industries
-            </Link>
-            <Link to="/" hash="pricing-section" className={styles.navLink}>
-              Pricing
-            </Link>
-            <Link to="/" hash="faq-section" className={styles.navLink}>
-              FAQ
-            </Link>
-          </div>
-
-          <div className={styles.navActions}>
-            <button
-              id="theme-toggle"
-              className={styles.actionBtn}
-              onClick={toggleTheme}
-              aria-label="Toggle Theme"
-            >
-              {isDark ? (
-                <SunIcon size={16} color={colors.RatingIconColor} />
-              ) : (
-                <MoonIcon size={16} color={colors.HeaderIconColor} />
-              )}
-            </button>
-
-            <Link to="/login" className={styles.loginLink}>
-              Log in
-            </Link>
-
-            <Link to="/signup" className={styles.primaryBtn}>
-              Start Building
-            </Link>
-
-            {/* Dev-only: standalone widget preview harness (never ships). */}
-            {env.isDev && (
-              <>
-                <Link to="/checkoutdummy" className={styles.primaryBtn}>
-                  Preview
-                </Link>
-                <a
-                  href="/preview.html"
-                  target="_blank"
-                  rel="noreferrer"
-                  className={styles.primaryBtn}
-                >
-                  Widget Preview
-                </a>
-              </>
-            )}
-
-            <button
-              id="menu-toggle"
-              className={styles.menuBtn}
-              onClick={toggleMobileMenu}
-              aria-label="Toggle Menu"
-            >
-              {isMobileMenuOpen ? (
-                <CloseIcon size={16} color={colors.IconColor} />
-              ) : (
-                <MenuIcon size={16} color={colors.IconColor} />
-              )}
-            </button>
-          </div>
-        </div>
-      </nav>
-
-      {/* 2. MOBILE NAVIGATION DRAWER */}
-      <div
-        className={`${styles.mobileMenu} ${isMobileMenuOpen ? styles.mobileMenuOpen : ""}`}
-        id="mobile-menu"
-      >
-        <Link
-          to="/"
-          hash="scroll-track"
-          className={styles.mobileNavLink}
-          onClick={closeMobileMenu}
-        >
-          How it works
-        </Link>
-        <Link
-          to="/"
-          hash="features-section"
-          className={styles.mobileNavLink}
-          onClick={closeMobileMenu}
-        >
-          Features
-        </Link>
-        <Link
-          to="/"
-          hash="industry-stack-section"
-          className={styles.mobileNavLink}
-          onClick={closeMobileMenu}
-        >
-          Industries
-        </Link>
-        <Link
-          to="/"
-          hash="pricing-section"
-          className={styles.mobileNavLink}
-          onClick={closeMobileMenu}
-        >
-          Pricing
-        </Link>
-        <Link
-          to="/"
-          hash="faq-section"
-          className={styles.mobileNavLink}
-          onClick={closeMobileMenu}
-        >
-          FAQ
-        </Link>
-
-        <div className={styles.divider}></div>
-
-        <div
-          className={styles.mobileActions}
-          style={{ flexDirection: "column", gap: "0.75rem" }}
-        >
-          <div style={{ display: "flex", gap: "1rem", width: "100%" }}>
-            <Link
-              to="/login"
-              className={styles.mobileLoginBtn}
-              onClick={closeMobileMenu}
-            >
-              Log in
-            </Link>
-            <Link
-              to="/signup"
-              className={styles.mobilePrimaryBtn}
-              onClick={closeMobileMenu}
-            >
-              Start Building
-            </Link>
-          </div>
-          {!env.isDev && (
-            <>
-              <div style={{ display: "flex", gap: "1rem", width: "100%" }}>
-                <Link
-                  to="/checkoutdummy"
-                  className={styles.mobilePrimaryBtn}
-                  style={{ flex: 1, textAlign: "center" }}
-                  onClick={closeMobileMenu}
-                >
-                  Preview
-                </Link>
-                <Link
-                  to="/admin-dashboard"
-                  className={styles.mobilePrimaryBtn}
-                  style={{ flex: 1, textAlign: "center" }}
-                  onClick={closeMobileMenu}
-                >
-                  Admin Preview
-                </Link>
-              </div>
-              <a
-                href="/preview.html"
-                target="_blank"
-                rel="noreferrer"
-                className={styles.mobilePrimaryBtn}
-                style={{ width: "100%", textAlign: "center" }}
-                onClick={closeMobileMenu}
-              >
-                Widget Preview
-              </a>
-            </>
-          )}
+    <header className={styles.navbar}>
+      <a className={styles.skipLink} href="#main-content">Skip to content</a>
+      <div className={styles.navbarContainer}>
+        <Link to="/" className={styles.brand} aria-label="SoftTech AI home" onClick={() => setMenuOpen(false)}><span className={styles.brandMark} aria-hidden="true"><BoltIcon size={22} /></span><span>SoftTech AI</span></Link>
+        <nav className={styles.navLinks} aria-label="Main navigation">{navigation.map((item) => <PublicAnchor key={item.hash} hash={item.hash} className={styles.navLink}>{item.label}</PublicAnchor>)}</nav>
+        <div className={styles.navActions}>
+          <button id="theme-toggle" type="button" className={styles.iconButton} onClick={toggleTheme} aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}>{isDark ? <SunIcon size={18} /> : <MoonIcon size={18} />}</button>
+          <Link to="/login" className={styles.loginLink}>Log in</Link>
+          <Link to="/signup" className={styles.signupLink}>Get started</Link>
+          <button id="menu-toggle" ref={menuButton} type="button" className={styles.menuButton} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} aria-controls="mobile-menu" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <CloseIcon size={20} /> : <MenuIcon size={20} />}</button>
         </div>
       </div>
-    </>
+      {menuOpen ? <nav id="mobile-menu" className={styles.mobileMenu} aria-label="Mobile navigation">{navigation.map((item) => <PublicAnchor key={item.hash} hash={item.hash} onNavigate={() => setMenuOpen(false)}>{item.label}</PublicAnchor>)}<PublicAnchor hash="faq-section" onNavigate={() => setMenuOpen(false)}>Questions</PublicAnchor><div className={styles.mobileActions}><Link to="/login" className={styles.mobileLogin} onClick={() => setMenuOpen(false)}>Log in</Link><Link to="/signup" className={styles.mobileSignup} onClick={() => setMenuOpen(false)}>Create account</Link></div>{isDev ? <div className={styles.developmentLinks}><span>Development previews</span><Link to="/checkoutdummy" onClick={() => setMenuOpen(false)}>Checkout preview</Link><a href="/preview.html" target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>Widget preview</a></div> : null}</nav> : null}
+    </header>
   );
 };
 

@@ -1,0 +1,112 @@
+import { useMemo, useState } from "react";
+import { SaveIcon as Save } from "../../../assets/icons";
+import type { ApiEditorProps } from "../../../interfaces/common/apiEditor.interface";
+import { parseApiFields, type ApiFieldRow } from "../../../utils/mcp/apiFieldRows";
+import { ApiFieldsEditor } from "./ApiFieldsEditor";
+import { WorkspaceDialog } from "../company/WorkspaceDialog";
+import ui from "../../../styles/workspace.module.css";
+import styles from "../../../styles/apiEditor.module.css";
+
+const authOptions = ["No Auth", "API Key", "Bearer Token", "Basic Auth", "OAuth 2.0", "User OAuth"];
+const normalizeAuth = (value: unknown) => {
+  const key = String(value || "").toLowerCase().replace(/[\s_-]/g, "");
+  if (["none", "noauth", ""].includes(key)) return "No Auth";
+  if (key === "apikey") return "API Key";
+  if (key === "bearer" || key === "bearertoken") return "Bearer Token";
+  if (key === "basic" || key === "basicauth") return "Basic Auth";
+  if (key === "oauthuser" || key === "useroauth") return "User OAuth";
+  if (key.startsWith("oauth")) return "OAuth 2.0";
+  return String(value);
+};
+const rowsOf = (value: unknown, dynamic: boolean) => {
+  try { return { rows: parseApiFields(value, dynamic), error: "" }; }
+  catch { return { rows: [], error: "One saved field group could not be parsed. It will be retained unless you explicitly edit that group." }; }
+};
+
+export function ApiEditor({ api, initialDescription, onClose, onSave, saving, error }: ApiEditorProps) {
+  const original = useMemo(() => ({ name: String(api?.name || ""), endpoint: `${api?.baseUrl || ""}${api?.endpoint || ""}`, method: String(api?.method || "GET"), auth: normalizeAuth(api?.authType), authHeader: String(api?.authHeader || "x-api-key"), clientId: String(api?.oauth?.clientId || ""), tokenUrl: String(api?.oauth?.tokenUrl || ""), authorizationUrl: String(api?.oauth?.authorizationUrl || ""), scopes: (api?.oauth?.scopes || []).join(" "), description: String(api?.mcpDescription || ""), partialUpdates: (api?.uiConfig?.inlineEdit as { partialUpdates?: boolean } | undefined)?.partialUpdates === true, admin: api?.audience === "admin", checkout: typeof api?.isCheckout === "boolean" ? api.isCheckout : api?.isCheckoutApi === true, realtime: api?.isRealtimeApi === true, checkoutUrl: String(api?.webCheckoutUrl || ""), mobileLink: String(api?.mobileDeepLinkUrl || api?.mobileDeepLink || ""), streamUrl: String(api?.streamUrl || "") }), [api]);
+  const [form, setForm] = useState(() => ({ ...original, description: initialDescription ?? original.description }));
+  const initialFields = useMemo(() => ({ params: rowsOf(api?.params, true), headers: rowsOf(api?.headers, false), body: rowsOf(api?.body, true) }), [api]);
+  const [fields, setFields] = useState<Record<"params" | "headers" | "body", ApiFieldRow[]>>({ params: initialFields.params.rows, headers: initialFields.headers.rows, body: initialFields.body.rows });
+  const [dirtyFields, setDirtyFields] = useState<string[]>([]);
+  const [pendingJson, setPendingJson] = useState<Record<string, boolean>>({});
+  const [secret, setSecret] = useState("");
+  const [basicUsername, setBasicUsername] = useState("");
+  const [clearCredentials, setClearCredentials] = useState(false);
+  const [localError, setLocalError] = useState("");
+  const [tab, setTab] = useState(initialDescription === undefined ? "request" : "description");
+  const [discard, setDiscard] = useState(false);
+  const changed = !api || JSON.stringify(form) !== JSON.stringify(original) || dirtyFields.length > 0 || secret !== "" || basicUsername !== "" || clearCredentials;
+  const close = () => { if (saving) return; if (changed) setDiscard(true); else onClose(); };
+  const edit = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const save = () => {
+    setLocalError("");
+    if (!form.name.trim()) { setLocalError("Enter an API name."); return; }
+    let endpoint: URL;
+    try { endpoint = new URL(form.endpoint); if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.hash) throw new Error(); }
+    catch { setLocalError("Enter a complete HTTP(S) endpoint without embedded credentials or a fragment."); return; }
+    if (api && form.endpoint !== original.endpoint && configured && !clearCredentials) {
+      try {
+        if (endpoint.origin !== new URL(original.endpoint).origin) { setLocalError("Remove the stored credentials explicitly before changing the API host, then supply credentials for the new host."); return; }
+      } catch { setLocalError("Remove the stored credentials explicitly before replacing an invalid saved API URL."); return; }
+    }
+    if (Object.values(pendingJson).some(Boolean)) { setLocalError("Apply the open JSON editor before saving."); return; }
+    const changes: Record<string, unknown> = {};
+    if (!api || form.name !== original.name) changes.name = form.name;
+    if (!api || form.method !== original.method) changes.method = form.method;
+    if (!api || form.endpoint !== original.endpoint) { changes.baseUrl = endpoint.origin; changes.endpoint = endpoint.pathname.replace(/%7B/gi, "{").replace(/%7D/gi, "}") + endpoint.search; }
+    if (!api || form.description !== original.description) changes.mcpDescription = form.description;
+    if (!api || form.auth !== original.auth) { changes.authType = form.auth; changes.requiresAuth = form.auth === "User OAuth"; }
+    if (form.auth === "API Key" && (!api || form.authHeader !== original.authHeader)) changes.authHeader = form.authHeader;
+    if (secret) {
+      if (form.auth === "API Key") changes.apiKey = secret;
+      if (form.auth === "Bearer Token") changes.bearerToken = secret;
+    }
+    if (clearCredentials) changes.clearCredentials = true;
+    if (form.auth.includes("OAuth") && (!api || form.auth !== original.auth || secret || ["clientId", "tokenUrl", "authorizationUrl", "scopes"].some((key) => form[key as keyof typeof form] !== original[key as keyof typeof form]))) {
+      changes.oauth = { clientId: form.clientId, tokenUrl: form.tokenUrl, authorizationUrl: form.authorizationUrl, scopes: form.scopes.split(/\s+/).filter(Boolean), flow: form.auth === "User OAuth" ? "authorization_code" : "client_credentials", ...(secret ? { clientSecret: secret } : {}) };
+    }
+    if (!api || form.admin !== original.admin) changes.audience = form.admin ? "admin" : "customer";
+    if (!api || form.checkout !== original.checkout) changes.isCheckout = form.checkout;
+    if (!api || form.realtime !== original.realtime) changes.isRealtimeApi = form.realtime;
+    for (const [field, key] of [["checkoutUrl", "webCheckoutUrl"], ["mobileLink", "mobileDeepLinkUrl"], ["streamUrl", "streamUrl"]] as const) if (!api || form[field] !== original[field]) changes[key] = form[field];
+    if (form.realtime && !form.streamUrl.trim()) { setLocalError("Enter the WebSocket or event-stream URL."); return; }
+    if (form.partialUpdates !== original.partialUpdates) changes.uiConfig = { ...api?.uiConfig, inlineEdit: { partialUpdates: form.partialUpdates } };
+    for (const key of ["params", "headers", "body"] as const) if (!api || dirtyFields.includes(key)) changes[key] = fields[key].filter((row) => row.key.trim());
+    if (form.auth === "Basic Auth" && (basicUsername || secret)) {
+      if (!basicUsername || !secret) { setLocalError("Enter both the Basic username and password or API token."); return; }
+      try { changes.headers = [...fields.headers.filter((row) => !/^authorization$/i.test(row.key)), { key: "Authorization", value: `Basic ${btoa(`${basicUsername}:${secret}`)}`, isDynamic: false }]; }
+      catch { setLocalError("Basic credentials contain unsupported characters."); return; }
+    }
+    onSave(changes);
+  };
+  const configured = api?.hasApiKey || api?.hasBearerToken || api?.hasOAuthSecret || api?.hasBasicCredentials || Boolean(api?.oauth?.hasOAuthSecret) || initialFields.headers.rows.some((row) => Boolean(row.hasApiKey || row.hasBearerToken || row.hasOAuthSecret));
+  return <WorkspaceDialog title={api ? `Edit ${api.name || "API"}` : "Add an API"} description="Changes stay in this editor until saved. Stored credentials are not returned to your browser." onClose={close} footer={<><button type="button" className={ui.button} disabled={saving} onClick={close}>Cancel</button><button type="button" className={ui.primary} onClick={save} disabled={saving || !changed}><Save size={15} />{saving ? "Saving…" : api ? "Save API" : "Add API"}</button></>}>
+    <div className={ui.form}>
+      {discard && <div className={ui.notice}><p>Discard the unsaved changes in this editor?</p><div className={ui.actions}><button type="button" className={ui.danger} onClick={onClose}>Discard changes</button><button type="button" className={ui.button} onClick={() => setDiscard(false)}>Keep editing</button></div></div>}
+      <label className={ui.field}><span className={ui.label}>API name</span><input autoFocus className={ui.input} value={form.name} onChange={(event) => edit("name", event.target.value)} placeholder="e.g. Search records" /></label>
+      <div className={styles.endpointFields}><label className={ui.field}><span className={ui.label}>Method</span><select className={ui.select} value={form.method} onChange={(event) => edit("method", event.target.value)}>{["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].map((method) => <option key={method}>{method}</option>)}</select></label><label className={ui.field}><span className={ui.label}>Endpoint URL</span><input className={ui.input} value={form.endpoint} onChange={(event) => edit("endpoint", event.target.value)} placeholder="https://api.example.com/records" /></label></div>
+      <div className={styles.behavior}>
+        <label className={styles.checkbox}><input type="checkbox" checked={form.admin} onChange={(event) => setForm((form) => ({ ...form, admin: event.target.checked }))} /><span>Admin API<span className={styles.checkboxHelp}>Show registered management actions to the Admin audience.</span></span></label>
+        <label className={styles.checkbox}><input type="checkbox" checked={form.checkout} onChange={(event) => setForm((form) => ({ ...form, checkout: event.target.checked }))} /><span>Checkout API<span className={styles.checkboxHelp}>Use this response for checkout rather than ordinary records.</span></span></label>
+        <label className={styles.checkbox}><input type="checkbox" checked={form.realtime} onChange={(event) => setForm((form) => ({ ...form, realtime: event.target.checked }))} /><span>WebSocket / live updates<span className={styles.checkboxHelp}>Connect to the registered WebSocket or event stream.</span></span></label>
+        {form.checkout && <div className={ui.gridTwo}><label className={ui.field}><span className={ui.label}>Web checkout URL</span><input className={ui.input} value={form.checkoutUrl} onChange={(event) => edit("checkoutUrl", event.target.value)} /></label><label className={ui.field}><span className={ui.label}>Mobile checkout deep link</span><input className={ui.input} value={form.mobileLink} onChange={(event) => edit("mobileLink", event.target.value)} /></label></div>}
+        {form.realtime && <label className={ui.field}><span className={ui.label}>WebSocket / event-stream URL</span><input className={ui.input} value={form.streamUrl} onChange={(event) => edit("streamUrl", event.target.value)} placeholder="wss://api.example.com/updates" /></label>}
+      </div>
+      <div className={styles.tabs} aria-label="API editor sections">{[["request", "Request"], ["auth", "Authentication"], ["description", "Tool description"]].map(([key, label]) => <button type="button" key={key} className={tab === key ? styles.tabActive : styles.tab} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
+      <div hidden={tab !== "request"} className={styles.fieldGroups}>
+        {form.method === "PUT" && <label className={styles.checkbox}><input type="checkbox" checked={form.partialUpdates} onChange={(event) => setForm((current) => ({ ...current, partialUpdates: event.target.checked }))} /><span>This PUT endpoint preserves omitted fields. Allow partial inline edits only when the upstream API documents this behavior.</span></label>}
+        {(["params", "headers", "body"] as const).map((key) => <div key={key}>{initialFields[key].error && <p className={ui.notice}>{initialFields[key].error}</p>}<ApiFieldsEditor label={key === "params" ? "Parameters" : key === "headers" ? "Headers" : "Body"} rows={fields[key]} dynamic={key !== "headers"} onPendingChange={(pending) => setPendingJson((current) => ({ ...current, [key]: pending }))} onChange={(rows) => { setFields((current) => ({ ...current, [key]: rows })); setDirtyFields((current) => current.includes(key) ? current : [...current, key]); }} /></div>)}</div>
+      <div hidden={tab !== "auth"} className={styles.fieldGroups}>
+        <label className={ui.field}><span className={ui.label}>Authentication type</span><select className={ui.select} value={form.auth} onChange={(event) => { edit("auth", event.target.value); setSecret(""); setBasicUsername(""); }}>{!authOptions.includes(form.auth) && <option>{form.auth}</option>}{authOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
+        {form.auth === "API Key" && <label className={ui.field}><span className={ui.label}>API key header</span><input className={ui.input} value={form.authHeader} onChange={(event) => edit("authHeader", event.target.value)} /></label>}
+        {form.auth.includes("OAuth") && <><label className={ui.field}><span className={ui.label}>Token URL</span><input className={ui.input} value={form.tokenUrl} onChange={(event) => edit("tokenUrl", event.target.value)} /></label>{form.auth === "User OAuth" && <label className={ui.field}><span className={ui.label}>Authorization URL</span><input className={ui.input} value={form.authorizationUrl} onChange={(event) => edit("authorizationUrl", event.target.value)} /></label>}<div className={ui.gridTwo}><label className={ui.field}><span className={ui.label}>Client ID</span><input className={ui.input} value={form.clientId} onChange={(event) => edit("clientId", event.target.value)} /></label><label className={ui.field}><span className={ui.label}>Scopes (space separated)</span><input className={ui.input} value={form.scopes} onChange={(event) => edit("scopes", event.target.value)} /></label></div></>}
+        {form.auth === "Basic Auth" && <label className={ui.field}><span className={ui.label}>Basic username / email</span><input autoComplete="username" className={ui.input} value={basicUsername} placeholder={configured ? "Fill only when replacing stored credentials" : "Username or email"} onChange={(event) => setBasicUsername(event.target.value)} /></label>}
+        {form.auth !== "No Auth" && <label className={ui.field}><span className={ui.label}>{form.auth.includes("OAuth") ? "Client secret" : form.auth === "API Key" ? "API key" : form.auth === "Basic Auth" ? "Password / API token" : "Bearer token"}</span><input type="password" autoComplete="new-password" className={ui.input} value={secret} placeholder={configured ? "Leave blank to keep the stored credential" : "Enter a credential"} onChange={(event) => setSecret(event.target.value)} /><span className={ui.help}>New credentials are held only in this editor and sent to your backend when you save.</span></label>}
+        {configured && <label className={styles.checkbox}><input type="checkbox" checked={clearCredentials} onChange={(event) => setClearCredentials(event.target.checked)} /><span>Remove the stored API credentials when saving</span></label>}
+      </div>
+      <div hidden={tab !== "description"}><label className={ui.field}><span className={ui.label}>MCP tool description</span><textarea rows={6} className={ui.textarea} value={form.description} onChange={(event) => edit("description", event.target.value)} /><span className={ui.help}>Describe the operation, required inputs and side effects. The existing tool identifier is preserved.</span></label></div>
+      {(localError || error) && <p role="alert" className={ui.error}>{localError || error}</p>}
+    </div>
+  </WorkspaceDialog>;
+}

@@ -1,0 +1,9 @@
+.page { display: grid; box-sizing: border-box; min-height: 100vh; place-items: center; padding: 1.5rem; background: var(--app-bg-secondary); color: var(--app-text-primary); }
+.card { width: min(100%, 38rem); border: 1px solid var(--app-card-border); border-radius: .9rem; background: var(--app-card); padding: clamp(1.5rem, 5vw, 3rem); text-align: center; box-shadow: 0 .75rem 2rem var(--app-overlay-shadow); }
+.icon { display: grid; width: 4.5rem; height: 4.5rem; place-items: center; margin: 0 auto 1.25rem; border: 1px solid var(--app-success-badge-border); border-radius: 50%; background: var(--app-success-badge-bg); color: var(--app-success-badge-text); }
+.title { margin: 0; color: var(--app-text-heading); font-size: clamp(1.65rem, 4vw, 2.2rem); }
+.copy { max-width: 32rem; margin: .75rem auto 1.5rem; color: var(--app-text-body); line-height: 1.65; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.9rem; border: 0; border-radius: .55rem; background: var(--app-btn-primary-bg); color: var(--app-btn-primary-text); padding: 0 1.15rem; font: inherit; font-weight: 750; cursor: pointer; }
+.button:disabled { cursor: wait; opacity: .6; }
+.button:focus-visible { outline: 3px solid var(--app-card-active-border); outline-offset: 2px; }
+@media (max-width: 480px) { .button { width: 100%; } }

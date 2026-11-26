@@ -1,0 +1,21 @@
+.element1.element1 {
+  overflow-x: auto;
+}
+
+.element2.element2 {
+  text-align: center;
+}
+
+.element3.element3 {
+  text-align: left;
+}
+
+.text4.text4 {
+  padding: 2rem;
+  text-align: center;
+  color: var(--app-text-secondary);
+}
+
+.element5.element5 {
+  font-size: 1rem;
+}

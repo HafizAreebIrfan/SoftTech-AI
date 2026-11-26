@@ -1,4 +1,5 @@
-import React, { FC, useState, useId } from "react";
+import viewStyles from "../../../styles/ApiImportModal.presentation.module.css";
+import React, { FC, useState, useId, useEffect, useRef } from "react";
 import axios from "axios";
 import { useThemeStore } from "../../../hooks";
 import {
@@ -24,8 +25,10 @@ import styles from "../../../styles/apiImportModal.module.css";
 interface ApiImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (apis: ExtendedApiConnection[], mode: "append" | "replace") => void;
+  onImport: (apis: ExtendedApiConnection[], mode: "append" | "replace") => void | Promise<void>;
   hasExistingManualApis?: boolean;
+  allowReplace?: boolean;
+  closeOnImport?: boolean;
 }
 
 export const ApiImportModal: FC<ApiImportModalProps> = ({
@@ -33,9 +36,35 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
   onClose,
   onImport,
   hasExistingManualApis = false,
+  allowReplace = true,
+  closeOnImport = true,
 }) => {
   const { colors, isDark } = useThemeStore();
   const fileInputId = useId();
+  const modalTitleId = useId();
+  const modalRef = useRef<HTMLDivElement>(null);
+  const [importError, setImportError] = useState("");
+  const [importing, setImporting] = useState(false);
+  const importGuard = useRef(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modalRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); if (!importGuard.current) closeRef.current(); }
+      if (event.key !== "Tab") return;
+      const nodes = Array.from(modalRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]') || []).filter((node) => node.getClientRects().length > 0);
+      if (!nodes.length) { event.preventDefault(); return; }
+      const first = nodes[0]; const last = nodes[nodes.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === modalRef.current)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || document.activeElement === modalRef.current)) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.removeEventListener("keydown", onKeyDown); previousFocus?.focus(); };
+  }, [isOpen]);
 
   // Primary Tab: openapi vs postman
   const [activeTab, setActiveTab] = useState<"openapi" | "postman">("openapi");
@@ -70,7 +99,7 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [importMode, setImportMode] = useState<"append" | "replace">(
-    hasExistingManualApis ? "append" : "replace",
+    allowReplace && !hasExistingManualApis ? "replace" : "append",
   );
 
   if (!isOpen) return null;
@@ -99,6 +128,9 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
       return;
     }
 
+    setImportError("");
+    setParsedApis([]);
+    setSelectedIds(new Set());
     setIsLoadingUrl(true);
     try {
       let raw = urlInput.trim();
@@ -188,6 +220,10 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
 
   // Handle File upload
   const handleFileUpload = (file: File) => {
+    if (file.size > 10 * 1024 * 1024) { setImportError("Import files must be smaller than 10 MB."); return; }
+    setImportError("");
+    setParsedApis([]);
+    setSelectedIds(new Set());
     const reader = new FileReader();
     reader.onload = (event) => {
       const content = event.target?.result as string;
@@ -232,11 +268,15 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
         );
       }
     };
+    reader.onerror = () => setImportError("The import file could not be read.");
     reader.readAsText(file);
   };
 
   // Handle Raw Paste Parse
   const handleParseRawText = () => {
+    setParsedApis([]);
+    setSelectedIds(new Set());
+    setImportError("");
     if (!rawTextInput.trim()) {
       showToast("Please paste JSON or YAML content first.", "warning");
       return;
@@ -370,17 +410,25 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
   };
 
   // Final Import action - Strictly imports only displayed & selected APIs
-  const handleFinalImport = () => {
+  const handleFinalImport = async () => {
+    if (importGuard.current) return;
     const selected = displayedApis.filter((api) => selectedIds.has(api.id));
     if (selected.length === 0) {
-      showToast(
-        "Please select at least one API endpoint to import.",
-        "warning",
-      );
+      setImportError("Select at least one API endpoint to import.");
       return;
     }
-    onImport(selected, importMode);
-    onClose();
+    importGuard.current = true;
+    setImporting(true);
+    setImportError("");
+    try {
+      await onImport(selected, allowReplace ? importMode : "append");
+      if (closeOnImport) onClose();
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : "Could not prepare the selected APIs.");
+    } finally {
+      importGuard.current = false;
+      setImporting(false);
+    }
   };
 
   const getMethodBadgeClass = (method: string) => {
@@ -401,8 +449,14 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
   };
 
   return (
-    <div className={styles.overlay} onClick={onClose}>
+    <div className={styles.overlay} onClick={() => { if (!importGuard.current) onClose(); }}>
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={modalTitleId}
+        aria-busy={importing}
+        tabIndex={-1}
         className={styles.modalContainer}
         onClick={(e) => e.stopPropagation()}
       >
@@ -414,21 +468,21 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className={styles.headerTitle}>1-Click API Importer</h3>
+                <h3 id={modalTitleId} className={styles.headerTitle}>{allowReplace ? "1-Click API Importer" : "Import APIs"}</h3>
                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                   OpenAPI / Postman
                 </span>
               </div>
               <p className={styles.headerSubtitle}>
-                Import all backend endpoints from OpenAPI / Swagger or Postman
-                Collection in seconds.
+                {allowReplace ? "Import backend endpoints from OpenAPI / Swagger or a Postman collection." : "Select endpoints to append. Your saved APIs will not be replaced."}
               </p>
             </div>
           </div>
           <button
             type="button"
             className={styles.closeButton}
-            onClick={onClose}
+            onClick={() => { if (!importGuard.current) onClose(); }}
+            disabled={importing}
             aria-label="Close modal"
           >
             <XMarkIcon size={18} color="currentColor" />
@@ -515,6 +569,7 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
             <div className={styles.urlInputRow}>
               <input
                 type="url"
+                aria-label="OpenAPI specification URL"
                 placeholder="e.g. https://api.carrental.com/openapi.json or http://localhost:5000"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
@@ -565,7 +620,7 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
                     ? ".json,.yaml,.yml,text/plain"
                     : ".json,text/plain"
                 }
-                style={{ display: "none" }}
+                className={viewStyles.layout1}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) handleFileUpload(file);
@@ -605,6 +660,7 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
             <div>
               <textarea
                 className={styles.rawTextarea}
+                aria-label={activeTab === "openapi" ? "OpenAPI specification" : "Postman collection JSON"}
                 placeholder={
                   activeTab === "openapi"
                     ? 'openapi: "3.0.0"\ninfo:\n  title: "Sample API"\npaths:\n  /users:\n    get:\n      summary: "List Users"...'
@@ -627,6 +683,7 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
             </div>
           )}
 
+          {importError && <p className={styles.importError} role="alert">{importError}</p>}
           {/* Warnings Banner */}
           {warnings.length > 0 && (
             <div className={styles.warningBanner}>
@@ -645,19 +702,10 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
               {/* Audience Scope & Auth Filter Bar */}
               <div className={styles.filterToolbar}>
                 <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.75rem",
-                    flexWrap: "wrap",
-                  }}
+                  className={viewStyles.layout2}
                 >
                   <span
-                    style={{
-                      fontSize: "0.75rem",
-                      fontWeight: 600,
-                      color: colors.TextHeading,
-                    }}
+                    className={viewStyles.text3}
                   >
                     Filter Scope:
                   </span>
@@ -730,6 +778,7 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
                 <div className={styles.headerControlsRight}>
                   <input
                     type="text"
+                    aria-label="Filter imported endpoints"
                     placeholder="Filter endpoints..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -763,8 +812,9 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
                           checked={isChecked}
                           onChange={() => toggleSelectApi(api.id)}
                           onClick={(e) => e.stopPropagation()}
-                          className={styles.endpointCheckbox}
-                        />
+                    className={styles.endpointCheckbox}
+                    aria-label={`Select ${api.apiName} ${api.apiMethod} ${api.apiEndpoint}`}
+                  />
                         <span
                           className={`${styles.methodBadge} ${methodBadgeClass}`}
                         >
@@ -784,21 +834,9 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
                         <button
                           type="button"
                           onClick={(e) => toggleApiAudience(api.id, e)}
-                          className={styles.featureBadge}
+                          className={[styles.featureBadge, viewStyles.button10, (api.audience === "admin" ? viewStyles.button4 : viewStyles.button5), (api.audience === "admin" ? viewStyles.button6 : viewStyles.button7), (api.audience === "admin" ? viewStyles.button8 : viewStyles.button9)].filter(Boolean).join(" ")}
                           title="Click to toggle Customer / Admin audience"
-                          style={{
-                            cursor: "pointer",
-                            border:
-                              api.audience === "admin"
-                                ? "1px solid rgba(239, 68, 68, 0.3)"
-                                : "1px solid rgba(37, 99, 235, 0.3)",
-                            background:
-                              api.audience === "admin"
-                                ? "rgba(239, 68, 68, 0.12)"
-                                : "rgba(37, 99, 235, 0.12)",
-                            color:
-                              api.audience === "admin" ? "#ef4444" : "#2563eb",
-                          }}
+
                         >
                           {api.audience || "customer"} ⇄
                         </button>
@@ -835,7 +873,7 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
 
         {/* Footer */}
         <div className={styles.modalFooter}>
-          {parsedApis.length > 0 && hasExistingManualApis ? (
+          {parsedApis.length > 0 && hasExistingManualApis && allowReplace ? (
             <div className={styles.modeToggleGroup}>
               <label className={styles.modeRadio}>
                 <input
@@ -867,7 +905,8 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
           <div className={styles.footerActions}>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => { if (!importGuard.current) onClose(); }}
+              disabled={importing}
               className={styles.secondaryBtn}
             >
               Cancel
@@ -876,15 +915,13 @@ export const ApiImportModal: FC<ApiImportModalProps> = ({
               type="button"
               onClick={handleFinalImport}
               disabled={
-                displayedApis.filter((a) => selectedIds.has(a.id)).length === 0
+                importing || displayedApis.filter((a) => selectedIds.has(a.id)).length === 0
               }
               className={styles.actionBtn}
             >
               <CheckIcon size={14} color="#ffffff" />
               <span>
-                Import{" "}
-                {displayedApis.filter((a) => selectedIds.has(a.id)).length}{" "}
-                Selected API(s)
+                {importing ? "Preparing import…" : <>Import {displayedApis.filter((a) => selectedIds.has(a.id)).length} Selected API(s)</>}
               </span>
             </button>
           </div>

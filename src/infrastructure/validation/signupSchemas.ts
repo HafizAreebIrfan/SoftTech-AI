@@ -8,7 +8,6 @@ export const stepOneSchema = z.object({
     .string()
     .min(2, "Subdomain must be at least 2 characters")
     .regex(/^[a-zA-Z0-9-]+$/, "Only letters, numbers, and hyphens"),
-  primaryIndustry: z.string().min(1, "Please select an industry"),
 });
 
 export const authStrategySchema = z

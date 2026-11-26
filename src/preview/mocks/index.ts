@@ -9,6 +9,9 @@ import { productDetailPayload } from "./productDetail";
 import { weatherPayload } from "./weather";
 import { aqiPayload } from "./aqi";
 import { cartPayload, cartItems } from "./cart";
+import { workItemPayload, documentCreatedPayload, documentPendingPayload, documentReturnedPayload } from "./semanticRecords";
+import { documentListPayload } from "./documents";
+import { ticketManagementPayload, ticketDetailPayload, ticketEmptyPayload, ticketPendingPayload, ticketFailurePayload, type TicketPreviewScenario } from "./tickets";
 
 export interface PreviewFixture {
   /** Label shown in the preview toolbar dropdown. */
@@ -16,7 +19,8 @@ export interface PreviewFixture {
   /** The tool result the widget renders. */
   payload: McpToolResultPayload;
   /** "cart" fixtures also seed the cart store and open the full-cart overlay. */
-  kind?: "cart";
+  kind?: "cart" | "tickets" | "documents";
+  ticketScenario?: TicketPreviewScenario;
   /** Items to seed into the cart store (only read for kind === "cart"). */
   cartItems?: CartItemData[];
 }
@@ -40,6 +44,10 @@ const mapOnlyPayload: McpToolResultPayload = {
 };
 
 export const PREVIEW_FIXTURES: PreviewFixture[] = [
+  { label: "Work items (generic)", payload: workItemPayload },
+  { label: "Document (confirmed creation)", payload: documentCreatedPayload },
+  { label: "Document (pending request)", payload: documentPendingPayload },
+  { label: "Document (returned only)", payload: documentReturnedPayload },
   { label: "Catalog (products)", payload: catalogPayload },
   { label: "Map catalog (cars)", payload: mapCatalogPayload },
   { label: "Map-Only Mode (UI disabled, Map enabled)", payload: mapOnlyPayload },
@@ -51,5 +59,11 @@ export const PREVIEW_FIXTURES: PreviewFixture[] = [
   { label: "Weather", payload: weatherPayload },
   { label: "Air quality (AQI)", payload: aqiPayload },
   { label: "Cart overlay", payload: cartPayload, kind: "cart", cartItems },
+  { label: "Ticket management (list & local actions)", payload: ticketManagementPayload, kind: "tickets", ticketScenario: "list" },
+  { label: "Ticket management (nested detail)", payload: ticketDetailPayload, kind: "tickets", ticketScenario: "detail" },
+  { label: "Ticket management (empty results)", payload: ticketEmptyPayload, kind: "tickets", ticketScenario: "empty" },
+  { label: "Ticket management (pending update)", payload: ticketPendingPayload, kind: "tickets", ticketScenario: "pending" },
+  { label: "Ticket management (rejected update)", payload: ticketFailurePayload, kind: "tickets", ticketScenario: "failure" },
+  { label: "Document list (formatted & editable)", payload: documentListPayload, kind: "documents" },
 ];
 

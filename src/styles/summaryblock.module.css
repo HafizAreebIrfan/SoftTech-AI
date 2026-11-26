@@ -75,6 +75,9 @@
 }
 
 .trendBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 0.75rem;
   font-weight: 600;
   padding: 2px 6px;
@@ -112,8 +115,8 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: rgba(59, 130, 246, 0.15);
-  color: #60a5fa;
+  background: color-mix(in srgb, var(--app-brand-blue) 15%, transparent);
+  color: var(--app-brand-blue);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -125,8 +128,8 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
+  background: color-mix(in srgb, var(--app-brand-emerald) 15%, transparent);
+  color: var(--app-brand-emerald);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -138,8 +141,8 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
+  background: var(--app-warning-background);
+  color: var(--app-warning-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -151,8 +154,8 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: rgba(168, 85, 247, 0.15);
-  color: #c084fc;
+  background: color-mix(in srgb, var(--swatch-violet) 15%, transparent);
+  color: var(--swatch-violet);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -164,8 +167,8 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: rgba(148, 163, 184, 0.15);
-  color: #94a3b8;
+  background: color-mix(in srgb, var(--app-text-secondary) 15%, transparent);
+  color: var(--app-text-secondary);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,0 +1,19 @@
+.panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--app-brand-panel-border);
+  border-radius: var(--brand-panel-radius, 40px);
+  background: var(--app-brand-panel-bg);
+  color: var(--app-brand-panel-text);
+}
+
+.panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0;
+  background: radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--app-accent) 32%, transparent), transparent 67%);
+}

@@ -1,3 +1,4 @@
+import viewStyles from "../../../../../styles/OnboardingStep2.presentation.module.css";
 import React, { FC, useEffect, useState, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { motion } from "motion/react";
@@ -7,9 +8,11 @@ import {
   useSignupStore,
 } from "../../../../../hooks";
 import { verifySession } from "../../../../../adapters/api/authApi";
+import { useCssVariables } from "../../../../../hooks/useCssVariables";
 import {
   CheckIcon,
   LeftArrowIcon,
+  RightArrowIcon,
   SlidersIcon,
 } from "../../../../../assets/icons";
 import { showToast } from "../../../../../utils/toast";
@@ -32,6 +35,9 @@ const OnboardingStep2: FC = () => {
     signupOnboardingStep,
   } = useSignupStore();
   const { setAuth, isAuthenticated, user } = useAuthStore();
+  const themeRef = useCssVariables<HTMLDivElement>({
+    "--signup-selected-accent": selectedThemeColor,
+  });
 
   const effectiveCompanyId = companyId || user?.id;
   const isStep1Done =
@@ -50,13 +56,13 @@ const OnboardingStep2: FC = () => {
 
   const PRESET_COLOR_SWATCHES = useMemo(
     () => [
-      { name: "Indigo Neon", hex: colors.SwatchIndigo },
-      { name: "Emerald Mint", hex: colors.SwatchEmerald },
-      { name: "Crimson Coral", hex: colors.SwatchCrimson },
-      { name: "Ocean Blue", hex: colors.SwatchOcean },
-      { name: "Cyber Violet", hex: colors.SwatchViolet },
-      { name: "Sunset Amber", hex: colors.SwatchAmber },
-      { name: "Slate Stealth", hex: colors.SwatchSlate },
+      { name: "Indigo Neon", token: "indigo", hex: colors.SwatchIndigo },
+      { name: "Emerald Mint", token: "emerald", hex: colors.SwatchEmerald },
+      { name: "Crimson Coral", token: "crimson", hex: colors.SwatchCrimson },
+      { name: "Ocean Blue", token: "ocean", hex: colors.SwatchOcean },
+      { name: "Cyber Violet", token: "violet", hex: colors.SwatchViolet },
+      { name: "Sunset Amber", token: "amber", hex: colors.SwatchAmber },
+      { name: "Slate Stealth", token: "slate", hex: colors.SwatchSlate },
     ],
     [colors],
   );
@@ -163,7 +169,7 @@ const OnboardingStep2: FC = () => {
       exit={{ opacity: 0, scale: 0.98 }}
       className={styles.step3Wrapper}
     >
-      <div className={styles.signupcard}>
+      <div className={styles.signupcard} ref={themeRef}>
         <div className={styles.step3Grid}>
           {/* Left Pane (~30%): Theme Swatches & Brand Styling */}
           <div className={styles.step3LeftPane}>
@@ -195,14 +201,9 @@ const OnboardingStep2: FC = () => {
                       type="button"
                       onClick={() => handleColorChange(swatch.hex)}
                       title={swatch.name}
-                      className={styles.swatchBtn}
-                      style={{
-                        backgroundColor: swatch.hex,
-                        boxShadow: isSelected
-                          ? `0 0 0 2px ${colors.Headerbackground}, 0 0 0 4px ${swatch.hex}`
-                          : "none",
-                        transform: isSelected ? "scale(1.05)" : "scale(1)",
-                      }}
+                      className={[styles.swatchBtn, viewStyles.swatch, (isSelected ? viewStyles.button1 : viewStyles.button2)].filter(Boolean).join(" ")}
+                      data-swatch={swatch.token}
+                      aria-pressed={isSelected}
                     >
                       {isSelected && (
                         <CheckIcon size={14} color={colors.TextOverlay} />
@@ -268,8 +269,6 @@ const OnboardingStep2: FC = () => {
             <SimulatedWidgetPreview
               activeAudience={activeAudienceTab}
               accentColor={selectedThemeColor}
-              industry={stepOneData?.primaryIndustry}
-              apisList={apisList}
             />
           </div>
         </div>
@@ -347,9 +346,6 @@ const OnboardingStep2: FC = () => {
                           onClick={() => {
                             const nextVal = !isWidgetOn;
                             updateApiField(api.id, "isWidgetEnabled", nextVal);
-                            if (!nextVal) {
-                              updateApiField(api.id, "isMapViewEnabled", false);
-                            }
                           }}
                           className={`${styles.toggleSwitch} ${
                             isWidgetOn ? styles.toggleSwitchActive : ""
@@ -422,7 +418,8 @@ const OnboardingStep2: FC = () => {
               Onboarding Step 2 of 2
             </span>
             <button onClick={handleStepThreeSubmit} className={styles.btn}>
-              Finalize & Provision AI →
+              Finalize & Provision AI{" "}
+              <RightArrowIcon size={14} color="currentColor" className={viewStyles.inlineIcon} />
             </button>
           </div>
         </div>

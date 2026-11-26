@@ -132,7 +132,7 @@
 .currencyPrefix {
   position: absolute;
   left: 12px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   font-weight: 700;
   font-size: 14px;
   pointer-events: none;

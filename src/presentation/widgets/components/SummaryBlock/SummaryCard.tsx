@@ -2,6 +2,10 @@ import React from "react";
 import { renderImage } from "../../helper/RenderImage";
 import styles from "../../../../styles/summaryblock.module.css";
 import type { SummaryCardProps } from "../../../../interfaces/mcp/summarycard.interface";
+import TrendingUpIcon from "../../../../assets/icons/TrendingUpIcon";
+import TrendingDownIcon from "../../../../assets/icons/TrendingDownIcon";
+import { BarChartIcon } from "../../../../assets/icons/WorkspaceIcons";
+import { CalendarIcon, CarIcon, DollarSignIcon, UsersIcon } from "../../../../assets/icons/WidgetIcons";
 
 export const SummaryCard: React.FC<SummaryCardProps> = ({ metric }) => {
   const labelLower = (metric.label || "").toLowerCase();
@@ -16,19 +20,19 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({ metric }) => {
     }
 
     if (/user|customer|member|account|client/.test(labelLower)) {
-      return <div className={styles.iconBoxBlue}>👥</div>;
+      return <div className={styles.iconBoxBlue}><UsersIcon size={20} /></div>;
     }
     if (/car|vehicle|fleet|auto|truck/.test(labelLower)) {
-      return <div className={styles.iconBoxGreen}>🚗</div>;
+      return <div className={styles.iconBoxGreen}><CarIcon size={20} /></div>;
     }
     if (/booking|reservation|rental|\border\b|active/.test(labelLower)) {
-      return <div className={styles.iconBoxOrange}>📅</div>;
+      return <div className={styles.iconBoxOrange}><CalendarIcon size={20} /></div>;
     }
     if (/revenue|spent|price|sales|cost|total|amount|earnings|profit/.test(labelLower)) {
-      return <div className={styles.iconBoxPurple}>💲</div>;
+      return <div className={styles.iconBoxPurple}><DollarSignIcon size={20} /></div>;
     }
 
-    return <div className={styles.iconBoxSlate}>📊</div>;
+    return <div className={styles.iconBoxSlate}><BarChartIcon size={20} /></div>;
   };
 
   return (
@@ -55,7 +59,7 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({ metric }) => {
                 : styles.trendNeutral
             }`}
           >
-            {metric.trend === "up" ? "▲ " : metric.trend === "down" ? "▼ " : ""}
+            {metric.trend === "up" ? <TrendingUpIcon size={12} role="img" aria-label="Increasing" /> : metric.trend === "down" ? <TrendingDownIcon size={12} role="img" aria-label="Decreasing" /> : null}
             {metric.change}
           </span>
         )}

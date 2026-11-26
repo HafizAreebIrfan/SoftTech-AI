@@ -1,0 +1,774 @@
+.example {
+  min-width: 0;
+  width: 100%;
+  scroll-margin-top: 100px;
+}
+
+.branded .connection,
+.branded .apiNode > svg,
+.branded .apiNode code,
+.branded .connectionLine {
+  color: var(--app-brand-panel-muted);
+}
+
+.branded .connectionLine {
+  background: var(--app-brand-panel-border);
+}
+
+.branded .connectionLine > svg {
+  background: var(--app-brand-panel-bg);
+}
+
+.branded .gatewayNode {
+  background: transparent;
+  border-color: var(--app-brand-panel-border);
+  color: var(--app-brand-panel-text);
+}
+
+.branded .gatewayNode > svg {
+  color: var(--app-brand-panel-text);
+}
+
+.connection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 74px;
+  margin: 0 10px 22px;
+  color: var(--app-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.apiNode,
+.gatewayNode {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.apiNode > svg {
+  color: var(--app-text-body);
+}
+
+.apiNode code {
+  display: block;
+  margin-top: 5px;
+  color: var(--app-text-body);
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+.gatewayNode {
+  padding: 13px 14px;
+  background: var(--app-bg);
+  border: 1px solid var(--app-card-border);
+  border-radius: 9px;
+}
+
+.gatewayNode > svg {
+  color: var(--app-accent);
+}
+
+.connectionLine {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1;
+  min-width: 18px;
+  height: 1px;
+  background: var(--app-card-border-secondary);
+  color: var(--app-text-body);
+}
+
+.connectionLine > svg {
+  background: var(--app-bg);
+}
+
+.chatNode {
+  flex-shrink: 0;
+}
+
+.window {
+  overflow: hidden;
+  background: var(--app-bg);
+  border: 1px solid var(--app-card-border-secondary);
+  border-radius: 16px;
+  box-shadow: 0 24px 58px -28px var(--app-overlay-shadow);
+}
+
+.windowHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--app-card-border);
+}
+
+.windowTitle {
+  font-size: 12px;
+  color: var(--app-text-body);
+  font-weight: 500;
+}
+
+.sampleLabel {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--app-text-body);
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--app-card-border);
+  background: var(--app-bg-secondary);
+}
+
+.tabs button {
+  position: relative;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text-body);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--app-bg);
+  color: var(--app-text-primary);
+  box-shadow: 0 1px 3px var(--app-overlay-shadow);
+}
+
+.tabs button:hover:not([aria-selected="true"]) {
+  color: var(--app-text-primary);
+}
+
+.conversation {
+  min-height: 426px;
+  padding: 28px 22px 20px;
+}
+
+.prompt {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.prompt > p {
+  max-width: 84%;
+  margin: 0;
+  padding: 11px 15px;
+  border-radius: 10px 10px 3px 10px;
+  background: var(--app-bg-secondary);
+  color: var(--app-text-primary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.prompt > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 1px solid var(--app-card-border);
+  border-radius: 50%;
+  color: var(--app-text-body);
+  font-size: 10px;
+}
+
+.response {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.assistantMark {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  border-radius: 7px;
+  background: var(--app-accent);
+  color: var(--app-btn-primary-text);
+}
+
+.responseContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.responseText {
+  margin: 0 0 15px;
+  color: var(--app-text-primary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.result {
+  overflow: hidden;
+  border: 1px solid var(--app-card-border);
+  border-radius: 10px;
+  background: var(--app-bg);
+}
+
+.ticketList {
+  display: grid;
+}
+
+.ticketRow {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 20px 35px 20px 18px;
+  border: 0;
+  border-bottom: 1px solid var(--app-card-border);
+  background: transparent;
+  color: var(--app-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.ticketRow:last-child {
+  border-bottom: 0;
+}
+
+.ticketRow:hover,
+.documentRow:hover {
+  background: var(--app-bg-secondary);
+}
+
+.recordId {
+  color: var(--app-text-body);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.ticketRow > strong {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.ticketMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 6px;
+  color: var(--app-text-body);
+  font-size: 10px;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid var(--app-text-highlighted-heading);
+  border-radius: 50%;
+}
+
+.done::before {
+  background: var(--app-success-badge-text);
+  border-color: var(--app-success-badge-text);
+}
+
+.recordArrow {
+  position: absolute;
+  right: 15px;
+  top: 45%;
+  color: var(--app-text-body);
+}
+
+.interactionHint {
+  margin: 13px 0 0;
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--app-text-body);
+}
+
+.exampleFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 53px;
+  padding: 8px 22px;
+  border-top: 1px solid var(--app-card-border);
+  color: var(--app-text-body);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.exampleFooter > button {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 5px 0 5px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--app-text-body);
+  font-size: 10px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.detail {
+  padding: 15px 18px 20px;
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 35px;
+  margin-bottom: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--app-text-body);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.detail > .recordId {
+  display: block;
+  margin: 2px 0 5px;
+}
+
+.detail h3 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--app-text-primary);
+}
+
+.detail > p,
+.productDetail > p {
+  margin: 15px 0 0;
+  color: var(--app-text-body);
+  font-size: 11px;
+  line-height: 1.75;
+}
+
+.detailFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin: 17px 0 0;
+}
+
+.detailFacts dt {
+  color: var(--app-text-body);
+  font-size: 10px;
+}
+
+.detailFacts dd {
+  margin: 3px 0 0;
+  color: var(--app-text-primary);
+  font-size: 11px;
+}
+
+.exampleAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 39px;
+  margin-top: 18px;
+  padding: 8px 11px;
+  border: 1px solid var(--app-card-border-secondary);
+  border-radius: 5px;
+  background: var(--app-bg);
+  color: var(--app-text-primary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.exampleAction:disabled {
+  color: var(--app-text-body);
+  cursor: default;
+}
+
+.products {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--app-card-border);
+}
+
+.product {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 7px;
+  padding: 12px 12px 14px;
+  border: 0;
+  background: var(--app-bg);
+  text-align: left;
+  color: var(--app-text-primary);
+  cursor: pointer;
+}
+
+.productImage {
+  display: block;
+  margin-bottom: 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--app-bg-secondary);
+}
+
+.productImage img {
+  display: block;
+  width: 100%;
+  height: 110px;
+  object-fit: contain;
+  transition: transform 160ms ease;
+}
+
+.product:hover img {
+  transform: scale(1.035);
+}
+
+.product > strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.product > span:not(.productImage):not(.productPrice) {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--app-text-body);
+}
+
+.productPrice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--app-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.productOpen {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--app-text-body);
+}
+
+.productDetail > img {
+  float: right;
+  max-width: 45%;
+  height: auto;
+  margin: 0 0 10px 12px;
+  border-radius: 6px;
+  background: var(--app-bg-secondary);
+}
+
+.productDetail::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+.documentList {
+  display: grid;
+}
+
+.documentRow {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 101px;
+  padding: 18px;
+  border: 0;
+  border-bottom: 1px solid var(--app-card-border);
+  background: transparent;
+  color: var(--app-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.documentRow:last-child {
+  border-bottom: 0;
+}
+
+.documentIcon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 45px;
+  border: 1px solid var(--app-card-border);
+  border-radius: 5px;
+  color: var(--app-text-body);
+}
+
+.documentRow > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.documentRow strong,
+.documentRow > span:nth-child(2) > span {
+  display: block;
+}
+
+.documentRow strong {
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.documentRow > span:nth-child(2) > span {
+  font-size: 10px;
+  color: var(--app-text-body);
+}
+
+.documentRow > svg {
+  color: var(--app-text-body);
+}
+
+.documentHeader > span {
+  display: block;
+  margin: 6px 0 14px;
+  font-size: 10px;
+  color: var(--app-text-body);
+}
+
+.documentBody {
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--app-text-body);
+}
+
+.documentBody h4 {
+  margin: 0 0 5px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--app-text-primary);
+}
+
+.documentBody p {
+  margin: 0 0 10px;
+}
+
+.documentBody ul {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.documentBody table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 10px;
+}
+
+.documentBody caption {
+  padding-bottom: 6px;
+  color: var(--app-text-primary);
+  text-align: left;
+}
+
+.documentBody th,
+.documentBody td {
+  padding: 7px 9px;
+  border: 1px solid var(--app-card-border-secondary);
+}
+
+.documentBody th {
+  background: var(--app-bg-secondary);
+  font-weight: 500;
+  color: var(--app-text-primary);
+}
+
+.example button:focus-visible {
+  outline: 2px solid var(--app-text-highlighted-heading);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .connection {
+    gap: 8px;
+    margin: 0 0 16px;
+    font-size: 11px;
+  }
+
+  .gatewayNode {
+    padding: 11px 10px;
+    gap: 6px;
+  }
+
+  .apiNode {
+    gap: 6px;
+  }
+
+  .apiNode code {
+    font-size: 10px;
+  }
+
+  .windowHeader {
+    padding: 16px;
+  }
+
+  .windowTitle {
+    max-width: 55%;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+
+  .sampleLabel {
+    font-size: 10px;
+  }
+
+  .tabs {
+    padding: 7px 10px;
+  }
+
+  .tabs button {
+    flex: 1;
+    min-height: 44px;
+    padding: 8px 9px;
+  }
+
+  .conversation {
+    min-height: 420px;
+    padding: 23px 13px 18px;
+  }
+
+  .prompt {
+    margin-bottom: 22px;
+  }
+
+  .response {
+    gap: 8px;
+  }
+
+  .assistantMark {
+    width: 25px;
+    height: 25px;
+  }
+
+  .ticketRow {
+    padding: 17px 29px 17px 13px;
+  }
+
+  .ticketMeta {
+    column-gap: 9px;
+  }
+
+  .product {
+    padding: 10px 10px 13px;
+  }
+
+  .productImage img {
+    height: 105px;
+  }
+
+  .productOpen {
+    display: none;
+  }
+
+  .exampleFooter {
+    padding: 10px 15px;
+    gap: 10px;
+  }
+
+  .exampleFooter > button {
+    min-height: 44px;
+  }
+
+  .backButton,
+  .exampleAction {
+    min-height: 44px;
+  }
+
+  .detail {
+    padding: 10px 13px 17px;
+  }
+
+  .documentRow {
+    padding: 16px 12px;
+    gap: 10px;
+  }
+
+  .documentIcon {
+    width: 29px;
+    height: 38px;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .connection {
+    font-size: 10px;
+    gap: 5px;
+  }
+
+  .branded .connection {
+    gap: 4px;
+    font-size: 9px;
+  }
+
+  .branded .gatewayNode {
+    padding-inline: 7px;
+  }
+
+  .branded .connectionLine {
+    min-width: 10px;
+  }
+
+  .branded .chatNode {
+    max-width: 50px;
+    white-space: normal;
+    line-height: 1.5;
+  }
+
+  .gatewayNode > svg,
+  .apiNode > svg {
+    display: none;
+  }
+
+  .ticketMeta > span:last-child {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .example *,
+  .example *::before,
+  .example *::after {
+    transition: none;
+  }
+}

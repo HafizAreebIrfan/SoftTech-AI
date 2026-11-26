@@ -1,0 +1,322 @@
+.element1.element1 {
+  border-color: var(--app-text-primary);
+}
+
+.element2.element2 {
+  border-color: var(--app-card-border);
+}
+
+.surface3.surface3 {
+  background-color: rgb(var(--palette-ffffff) / 0.01);
+}
+
+.surface4.surface4 {
+  background-color: rgb(var(--palette-000000) / 0.005);
+}
+
+.surface5.surface5 {
+  background-color: var(--app-brand-emerald);
+}
+
+.heading6.heading6 {
+  color: var(--app-text-primary);
+}
+
+.text7.text7 {
+  color: var(--app-text-primary);
+}
+
+.text8.text8 {
+  color: var(--app-text-secondary);
+}
+
+.paragraph9.paragraph9 {
+  font-size: 0.825rem;
+  color: var(--app-text-secondary);
+}
+
+.text10.text10 {
+  color: var(--app-text-secondary);
+}
+
+.element11.element11 {
+  opacity: 0.5;
+}
+
+.button12.button12 {
+  background-color: transparent;
+}
+
+.button13.button13 {
+  background-color: var(--app-text-primary);
+}
+
+.button14.button14 {
+  color: var(--app-text-secondary);
+}
+
+.button15.button15 {
+  color: var(--app-bg);
+}
+
+.button16.button16 {
+  border-color: var(--app-card-border);
+}
+
+.button17.button17 {
+  border-color: transparent;
+}
+
+.button18.button18 {
+  width: 100%;
+  margin-top: auto;
+}
+
+.element19.element19 {
+  border-color: var(--app-text-primary);
+}
+
+.element20.element20 {
+  border-color: var(--app-card-border);
+}
+
+.surface21.surface21 {
+  background-color: rgb(var(--palette-ffffff) / 0.01);
+}
+
+.surface22.surface22 {
+  background-color: rgb(var(--palette-000000) / 0.005);
+}
+
+.surface23.surface23 {
+  background-color: var(--app-brand-emerald);
+}
+
+.heading24.heading24 {
+  color: var(--app-text-primary);
+}
+
+.text25.text25 {
+  color: var(--app-text-primary);
+}
+
+.text26.text26 {
+  color: var(--app-text-secondary);
+}
+
+.paragraph27.paragraph27 {
+  font-size: 0.825rem;
+  color: var(--app-text-secondary);
+}
+
+.text28.text28 {
+  color: var(--app-text-secondary);
+}
+
+.button29.button29 {
+  background-color: transparent;
+}
+
+.button30.button30 {
+  background-color: var(--app-text-primary);
+}
+
+.button31.button31 {
+  color: var(--app-text-secondary);
+}
+
+.button32.button32 {
+  color: var(--app-bg);
+}
+
+.button33.button33 {
+  border-color: var(--app-card-border);
+}
+
+.button34.button34 {
+  border-color: transparent;
+}
+
+.button35.button35 {
+  width: 100%;
+  margin-top: auto;
+}
+
+.element36.element36 {
+  border-color: var(--app-text-primary);
+}
+
+.element37.element37 {
+  border-color: var(--app-card-border);
+}
+
+.surface38.surface38 {
+  background-color: rgb(var(--palette-ffffff) / 0.01);
+}
+
+.surface39.surface39 {
+  background-color: rgb(var(--palette-000000) / 0.005);
+}
+
+.surface40.surface40 {
+  background-color: var(--app-brand-emerald);
+}
+
+.heading41.heading41 {
+  color: var(--app-text-primary);
+}
+
+.text42.text42 {
+  color: var(--app-text-primary);
+}
+
+.text43.text43 {
+  color: var(--app-text-secondary);
+}
+
+.paragraph44.paragraph44 {
+  font-size: 0.825rem;
+  color: var(--app-text-secondary);
+}
+
+.text45.text45 {
+  color: var(--app-text-secondary);
+}
+
+.button46.button46 {
+  background-color: transparent;
+}
+
+.button47.button47 {
+  background-color: var(--app-text-primary);
+}
+
+.button48.button48 {
+  color: var(--app-text-secondary);
+}
+
+.button49.button49 {
+  color: var(--app-bg);
+}
+
+.button50.button50 {
+  border-color: var(--app-card-border);
+}
+
+.button51.button51 {
+  border-color: transparent;
+}
+
+.button52.button52 {
+  width: 100%;
+  margin-top: auto;
+}
+
+.heading53.heading53 {
+  font-size: 1rem;
+}
+
+.element54.element54 {
+  font-size: 0.8rem;
+}
+
+.text55.text55 {
+  color: var(--app-text-secondary);
+}
+
+.text56.text56 {
+  color: var(--app-text-secondary);
+}
+
+.text57.text57 {
+  color: var(--app-text-secondary);
+}
+
+.text58.text58 {
+  color: var(--app-text-secondary);
+}
+
+.text59.text59 {
+  color: var(--app-text-secondary);
+}
+
+.element60.element60 {
+  border-bottom-color: var(--app-card-border);
+}
+
+.text61.text61 {
+  color: var(--app-text-primary);
+}
+
+.text62.text62 {
+  color: var(--app-text-primary);
+}
+
+.text63.text63 {
+  color: var(--app-text-primary);
+}
+
+.text64.text64 {
+  color: var(--app-text-primary);
+}
+
+.text65.text65 {
+  color: var(--app-brand-emerald);
+  font-weight: 700;
+}
+
+.element66.element66 {
+  border-bottom-color: var(--app-card-border);
+}
+
+.text67.text67 {
+  color: var(--app-text-primary);
+}
+
+.text68.text68 {
+  color: var(--app-text-primary);
+}
+
+.text69.text69 {
+  color: var(--app-text-primary);
+}
+
+.text70.text70 {
+  color: var(--app-text-primary);
+}
+
+.text71.text71 {
+  color: var(--app-brand-emerald);
+  font-weight: 700;
+}
+
+.surface72.surface72 {
+  align-items: center;
+  text-align: center;
+  gap: 1.5rem;
+  background-color: var(--app-bg-secondary);
+  border-color: var(--app-card-border);
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.element73.element73 {
+  width: 50px;
+  height: 50px;
+  border: 5px solid rgb(var(--palette-ffffff) / 0.05);
+  border-top-color: var(--app-brand-emerald);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+.heading74.heading74 {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--app-text-primary);
+}
+
+.paragraph75.paragraph75 {
+  font-size: 0.85rem;
+  color: var(--app-text-secondary);
+  margin-top: 0.5rem;
+}

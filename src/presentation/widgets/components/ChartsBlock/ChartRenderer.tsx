@@ -79,29 +79,25 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
     },
   });
 
-  if (!localPoints || localPoints.length === 0) {
-    return null;
-  }
-
   // Preferred user/theme color from company registration / metadata / CSS
   const themeColor =
     (window as any).__WIDGET_METADATA__?.themeColor ||
     (window as any).__WIDGET_DATA__?.themeColor ||
-    "#6366f1";
+    "var(--widget-chart-primary)";
 
   const colorPalette = [
     themeColor,
-    "#38bdf8",
-    "#34d399",
-    "#f59e0b",
-    "#ec4899",
-    "#8b5cf6",
-    "#a855f7",
-    "#10b981",
+    "var(--app-brand-blue)",
+    "var(--app-brand-emerald)",
+    "var(--swatch-amber)",
+    "var(--app-brand-fuchsia)",
+    "var(--widget-chart-secondary)",
+    "var(--swatch-violet)",
+    "var(--swatch-emerald)",
   ];
 
   const chartData = useMemo(() => {
-    return localPoints.map((pt) => ({
+    return (localPoints || []).map((pt) => ({
       name: pt.formattedX || pt.label,
       value: pt.rawY,
       formattedY: pt.formattedY,
@@ -110,6 +106,10 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
       y: pt.rawY,
     }));
   }, [localPoints]);
+
+  if (!localPoints || localPoints.length === 0) {
+    return null;
+  }
 
   const isManyPoints = localPoints.length > 8;
 
@@ -135,10 +135,10 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
       case "bar":
         return (
           <BarChart data={chartData} margin={{ top: 15, right: 20, left: 10, bottom: 25 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.07)" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--widget-chart-grid)" vertical={false} />
             <XAxis
               dataKey="name"
-              stroke="#94a3b8"
+              stroke="var(--app-text-secondary)"
               fontSize={11}
               tickLine={false}
               interval={0}
@@ -146,7 +146,7 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
               textAnchor={isManyPoints ? "end" : "middle"}
             />
             <YAxis
-              stroke="#94a3b8"
+              stroke="var(--app-text-secondary)"
               fontSize={11}
               tickLine={false}
               axisLine={false}
@@ -165,9 +165,7 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
         return (
           <PieChart margin={{ top: 10, right: 10, left: 10, bottom: 10 }}>
             <Tooltip content={<CustomTooltip />} />
-            <Legend
-              wrapperStyle={{ fontSize: "11px", color: "#94a3b8", paddingTop: "10px" }}
-            />
+            <Legend />
             <Pie
               data={chartData}
               dataKey="value"
@@ -188,9 +186,9 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
       case "scatter":
         return (
           <ScatterChart margin={{ top: 15, right: 20, left: 10, bottom: 25 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.07)" />
-            <XAxis dataKey="x" name={xLabel || "X"} stroke="#94a3b8" fontSize={11} />
-            <YAxis dataKey="y" name={yLabel || "Y"} stroke="#94a3b8" fontSize={11} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--widget-chart-grid)" />
+            <XAxis dataKey="x" name={xLabel || "X"} stroke="var(--app-text-secondary)" fontSize={11} />
+            <YAxis dataKey="y" name={yLabel || "Y"} stroke="var(--app-text-secondary)" fontSize={11} />
             <Tooltip content={<CustomTooltip />} />
             <Scatter name="Data" data={chartData} fill={themeColor} />
           </ScatterChart>
@@ -206,10 +204,10 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
                 <stop offset="95%" stopColor={themeColor} stopOpacity={0.0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.07)" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--widget-chart-grid)" vertical={false} />
             <XAxis
               dataKey="name"
-              stroke="#94a3b8"
+              stroke="var(--app-text-secondary)"
               fontSize={11}
               tickLine={false}
               interval={0}
@@ -217,7 +215,7 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
               textAnchor={isManyPoints ? "end" : "middle"}
             />
             <YAxis
-              stroke="#94a3b8"
+              stroke="var(--app-text-secondary)"
               fontSize={11}
               tickLine={false}
               axisLine={false}
@@ -231,7 +229,7 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
               strokeWidth={3}
               fillOpacity={1}
               fill="url(#chartGradient)"
-              activeDot={{ r: 6, fill: themeColor, stroke: "#ffffff", strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: themeColor, stroke: "var(--app-text-overlay)", strokeWidth: 2 }}
             />
           </AreaChart>
         );

@@ -294,16 +294,22 @@ const forgotPasswordStep3Route = createRoute({
   component: ForgotPasswordStep3,
 });
 
+const requireStandaloneOnboardingStep = (step: number) => () => {
+  const { isAuthenticated, user } = useAuthStore.getState();
+  if (!isAuthenticated) throw redirect({ to: "/login" });
+  if (user?.role === "admin" || !user?.isSignupOnboardingDone) {
+    throw redirect({ to: user?.role === "admin" ? "/admin-dashboard" : "/signup/onboarding-step1" });
+  }
+  if (getDashboardOnboardingStep(user) < step || isDashboardOnboardingDone(user)) {
+    throw redirect({ to: isDashboardOnboardingDone(user) ? "/company-dashboard" : "/onboarding_dashboard" });
+  }
+};
+
 const integrationSuccessRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/integration-success",
   component: IntegrationSuccess,
-  beforeLoad: () => {
-    const { isAuthenticated } = useAuthStore.getState();
-    if (!isAuthenticated) {
-      throw redirect({ to: "/login" });
-    }
-  },
+  beforeLoad: requireStandaloneOnboardingStep(3),
 });
 
 const onboardingDashboardRoute = createRoute({
@@ -374,41 +380,21 @@ const mcpSimulationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/mcp_simulation",
   component: McpSimulation,
-  beforeLoad: () => {
-    const { isAuthenticated, user } = useAuthStore.getState();
-    if (!isAuthenticated) {
-      throw redirect({ to: "/login" });
-    }
-    if (isDashboardOnboardingDone(user)) {
-      throw redirect({
-        href: "/company-dashboard?tab=simulation",
-      } as any);
-    }
-  },
+  beforeLoad: requireStandaloneOnboardingStep(1),
 });
 
 const plans = createRoute({
   getParentRoute: () => rootRoute,
   path: "/plans",
   component: Plans,
-  beforeLoad: () => {
-    const { isAuthenticated } = useAuthStore.getState();
-    if (!isAuthenticated) {
-      throw redirect({ to: "/login" });
-    }
-  },
+  beforeLoad: requireStandaloneOnboardingStep(2),
 });
 
 const checkout = createRoute({
   getParentRoute: () => rootRoute,
   path: "/checkout",
   component: Checkout,
-  beforeLoad: () => {
-    const { isAuthenticated } = useAuthStore.getState();
-    if (!isAuthenticated) {
-      throw redirect({ to: "/login" });
-    }
-  },
+  beforeLoad: requireStandaloneOnboardingStep(2),
 });
 
 const checkoutDummy = createRoute({
@@ -421,36 +407,21 @@ const paymentResult = createRoute({
   getParentRoute: () => rootRoute,
   path: "/paymentresult",
   component: PaymentResult,
-  beforeLoad: () => {
-    const { isAuthenticated } = useAuthStore.getState();
-    if (!isAuthenticated) {
-      throw redirect({ to: "/login" });
-    }
-  },
+  beforeLoad: requireStandaloneOnboardingStep(2),
 });
 
 const deployment = createRoute({
   getParentRoute: () => rootRoute,
   path: "/deployment",
   component: Deployment,
-  beforeLoad: () => {
-    const { isAuthenticated } = useAuthStore.getState();
-    if (!isAuthenticated) {
-      throw redirect({ to: "/login" });
-    }
-  },
+  beforeLoad: requireStandaloneOnboardingStep(3),
 });
 
 const deploymentInProgress = createRoute({
   getParentRoute: () => rootRoute,
   path: "/deployment_in_progress",
   component: DeploymentInProgress,
-  beforeLoad: () => {
-    const { isAuthenticated } = useAuthStore.getState();
-    if (!isAuthenticated) {
-      throw redirect({ to: "/login" });
-    }
-  },
+  beforeLoad: requireStandaloneOnboardingStep(3),
 });
 
 const upgradeRoute = createRoute({

@@ -10,7 +10,6 @@ import {
   LockIcon,
   EyeIcon,
   EyeOffIcon,
-  BriefcaseIcon,
   BuildingIcon,
   GlobeIcon,
   DevicesIcon,
@@ -18,7 +17,7 @@ import {
 import { showToast } from "../../../../utils/toast";
 import { stepOneSchema } from "../../../../infrastructure/validation/signupSchemas";
 import { z } from "zod";
-import { IndustryOptions } from "../../../../types/industryoptions";
+
 import styles from "../../../../styles/signup.module.css";
 
 const SignupStep1: FC = () => {
@@ -60,6 +59,7 @@ const SignupStep1: FC = () => {
         setAuth({
           id: newCompanyId,
           name: res.data.companyName || stepOneData.companyName,
+          mcpSlug: res.data.mcpSlug,
           email: res.data.email || stepOneData.adminEmail,
           role: (res.data as any).role || "company",
           isSignupOnboardingDone: false,
@@ -85,7 +85,6 @@ const SignupStep1: FC = () => {
       adminEmail: stepOneData.adminEmail || "",
       password: stepOneData.password || "",
       mcpSlug: stepOneData.subdomain || "",
-      primaryIndustry: stepOneData.primaryIndustry || "saas",
       targetPlatform: stepOneData.targetPlatform || "web",
     },
     onSubmit: async ({ value }) => {
@@ -102,7 +101,6 @@ const SignupStep1: FC = () => {
         lastSavedStepOneData?.adminEmail === value.adminEmail &&
         lastSavedStepOneData?.password === value.password &&
         lastSavedStepOneData?.subdomain === value.mcpSlug &&
-        lastSavedStepOneData?.primaryIndustry === value.primaryIndustry &&
         lastSavedStepOneData?.targetPlatform === value.targetPlatform;
 
       if (isUnchanged) {
@@ -114,7 +112,6 @@ const SignupStep1: FC = () => {
         companyName: value.companyName,
         email: value.adminEmail,
         password: value.password,
-        industry: value.primaryIndustry,
         mcpSlug: value.mcpSlug,
       });
     },
@@ -159,7 +156,10 @@ const SignupStep1: FC = () => {
         {/* Legal Company Name */}
         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
           <div className="flex flex-col gap-1.5">
-            <label className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}>
+            <label
+              htmlFor="signup-company-name"
+              className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}
+            >
               Legal Company Name
             </label>
             <signupForm.Field
@@ -179,146 +179,17 @@ const SignupStep1: FC = () => {
                     <BuildingIcon size={18} color={colors.IconColor} />
                   </span>
                   <input
+                    id="signup-company-name"
+                    name="companyName"
                     type="text"
+                    autoComplete="organization"
                     placeholder="e.g. Nexus Corp"
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(e) => {
                       const name = e.target.value;
                       field.handleChange(name);
-                      const lowerName = name.toLowerCase();
-                      let recommendedInd = "";
-                      if (
-                        lowerName.includes("travel") ||
-                        lowerName.includes("booking") ||
-                        lowerName.includes("flight") ||
-                        lowerName.includes("trip") ||
-                        lowerName.includes("tour") ||
-                        lowerName.includes("hotel") ||
-                        lowerName.includes("resort") ||
-                        lowerName.includes("vacation") ||
-                        lowerName.includes("cab") ||
-                        lowerName.includes("car") ||
-                        lowerName.includes("detailing") ||
-                        lowerName.includes("shining car") ||
-                        lowerName.includes("ride") ||
-                        lowerName.includes("cleaning") ||
-                        lowerName.includes("car care")
-                      ) {
-                        recommendedInd = "Travel & Booking";
-                      } else if (
-                        lowerName.includes("shop") ||
-                        lowerName.includes("ecommerce") ||
-                        lowerName.includes("store") ||
-                        lowerName.includes("retail") ||
-                        lowerName.includes("market") ||
-                        lowerName.includes("cart") ||
-                        lowerName.includes("sell") ||
-                        lowerName.includes("buy") ||
-                        lowerName.includes("deal") ||
-                        lowerName.includes("boutique") ||
-                        lowerName.includes("brand")
-                      ) {
-                        recommendedInd = "ecommerce";
-                      } else if (
-                        lowerName.includes("pay") ||
-                        lowerName.includes("bank") ||
-                        lowerName.includes("fintech") ||
-                        lowerName.includes("finance") ||
-                        lowerName.includes("capital") ||
-                        lowerName.includes("crypto") ||
-                        lowerName.includes("coin") ||
-                        lowerName.includes("card") ||
-                        lowerName.includes("wallet") ||
-                        lowerName.includes("ledger") ||
-                        lowerName.includes("bill")
-                      ) {
-                        recommendedInd = "fintech";
-                      } else if (
-                        lowerName.includes("logistics") ||
-                        lowerName.includes("delivery") ||
-                        lowerName.includes("shipping") ||
-                        lowerName.includes("cargo") ||
-                        lowerName.includes("freight") ||
-                        lowerName.includes("transport") ||
-                        lowerName.includes("ride") ||
-                        lowerName.includes("taxi") ||
-                        lowerName.includes("fleet") ||
-                        lowerName.includes("courier")
-                      ) {
-                        recommendedInd = "logistics";
-                      } else if (
-                        lowerName.includes("saas") ||
-                        lowerName.includes("software") ||
-                        lowerName.includes("api") ||
-                        lowerName.includes("cloud") ||
-                        lowerName.includes("dev") ||
-                        lowerName.includes("tech") ||
-                        lowerName.includes("platform") ||
-                        lowerName.includes("app")
-                      ) {
-                        recommendedInd = "saas";
-                      } else if (
-                        lowerName.includes("food") ||
-                        lowerName.includes("restaurant") ||
-                        lowerName.includes("cafe") ||
-                        lowerName.includes("dine") ||
-                        lowerName.includes("kitchen") ||
-                        lowerName.includes("meal") ||
-                        lowerName.includes("pizza") ||
-                        lowerName.includes("burger") ||
-                        lowerName.includes("coffee") ||
-                        lowerName.includes("bar")
-                      ) {
-                        recommendedInd = "Food & Hospitality";
-                      } else if (
-                        lowerName.includes("forecast") ||
-                        lowerName.includes("weather") ||
-                        lowerName.includes("predict") ||
-                        lowerName.includes("data") ||
-                        lowerName.includes("analytics") ||
-                        lowerName.includes("metric") ||
-                        lowerName.includes("measure") ||
-                        lowerName.includes("sensor")
-                      ) {
-                        recommendedInd = "Data & Forecasting";
-                      } else if (
-                        lowerName.includes("productivity") ||
-                        lowerName.includes("creative") ||
-                        lowerName.includes("design") ||
-                        lowerName.includes("tool") ||
-                        lowerName.includes("app")
-                      ) {
-                        recommendedInd = "Productivity & Creative Tools";
-                      } else if (
-                        lowerName.includes("utilities") ||
-                        lowerName.includes("file") ||
-                        lowerName.includes("convert") ||
-                        lowerName.includes("pdf") ||
-                        lowerName.includes("word")
-                      ) {
-                        recommendedInd = "Utilities & File Conversion";
-                      } else if (
-                        lowerName.includes("general") ||
-                        lowerName.includes("business") ||
-                        lowerName.includes("company") ||
-                        lowerName.includes("admin")
-                      ) {
-                        recommendedInd = "General Business";
-                      }
-
-                      if (recommendedInd) {
-                        signupForm.setFieldValue(
-                          "primaryIndustry",
-                          recommendedInd,
-                        );
-                        setStepOneData({
-                          companyName: name,
-                          primaryIndustry: recommendedInd,
-                        });
-                      } else {
-                        setStepOneData({ companyName: name });
-                      }
+                      setStepOneData({ companyName: name });
                     }}
                     className={`block w-full pl-11 pr-4 py-3 rounded-xl outline-none transition-all text-sm border ${styles.inputfield}`}
                   />
@@ -334,7 +205,10 @@ const SignupStep1: FC = () => {
 
           {/* Admin Email */}
           <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-            <label className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}>
+            <label
+              htmlFor="signup-admin-email"
+              className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}
+            >
               Admin Email
             </label>
             <signupForm.Field
@@ -355,7 +229,10 @@ const SignupStep1: FC = () => {
                     <EmailIcon size={18} color={colors.IconColor} />
                   </span>
                   <input
+                    id="signup-admin-email"
+                    name="adminEmail"
                     type="email"
+                    autoComplete="email"
                     placeholder="you@company.com"
                     value={field.state.value}
                     onBlur={field.handleBlur}
@@ -378,7 +255,10 @@ const SignupStep1: FC = () => {
 
         {/* Password */}
         <div className="flex flex-col gap-1.5">
-          <label className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}>
+          <label
+            htmlFor="signup-password"
+            className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}
+          >
             Password
           </label>
           <signupForm.Field
@@ -398,7 +278,10 @@ const SignupStep1: FC = () => {
                   <LockIcon size={18} color={colors.IconColor} />
                 </span>
                 <input
+                  id="signup-password"
+                  name="password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
                   placeholder="••••••••"
                   value={field.state.value}
                   onBlur={field.handleBlur}
@@ -411,8 +294,9 @@ const SignupStep1: FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-3 flex items-center p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  className={styles.signupPasswordToggle}
                   aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                 >
                   {showPassword ? (
                     <EyeOffIcon size={18} color={colors.IconColor} />
@@ -432,7 +316,10 @@ const SignupStep1: FC = () => {
 
         {/* Workspace Subdomain */}
         <div className="flex flex-col gap-1.5">
-          <label className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}>
+          <label
+            htmlFor="signup-mcp-slug"
+            className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}
+          >
             Workspace Subdomain
           </label>
           <signupForm.Field
@@ -458,7 +345,11 @@ const SignupStep1: FC = () => {
                       <GlobeIcon size={18} color={colors.IconColor} />
                     </span>
                     <input
+                      id="signup-mcp-slug"
+                      name="mcpSlug"
                       type="text"
+                      autoComplete="off"
+                      aria-describedby="signup-mcp-slug-suffix"
                       placeholder="nexus"
                       value={field.state.value}
                       onBlur={field.handleBlur}
@@ -473,6 +364,7 @@ const SignupStep1: FC = () => {
                     />
                   </div>
                   <div
+                    id="signup-mcp-slug-suffix"
                     className={`px-4 py-3 border-l border-slate-200 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 text-sm font-semibold whitespace-nowrap flex items-center select-none `}
                   >
                     .softtech.ai
@@ -488,59 +380,13 @@ const SignupStep1: FC = () => {
           />
         </div>
 
-        {/* Primary Industry & Target Platform side-by-side in flex */}
+        {/* Target Platform */}
         <div className="flex flex-col sm:flex-row gap-3">
-          {/* Primary Industry */}
           <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-            <label className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}>
-              Primary Industry
-            </label>
-            <signupForm.Field
-              name="primaryIndustry"
-              validators={{
-                onChange: ({ value }) =>
-                  value ? undefined : "Please select an industry",
-              }}
-              children={(field) => (
-                <div className="relative">
-                  <span className="absolute left-3.5 top-3.5 flex items-center pointer-events-none text-slate-400">
-                    <BriefcaseIcon
-                      size={18}
-                      color={colors.IconColor || "#64748b"}
-                    />
-                  </span>
-                  <select
-                    value={field.state.value}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value);
-                      setStepOneData({ primaryIndustry: e.target.value });
-                    }}
-                    className={`block w-full pl-11 pr-4 py-3 rounded-xl outline-none transition-all text-sm border ${styles.selectfield}`}
-                  >
-                    <option value="" className={styles.selectOption}>Select Industry</option>
-                    {IndustryOptions.map((industry, index) => (
-                      <option
-                        key={index}
-                        value={industry.value}
-                        className={styles.selectOption}
-                      >
-                        {industry.label}
-                      </option>
-                    ))}
-                  </select>
-                  {field.state.meta.errors?.length > 0 && (
-                    <span className={`text-[11px] mt-1.5 block font-semibold ${styles.fieldError}`}>
-                      {field.state.meta.errors.join(", ")}
-                    </span>
-                  )}
-                </div>
-              )}
-            />
-          </div>
-
-          {/* Target Platform */}
-          <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-            <label className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}>
+            <label
+              htmlFor="signup-target-platform"
+              className={`text-[11px] font-bold uppercase tracking-wider ${styles.fieldLabel}`}
+            >
               Target Platform
             </label>
             <signupForm.Field
@@ -548,12 +394,11 @@ const SignupStep1: FC = () => {
               children={(field) => (
                 <div className="relative">
                   <span className="absolute left-3.5 top-3.5 flex items-center pointer-events-none text-slate-400">
-                    <DevicesIcon
-                      size={18}
-                      color={colors.IconColor || "#64748b"}
-                    />
+                    <DevicesIcon size={18} color={colors.IconColor} />
                   </span>
                   <select
+                    id="signup-target-platform"
+                    name="targetPlatform"
                     value={stepOneData.targetPlatform || "web"}
                     onChange={(e) => {
                       const val = e.target.value as any;

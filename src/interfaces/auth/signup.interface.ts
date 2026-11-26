@@ -1,3 +1,4 @@
+import type { ToolUiConfig } from "./auth.interface";
 import {
   PlatformType,
   WidgetAudience,
@@ -54,6 +55,11 @@ export interface ApiConnection {
   mcpDescription?: string;
   isWidgetEnabled?: boolean;
   isMapViewEnabled?: boolean;
+  uiConfig?: ToolUiConfig;
+  hasApiKey?: boolean;
+  hasBearerToken?: boolean;
+  hasOAuthSecret?: boolean;
+  hasBasicCredentials?: boolean;
   basicUsername?: string;
   basicPassword?: string;
   bearerToken?: string;
@@ -65,7 +71,6 @@ export interface StepOneData {
   adminEmail: string;
   password?: string;
   subdomain: string;
-  primaryIndustry: string;
   targetPlatform: "web" | "mobile" | "both";
 }
 
@@ -146,7 +151,6 @@ export interface SignupStore {
   applyTemplateSuggestions: (
     apiId: string,
     field: "apiQueryParams" | "apiHeaders" | "apiRequestBody",
-    industry: string,
     apiName: string,
     method: string,
   ) => void;

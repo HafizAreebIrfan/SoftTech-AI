@@ -3,7 +3,7 @@
   min-height: 100vh;
   background: var(--app-bg-secondary);
   color: var(--app-text-primary);
-  font-family: "Manrope", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
 }
 
 .flowShell {
@@ -42,7 +42,7 @@
 .title {
   margin: 0 0 1rem;
   color: var(--app-text-primary);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: clamp(1.5rem, 3vw, 2rem);
   font-weight: 800;
   line-height: 1.05;
@@ -120,7 +120,7 @@
 .cardTitle {
   margin: 0 0 0.75rem;
   color: var(--flow-heading);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 1.25rem;
   font-weight: 800;
 }
@@ -136,7 +136,7 @@
   gap: 0.5rem;
   margin-top: 2rem;
   color: var(--flow-primary);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -200,7 +200,7 @@
   border-radius: 0 0 0.75rem 0.75rem;
   background: var(--app-cardactive-bg);
   color: var(--app-cardhover-heading);
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.625rem;
   font-weight: 800;
   letter-spacing: 0.15em;
@@ -211,7 +211,7 @@
 
 .price {
   color: var(--app-text-primary);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 2.5rem;
   font-weight: 800;
 }
@@ -253,7 +253,7 @@
     var(--app-btn-grad-2)
   );
   color: var(--app-btn-primary-text);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-weight: 800;
   transition:
     transform 0.2s ease,
@@ -304,7 +304,7 @@
 
 .label {
   color: var(--app-text-primary);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -380,7 +380,7 @@
   border-radius: 0.55rem;
   background: var(--flow-surface-high);
   color: var(--flow-muted);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.75rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -430,7 +430,7 @@
   right: 1.25rem;
   bottom: 1.1rem;
   color: var(--flow-muted);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.65rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -449,7 +449,7 @@
   justify-content: space-between;
   margin-bottom: 1.25rem;
   color: var(--flow-muted);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.16em;
@@ -527,7 +527,7 @@
   position: relative;
   height: 12rem;
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.08), transparent),
+    linear-gradient(135deg, rgb(var(--palette-ffffff) / 0.08), transparent),
     var(--hotel-bg);
   background-size: cover;
   background-position: center;
@@ -539,7 +539,7 @@
   right: 1rem;
   padding: 0.25rem 0.5rem;
   border-radius: 0.35rem;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgb(var(--palette-000000) / 0.45);
   color: var(--flow-heading);
   font-size: 0.7rem;
   font-weight: 800;

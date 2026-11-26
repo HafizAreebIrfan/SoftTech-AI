@@ -1,12 +1,9 @@
 import React from "react";
 import { IconProps } from "../../../types/icontypes";
 
-const UploadIcon: React.FC<IconProps> = ({
-  color = "currentColor",
-  size = 24,
-}) => {
+const UploadIcon: React.FC<IconProps> = ({ color = "currentColor", size = 24, focused: _focused, ...svgProps }) => {
   return (
-    <svg
+    <svg aria-hidden={svgProps["aria-label"] ? undefined : true} focusable="false" {...svgProps}
       width={size}
       height={size}
       viewBox="0 0 24 24"

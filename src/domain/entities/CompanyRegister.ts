@@ -6,7 +6,6 @@ export interface CompanyInformation {
   email: string;
   password: string;
   subdomain: string;
-  industry: any;
 }
 
 export interface CompanyApiInformation {
@@ -52,8 +51,8 @@ export interface CompanyUIInformation {
 
 export interface SignupResonse {
   _id: string;
+  mcpSlug?: string;
   companyName: string;
-  industry: string;
   email: string;
   password: string;
   phone: string;

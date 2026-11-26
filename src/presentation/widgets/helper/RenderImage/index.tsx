@@ -4,6 +4,7 @@ import { getProxiedImageUrl, getRawImageUrl } from "./getproxiedimageurl";
 import { RenderImageProps } from "../../../../interfaces/mcp/renderimageprops.interface";
 
 import { getWeatherConditionSvg } from "../../../../assets/icons/WeatherIcons";
+import { ImagePlaceholderIcon } from "../../../../assets/icons/WidgetIcons";
 
 export const renderImage = (
   value: unknown,
@@ -80,31 +81,7 @@ const ImageFallback: React.FC<{ alt?: string }> = ({ alt }) => {
   }
   return (
     <div className={styles.imageFallback} aria-label="Image unavailable">
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
-        <rect
-          x="3"
-          y="4"
-          width="18"
-          height="16"
-          rx="2"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        />
-        <circle cx="8" cy="9" r="1.5" stroke="currentColor" strokeWidth="1.5" />
-        <path
-          d="M4 17L9 12L13 16L16 13L20 17"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <ImagePlaceholderIcon size={24} strokeWidth={1.5} />
     </div>
   );
 };

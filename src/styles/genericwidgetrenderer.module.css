@@ -1,9 +1,28 @@
 .container {
+  font-family: var(--font-body, 'Poppins', sans-serif);
   padding: 1.25rem 1.25rem 100px 1.25rem;
-  background: var(--widget-container-bg, #09090b);
-  color: var(--app-text-primary, #ffffff);
+  background: var(--widget-container-bg, rgb(var(--palette-09090b)));
+  color: var(--app-text-primary, rgb(var(--palette-ffffff)));
   border-radius: 16px;
   box-sizing: border-box;
+}
+
+.semanticContainer {
+  background: var(--app-bg);
+  padding-bottom: 1.25rem;
+}
+
+.container :where(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-heading, 'Jost', sans-serif);
+}
+
+.container :where(button, input, select, textarea) {
+  font-family: var(--font-body, 'Poppins', sans-serif);
+}
+
+.container :where(svg[aria-hidden="true"]) {
+  vertical-align: -0.125em;
+  flex-shrink: 0;
 }
 
 .widgetShell {
@@ -61,10 +80,13 @@
 }
 
 .cartBackBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: transparent;
-  border: 1px solid var(--widget-card-border, #22242a);
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 8px;
-  color: #94a3b8;
+  color: var(--app-text-secondary);
   cursor: pointer;
   padding: 6px 12px;
   font-size: 13px;
@@ -74,8 +96,8 @@
 }
 
 .cartBackBtn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
+  background: var(--widget-card-hover);
+  color: var(--app-text-primary);
 }
 
 .cartEmptyState {
@@ -86,7 +108,7 @@
   text-align: center;
   gap: 14px;
   padding: 48px 24px;
-  color: #94a3b8;
+  color: var(--app-text-secondary);
 }
 
 .cartEmptyIcon {
@@ -97,7 +119,7 @@
   margin: 0;
   font-size: 18px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--app-text-heading);
 }
 
 .cartEmptyDesc {
@@ -105,12 +127,12 @@
   font-size: 14px;
   max-width: 320px;
   line-height: 1.5;
-  color: #94a3b8;
+  color: var(--app-text-secondary);
 }
 
 .cartBrowseBtn {
-  background: var(--widget-accent, #3b82f6);
-  color: #ffffff;
+  background: var(--widget-accent, rgb(var(--palette-3b82f6)));
+  color: rgb(var(--palette-ffffff));
   border: none;
   border-radius: 8px;
   padding: 10px 20px;
@@ -132,6 +154,10 @@
   .container {
     padding-bottom: 84px;
     border-radius: 12px;
+  }
+
+  .container.semanticContainer {
+    padding-bottom: 1.25rem;
   }
 
   .widgetShell {

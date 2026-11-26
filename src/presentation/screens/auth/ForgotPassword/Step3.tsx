@@ -1,7 +1,7 @@
 import React, { FC, useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useThemeStore, useForgotPasswordStore } from "../../../../hooks";
+import { useForgotPasswordStore } from "../../../../hooks";
 import { resetPassword } from "../../../../adapters/api/authApi";
 import {
   EyeIcon,
@@ -11,10 +11,10 @@ import {
 } from "../../../../assets/icons";
 import { showToast } from "../../../../utils/toast";
 import { newPasswordSchema } from "../../../../infrastructure/validation/forgotPasswordSchemas";
+import styles from "../../../../styles/forgotpassword.module.css";
 
 const ForgotPasswordStep3: FC = () => {
   const navigate = useNavigate();
-  const { isDark, colors } = useThemeStore();
   const { email, otp, isOtpVerified, clearForgotPassword } =
     useForgotPasswordStore();
   const [showPassword, setShowPassword] = useState(false);
@@ -75,26 +75,14 @@ const ForgotPasswordStep3: FC = () => {
   return (
     <div className="flex flex-col items-center text-center">
       {/* Icon Box */}
-      <div
-        className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-6 shadow-sm ${
-          isDark
-            ? "border-slate-800 bg-slate-900/60"
-            : "border-slate-200 bg-white"
-        }`}
-      >
-        <KeyIcon size={22} color={isDark ? "#94a3b8" : "#475569"} />
+      <div className={styles.stepIconBox}>
+        <KeyIcon size={22} color="currentColor" />
       </div>
 
-      <h1
-        className={`text-2xl sm:text-3xl font-bold mb-2 tracking-tight ${
-          isDark ? "text-white" : "text-slate-900"
-        }`}
-      >
+      <h1 className={styles.stepTitle}>
         Set new password
       </h1>
-      <p
-        className={`text-sm mb-8 ${isDark ? "text-slate-400" : "text-slate-500"}`}
-      >
+      <p className={styles.stepSubtitle}>
         Must be at least 8 characters.
       </p>
 
@@ -102,9 +90,7 @@ const ForgotPasswordStep3: FC = () => {
         <div>
           <label
             htmlFor="new-password"
-            className={`block text-sm font-medium mb-1.5 ${
-              isDark ? "text-slate-300" : "text-slate-700"
-            }`}
+            className={styles.fieldLabel}
           >
             Password
           </label>
@@ -120,29 +106,33 @@ const ForgotPasswordStep3: FC = () => {
                   setErrors((prev) => ({ ...prev, newPassword: undefined }));
                 }
               }}
-              className={`block w-full px-4 pr-11 py-3 rounded-xl outline-none transition-all text-base border focus:ring-2 focus:ring-opacity-50 ${
-                errors.newPassword
-                  ? "border-red-500 focus:border-red-500 focus:ring-red-500/20"
-                  : isDark
-                    ? "bg-[#0f1115] border-slate-800 text-white focus:border-indigo-500 focus:ring-indigo-500/20"
-                    : "bg-slate-50/50 border-slate-200 text-slate-900 focus:border-blue-500 focus:bg-white focus:ring-blue-500/20"
-              }`}
+              autoComplete="new-password"
+              aria-invalid={Boolean(errors.newPassword) || undefined}
+              aria-describedby={
+                errors.newPassword ? "new-password-error" : undefined
+              }
+              className={`${styles.authInput} ${errors.newPassword ? styles.authInputError : ""}`}
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-3.5 top-3 flex items-center transition-colors hover:text-blue-500 focus:outline-none"
+              className={styles.passwordRevealButton}
               aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
             >
               {showPassword ? (
-                <EyeIcon size={18} color={isDark ? "#94a3b8" : "#64748b"} />
+                <EyeIcon size={18} color="currentColor" />
               ) : (
-                <EyeOffIcon size={18} color={isDark ? "#94a3b8" : "#64748b"} />
+                <EyeOffIcon size={18} color="currentColor" />
               )}
             </button>
           </div>
           {errors.newPassword && (
-            <span className="text-xs text-red-500 mt-1.5 block font-medium ml-1">
+            <span
+              id="new-password-error"
+              role="alert"
+              className={styles.fieldError}
+            >
               {errors.newPassword}
             </span>
           )}
@@ -151,9 +141,7 @@ const ForgotPasswordStep3: FC = () => {
         <div>
           <label
             htmlFor="confirm-password"
-            className={`block text-sm font-medium mb-1.5 ${
-              isDark ? "text-slate-300" : "text-slate-700"
-            }`}
+            className={styles.fieldLabel}
           >
             Confirm password
           </label>
@@ -172,29 +160,33 @@ const ForgotPasswordStep3: FC = () => {
                   }));
                 }
               }}
-              className={`block w-full px-4 pr-11 py-3 rounded-xl outline-none transition-all text-base border focus:ring-2 focus:ring-opacity-50 ${
-                errors.confirmPassword
-                  ? "border-red-500 focus:border-red-500 focus:ring-red-500/20"
-                  : isDark
-                    ? "bg-[#0f1115] border-slate-800 text-white focus:border-indigo-500 focus:ring-indigo-500/20"
-                    : "bg-slate-50/50 border-slate-200 text-slate-900 focus:border-blue-500 focus:bg-white focus:ring-blue-500/20"
-              }`}
+              autoComplete="new-password"
+              aria-invalid={Boolean(errors.confirmPassword) || undefined}
+              aria-describedby={
+                errors.confirmPassword ? "confirm-password-error" : undefined
+              }
+              className={`${styles.authInput} ${errors.confirmPassword ? styles.authInputError : ""}`}
             />
             <button
               type="button"
               onClick={() => setShowConfirm((v) => !v)}
-              className="absolute right-3.5 top-3 flex items-center transition-colors hover:text-blue-500 focus:outline-none"
+              className={styles.passwordRevealButton}
               aria-label={showConfirm ? "Hide password" : "Show password"}
+              aria-pressed={showConfirm}
             >
               {showConfirm ? (
-                <EyeIcon size={18} color={isDark ? "#94a3b8" : "#64748b"} />
+                <EyeIcon size={18} color="currentColor" />
               ) : (
-                <EyeOffIcon size={18} color={isDark ? "#94a3b8" : "#64748b"} />
+                <EyeOffIcon size={18} color="currentColor" />
               )}
             </button>
           </div>
           {errors.confirmPassword && (
-            <span className="text-xs text-red-500 mt-1.5 block font-medium ml-1">
+            <span
+              id="confirm-password-error"
+              role="alert"
+              className={styles.fieldError}
+            >
               {errors.confirmPassword}
             </span>
           )}
@@ -203,15 +195,9 @@ const ForgotPasswordStep3: FC = () => {
         <button
           type="submit"
           disabled={isPending}
-          className={`w-full flex justify-center items-center py-3.5 px-4 rounded-xl text-base font-semibold text-white transition-all duration-200 shadow-sm mt-2 ${
-            isPending
-              ? "opacity-70 cursor-not-allowed bg-blue-500"
-              : "focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+          className={`w-full flex justify-center items-center py-3.5 px-4 rounded-xl text-base font-semibold transition-all duration-200 shadow-sm mt-2 ${styles.primaryActionBtn} ${
+            isPending ? "opacity-70 cursor-not-allowed" : ""
           }`}
-          style={{
-            background: `linear-gradient(120deg, ${colors.ButtonGradientOne}, ${colors.ButtonGradientTwo})`,
-            cursor: "pointer",
-          }}
         >
           {isPending ? "Resetting..." : "Reset password"}
         </button>
@@ -220,11 +206,7 @@ const ForgotPasswordStep3: FC = () => {
       <button
         type="button"
         onClick={() => navigate({ to: "/login" })}
-        className={`flex items-center justify-center gap-2 text-sm font-semibold mt-8 transition-colors ${
-          isDark
-            ? "text-slate-400 hover:text-white"
-            : "text-slate-600 hover:text-slate-900"
-        }`}
+        className={styles.backToLoginButton}
       >
         <LeftArrowIcon size={16} /> Back to log in
       </button>

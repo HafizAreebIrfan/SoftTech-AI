@@ -6,7 +6,7 @@
   min-height: 100vh;
   padding: 2rem;
   text-align: center;
-  font-family: 'Jost', 'Inter', sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   transition: background-color 0.3s ease;
   position: relative;
   overflow: hidden;
@@ -17,7 +17,7 @@
   width: 500px;
   height: 500px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, rgba(0,0,0,0) 70%);
+  background: radial-gradient(circle, rgb(var(--palette-6366f1) / 0.15) 0%, rgb(var(--palette-000000) / 0) 70%);
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
@@ -67,14 +67,14 @@
   border: none;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 20px rgb(var(--palette-000000) / 0.25);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 .btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 26px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 6px 26px rgb(var(--palette-6366f1) / 0.4);
 }
 
 @keyframes float {

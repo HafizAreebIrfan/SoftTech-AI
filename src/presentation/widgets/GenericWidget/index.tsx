@@ -1,3 +1,4 @@
+import viewStyles from "../../../styles/GenericWidget.presentation.module.css";
 import React, { useMemo, useEffect } from "react";
 import { useMcpToolResult } from "../../../infrastructure/store/mcpWidgetStore";
 import { useApplyGlobalThemeVars } from "../../../infrastructure/store/themeStore";
@@ -9,18 +10,23 @@ import { DashboardLayout } from "../layouts/DashboardLayout";
 import { CatalogLayout } from "../layouts/CatalogLayout";
 import { TableLayout } from "../layouts/TableLayout";
 import { GeneralLayout } from "../layouts/GeneralLayout";
+import { SemanticRecordsLayout } from "../layouts/SemanticRecordsLayout";
+import { extractSemanticRecords, inferRecordKind, readOperationReceipt } from "../../../domain/widgets/recordSemantics";
 import { CartLayout } from "../layouts/CartLayout";
 import { WeatherBlock } from "../components/WeatherBlock/WeatherBlock";
 import { AQIBlock } from "../components/AQIBlock";
 import { OptionPickerBlock } from "../components/OptionPickerBlock/OptionPickerBlock";
 import { DetailBlock } from "../components/DetailBlock";
 import { MapCatalogLayout } from "../layouts/MapCatalogLayout";
-import { useMcpWidgetStore } from "../../../infrastructure/store/mcpWidgetStore";
+import { useMcpWidgetStore, updateWidgetRecord, openDocumentRecord } from "../../../infrastructure/store/mcpWidgetStore";
 import type { NormalizedWidgetData } from "../../../interfaces/mcp/normalizedwidget.interface";
 import styles from "../../../styles/genericwidgetrenderer.module.css";
 import { buildPresentationPlan } from "../helper/WidgetDeciderHelper";
 import { setOpenInApp } from "../../../utils/mcp";
 import { env } from "../../../infrastructure/config/env";
+import { useCssVariables } from "../../../hooks/useCssVariables";
+import CartIcon from "../../../assets/icons/CartIcon";
+import LeftArrowIcon from "../../../assets/icons/LeftArrow";
 
 const GenericWidgetInner: React.FC = () => {
   const subViewHistory = useMcpWidgetStore((state) => state.subViewHistory);
@@ -46,6 +52,9 @@ const GenericWidgetInner: React.FC = () => {
     (structuredContent as any)?.metadata?.themeColor ||
     (structuredContent as any)?.themeColor;
   useApplyGlobalThemeVars(themeColor);
+  const accentRef = useCssVariables<HTMLDivElement>({
+    "--widget-accent": themeColor || undefined,
+  });
 
   // Extract company authStrategy and URLs from current tool response
   const rawAuthStrategy =
@@ -166,7 +175,9 @@ const GenericWidgetInner: React.FC = () => {
         entityCheck,
       );
 
-    if (currentShopCatalogUrl && !isLocation) {
+    const recordKinds = extractSemanticRecords(rawContent.data, coll.dataPath as string | undefined).map((record) => inferRecordKind(record, (coll.fields as any[]) || []));
+    const semanticResult = coll.purpose === "work-item" || coll.purpose === "document" || (recordKinds.length > 0 && recordKinds.every((kind) => kind !== null));
+    if (currentShopCatalogUrl && !isLocation && !semanticResult) {
       setOpenInApp(currentShopCatalogUrl);
     }
   }, [currentShopCatalogUrl, structuredContent]);
@@ -181,9 +192,11 @@ const GenericWidgetInner: React.FC = () => {
     const title = (content.title as string) || "Widget";
     const subtitle = content.subtitle as string | undefined;
 
+    const recordsBeforeUnwrap = extractSemanticRecords(content.data, (content.collection as any)?.dataPath);
+    const semanticPayload = recordsBeforeUnwrap.length > 0 && recordsBeforeUnwrap.every((record) => inferRecordKind(record, (content.collection as any)?.fields || []));
     let rawData: unknown = content.data;
     if (
-      rawData &&
+      !semanticPayload && rawData &&
       typeof rawData === "object" &&
       "data" in (rawData as Record<string, unknown>)
     ) {
@@ -202,7 +215,9 @@ const GenericWidgetInner: React.FC = () => {
     //    like { products:[...], total, skip, limit });
     //  • else treat the object itself as a single record (detail responses).
     let rawList: unknown[] = [];
-    if (Array.isArray(rawData)) {
+    if (semanticPayload) {
+      rawList = recordsBeforeUnwrap;
+    } else if (Array.isArray(rawData)) {
       rawList = rawData;
     } else if (rawData && typeof rawData === "object") {
       const obj = rawData as Record<string, unknown>;
@@ -288,16 +303,10 @@ const GenericWidgetInner: React.FC = () => {
     return null;
   }
 
-  // Company toggle: when uiEnabled is explicitly false, skip widget rendering
-  // UNLESS map view is enabled (Map-only mode: only show Map UI view for this tool).
-  const isMapOnlyMode =
-    currentMetadata?.mapOnly === true ||
-    (currentMetadata?.uiEnabled === false &&
-      currentMetadata?.mapEnabled === true);
-
-  if (currentMetadata?.uiEnabled === false && !isMapOnlyMode) {
+  if (currentMetadata?.uiEnabled === false) {
     return null;
   }
+  const isMapOnlyMode = currentMetadata?.mapOnly === true;
 
   const entityName = String(
     collection?.entity || content.metadata?.apiName || content.title || "",
@@ -322,7 +331,7 @@ const GenericWidgetInner: React.FC = () => {
       "coord" in (rawData as object),
     );
 
-  const normalizedLayout = isMapOnlyMode
+  const normalizedLayout = isMapOnlyMode && !["work-items", "documents"].includes(presentationPlan.layout)
     ? "mapcatalog"
     : presentationPlan.layout;
 
@@ -333,6 +342,8 @@ const GenericWidgetInner: React.FC = () => {
         const detailRecord = Array.isArray(activeSubView.data)
           ? activeSubView.data[0]
           : activeSubView.data;
+        const detailKind = inferRecordKind(detailRecord, fields);
+        if (detailKind) return <SemanticRecordsLayout key={`semantic-detail-${subViewHistory.length}`} title={activeSubView.title} data={detailRecord as any} records={detailRecord ? [detailRecord] : []} fields={fields} collection={collection} kind={detailKind} actions={content.actions} capabilities={content.capabilities} audience={content.audience} onBack={popSubView} onRecordUpdated={updateWidgetRecord} />;
         return (
           <DetailBlock
             records={detailRecord ? [detailRecord] : []}
@@ -353,6 +364,12 @@ const GenericWidgetInner: React.FC = () => {
           }
         />
       );
+    }
+
+    if (normalizedLayout === "work-items" || normalizedLayout === "documents") {
+      const operation = (content.metadata as any)?.operationReceipt;
+      const receipt = readOperationReceipt(operation || content.data);
+      return <SemanticRecordsLayout key="semantic-record-list" title={content.title} subtitle={content.subtitle} data={rawData} records={records} fields={fields} collection={collection} kind={normalizedLayout === "documents" ? "document" : "work-item"} receipt={receipt} actions={content.actions} capabilities={content.capabilities} pagination={content.pagination} audience={content.audience} presentationPlan={presentationPlan} onRecordUpdated={updateWidgetRecord} onOpenDocument={(record) => void openDocumentRecord(record, content.actions || [], fields)} />;
     }
 
     const rawOptions =
@@ -505,14 +522,13 @@ const GenericWidgetInner: React.FC = () => {
     }
   };
 
+  const activeDetailView = subViewHistory[subViewHistory.length - 1];
+  const semanticSurface = ["work-items", "documents"].includes(normalizedLayout) || Boolean(activeDetailView?.blockType === "detail" && inferRecordKind(Array.isArray(activeDetailView.data) ? activeDetailView.data[0] : activeDetailView.data, fields));
+
   return (
     <div
-      className={styles.container}
-      style={
-        themeColor
-          ? ({ ["--widget-accent" as any]: themeColor } as React.CSSProperties)
-          : undefined
-      }
+      className={[styles.container, semanticSurface && styles.semanticContainer].filter(Boolean).join(" ")}
+      ref={accentRef}
     >
       {viewFullCart ? (
         <div>
@@ -521,12 +537,12 @@ const GenericWidgetInner: React.FC = () => {
             onClick={() => setViewFullCart(false)}
             className={styles.cartBackBtn}
           >
-            ← Back
+            <LeftArrowIcon size={16} /> Back
           </button>
           {cartItems.length === 0 ? (
             /* Empty cart → local page only, NO tool call. */
             <div className={styles.cartEmptyState}>
-              <div className={styles.cartEmptyIcon}>🛒</div>
+              <div className={styles.cartEmptyIcon}><CartIcon size={44} /></div>
               <h3 className={styles.cartEmptyTitle}>Your cart is empty</h3>
               <p className={styles.cartEmptyDesc}>
                 Browse the catalog and add items to your cart to see them here.
@@ -589,14 +605,9 @@ class WidgetErrorBoundary extends React.Component<
       if (hasSubView) {
         return (
           <div
-            style={{
-              padding: "24px 16px",
-              textAlign: "center",
-              color: "#94a3b8",
-              fontFamily: "'Poppins', sans-serif",
-            }}
+            className={viewStyles.text1}
           >
-            <p style={{ margin: "0 0 14px 0", fontSize: "14px" }}>
+            <p className={viewStyles.paragraph2} >
               Unable to load item details.
             </p>
             <button
@@ -605,18 +616,9 @@ class WidgetErrorBoundary extends React.Component<
                 this.setState({ hasError: false });
                 useMcpWidgetStore.getState().popSubView();
               }}
-              style={{
-                background: "rgba(255, 255, 255, 0.08)",
-                color: "#ffffff",
-                border: "1px solid rgba(255, 255, 255, 0.16)",
-                borderRadius: "8px",
-                padding: "8px 16px",
-                fontSize: "13px",
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
+              className={viewStyles.button3}
             >
-              ← Back to list
+              <LeftArrowIcon size={16} /> Back to list
             </button>
           </div>
         );

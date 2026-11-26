@@ -1,50 +1,19 @@
-import React from "react";
+import { BuildingIcon, BoxIcon, SlidersIcon, CodeIcon, CreditCardIcon } from "../../../../../assets/icons";
 import styles from "../../../../../styles/adminpreview.module.css";
-import { McpTool } from "../types";
+import type { McpTool } from "../types";
 
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   mcpTools: McpTool[];
 }
-
-const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, mcpTools }) => {
-  return (
-    <div className={styles.sidebar}>
-      <button
-        className={`${styles.sidebarBtn} ${activeTab === "onboarding" ? styles.activeSidebarBtn : ""}`}
-        onClick={() => setActiveTab("onboarding")}
-      >
-        🏛️ Setup & Onboarding
-      </button>
-      <button
-        className={`${styles.sidebarBtn} ${activeTab === "apis" ? styles.activeSidebarBtn : ""}`}
-        onClick={() => setActiveTab("apis")}
-      >
-        🔌 API Management
-      </button>
-      <button
-        className={`${styles.sidebarBtn} ${activeTab === "mcp-tools" ? styles.activeSidebarBtn : ""}`}
-        onClick={() => setActiveTab("mcp-tools")}
-      >
-        🛠️ MCP Tool Definitions
-      </button>
-      <button
-        className={`${styles.sidebarBtn} ${activeTab === "playground" ? styles.activeSidebarBtn : ""}`}
-        onClick={() => {
-          setActiveTab("playground");
-        }}
-      >
-        🧪 Testing Playground
-      </button>
-      <button
-        className={`${styles.sidebarBtn} ${activeTab === "plans" ? styles.activeSidebarBtn : ""}`}
-        onClick={() => setActiveTab("plans")}
-      >
-        💳 Plans & Subscriptions
-      </button>
-    </div>
-  );
-};
-
-export default Sidebar;
+const items = [
+  { tab: "onboarding", label: "Setup & Onboarding", Icon: BuildingIcon },
+  { tab: "apis", label: "API Management", Icon: BoxIcon },
+  { tab: "mcp-tools", label: "MCP Tool Definitions", Icon: SlidersIcon },
+  { tab: "playground", label: "Testing Playground", Icon: CodeIcon },
+  { tab: "plans", label: "Plans & Subscriptions", Icon: CreditCardIcon },
+];
+export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
+  return <div className={styles.sidebar}>{items.map(({ tab, label, Icon }) => <button key={tab} type="button" className={`${styles.sidebarBtn} ${activeTab === tab ? styles.activeSidebarBtn : ""}`} onClick={() => setActiveTab(tab)}><Icon size={17} />{label}</button>)}</div>;
+}

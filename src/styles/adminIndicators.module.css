@@ -1,0 +1,11 @@
+.successBadge { background:var(--app-success-badge-bg); color:var(--app-success-badge-text); border:1px solid var(--app-success-badge-border); }
+.methodBadge[data-method="GET"] { color:var(--app-method-get-text); background:var(--app-method-get-bg); border-color:var(--app-method-get-border); }
+.methodBadge[data-method="POST"] { color:var(--app-method-post-text); background:var(--app-method-post-bg); border-color:var(--app-method-post-border); }
+.methodBadge[data-method="PUT"] { color:var(--app-method-put-text); background:var(--app-method-put-bg); border-color:var(--app-method-put-border); }
+.methodBadge[data-method="DELETE"] { color:var(--app-method-delete-text); background:var(--app-method-delete-bg); border-color:var(--app-method-delete-border); }
+.dashedBottom { border-bottom:1px dashed var(--app-card-border); }
+.dashedTop { border-top:1px dashed var(--app-card-border); }
+.meter { display:block; width:100%; height:6px; border:0; background:var(--app-bg-secondary); }
+.meter::-webkit-meter-bar { border:0; background:var(--app-bg-secondary); }
+.meter::-webkit-meter-optimum-value { background:var(--app-success-badge-text); }
+.meter::-moz-meter-bar { background:var(--app-success-badge-text); }

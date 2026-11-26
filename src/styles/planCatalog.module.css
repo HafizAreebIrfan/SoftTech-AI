@@ -1,0 +1,215 @@
+.catalog {
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.title {
+  margin: 0;
+  color: var(--app-text-heading);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.caption {
+  margin: .35rem 0 0;
+  color: var(--app-text-body);
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
+.billing {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: .25rem;
+  padding: .25rem;
+  border: 1px solid var(--app-card-border-secondary);
+  border-radius: .5rem;
+  background: var(--app-card);
+}
+
+.billing button {
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: .3rem;
+  background: var(--app-btn-tertiary-bg);
+  color: var(--app-text-body);
+  padding: .5rem .9rem;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.billing button[aria-pressed="true"] {
+  background: var(--app-cardactive-bg);
+  color: var(--app-text-highlighted-heading);
+}
+
+.billing button:hover {
+  background: var(--app-btn-secondary-hover);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--app-card-border);
+  border-radius: .65rem;
+  background: var(--app-card);
+  padding: 1.25rem;
+}
+
+.card[data-current="true"] {
+  border-color: var(--app-card-border-secondary);
+}
+
+.card[data-selected="true"] {
+  border-color: var(--app-card-active-border);
+  box-shadow: inset 0 0 0 1px var(--app-card-active-border);
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .6rem;
+}
+
+.planName {
+  margin: 0;
+  color: var(--app-text-heading);
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.current,
+.recommended {
+  padding: .2rem .45rem;
+  border: 1px solid var(--app-card-border-secondary);
+  border-radius: .3rem;
+  color: var(--app-text-body);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.current {
+  border-color: var(--app-card-active-border);
+  background: var(--app-cardactive-bg);
+  color: var(--app-text-highlighted-heading);
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: 1.25rem 0;
+  color: var(--app-text-primary);
+  font-size: 1.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.price small {
+  color: var(--app-text-body);
+  font-size: .85rem;
+  font-weight: 400;
+}
+
+.features {
+  display: grid;
+  gap: .75rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+  color: var(--app-text-body);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.feature {
+  display: flex;
+  align-items: flex-start;
+  gap: .6rem;
+}
+
+.featureIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-top: .15rem;
+  color: var(--app-text-highlighted-heading);
+}
+
+.select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  margin-top: auto;
+  border: 1px solid var(--app-btn-secondary-border);
+  border-radius: .4rem;
+  background: var(--app-btn-secondary-bg);
+  color: var(--app-btn-secondary-text);
+  padding: .55rem .75rem;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.select:hover {
+  background: var(--app-btn-secondary-hover);
+}
+
+.card[data-selected="true"] .select {
+  border-color: var(--app-btn-grad-1);
+  background: var(--app-btn-grad-1);
+  color: var(--app-btn-primary-text);
+}
+
+.card[data-selected="true"] .select:hover {
+  border-color: var(--app-btn-primary-hover);
+  background: var(--app-btn-primary-hover);
+}
+
+.select:focus-visible,
+.billing button:focus-visible {
+  outline: 3px solid var(--app-card-active-border);
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .card {
+    padding: 1rem;
+  }
+}

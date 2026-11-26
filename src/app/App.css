@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=Jost:ital,wght@0,100..900;1,100..900&family=Poppins:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Jost:wght@400;500;600;700;800&display=swap');
+@import "../styles/typography.css";
+@import "../styles/brandDimensions.css";
 @import "tailwindcss";
 @source "../";
 
@@ -9,12 +11,22 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @layer base {
-  * {
-    box-sizing: border-box;
-    scroll-behavior: smooth;
-    font-family: 'Plus Jakarta Sans', sans-serif;
+  :root {
+    --font-body: 'Poppins', sans-serif;
+    --font-heading: 'Jost', sans-serif;
   }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--app-bg); color: var(--app-text-primary); font-family: var(--font-body); }
+  button, input, select, textarea { font-family: var(--font-body); }
 }
+
+body p, body li, body dt, body dd, body label, body input, body select, body textarea, body button {
+  font-family: var(--font-body);
+}
+h1, h2, h3, h4, h5, h6, [role="heading"] {
+  font-family: var(--font-heading) !important;
+}
+h1 *, h2 *, h3 *, h4 *, h5 *, h6 * { font-family: inherit; }
 
 /* Glassmorphic & Theme-Aware Toast Styling */
 .Toastify__toast-container {
@@ -32,7 +44,7 @@
   backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
   padding: 0.875rem 1.125rem !important;
-  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-family: var(--font-body) !important;
   font-size: 0.875rem !important;
   font-weight: 500 !important;
   line-height: 1.4 !important;
@@ -51,7 +63,7 @@
 }
 
 .Toastify__toast--info {
-  border-left: 4px solid #3b82f6 !important;
+  border-left: 4px solid var(--app-brand-blue) !important;
 }
 
 .Toastify__toast-body {

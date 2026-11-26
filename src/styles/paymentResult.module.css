@@ -1,0 +1,12 @@
+.result { max-width: 42rem; margin: 0 auto; color: var(--app-text-primary); }
+.card { border: 1px solid var(--app-card-border); border-radius: .85rem; background: var(--app-card); padding: 2rem; box-shadow: 0 .6rem 1.5rem var(--app-overlay-shadow); }
+.icon { display: flex; width: 4rem; height: 4rem; align-items: center; justify-content: center; margin-bottom: 1.25rem; border: 1px solid var(--app-success-badge-border); border-radius: 50%; background: var(--app-success-badge-bg); color: var(--app-success-badge-text); }
+.title { margin: 0; color: var(--app-text-heading); font-size: 1.6rem; }
+.subtitle { margin: .6rem 0 1.5rem; color: var(--app-text-body); line-height: 1.6; }
+.summary { border: 1px solid var(--app-card-border); border-radius: .65rem; background: var(--app-bg-secondary); padding: 0 1rem; }
+.row { display: flex; justify-content: space-between; gap: 1rem; padding: .9rem 0; border-bottom: 1px solid var(--app-card-border); color: var(--app-text-body); font-size: .85rem; }
+.row:last-child { border-bottom: 0; }
+.row strong { color: var(--app-text-primary); text-align: right; }
+.button { display: inline-flex; width: 100%; min-height: 2.9rem; align-items: center; justify-content: center; gap: .45rem; margin-top: 1.25rem; border: 0; border-radius: .5rem; background: var(--app-btn-primary-bg); color: var(--app-btn-primary-text); font: inherit; font-size: .88rem; font-weight: 750; cursor: pointer; }
+.button:focus-visible { outline: 3px solid var(--app-card-active-border); outline-offset: 2px; }
+@media (max-width: 480px) { .card { padding: 1.25rem; } .row { flex-direction: column; gap: .25rem; } .row strong { text-align: left; } }

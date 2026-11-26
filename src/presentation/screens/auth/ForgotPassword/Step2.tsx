@@ -1,7 +1,7 @@
 import React, { FC, useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useThemeStore, useForgotPasswordStore } from "../../../../hooks";
+import { useForgotPasswordStore } from "../../../../hooks";
 import {
   requestPasswordResetOtp,
   verifyPasswordResetOtp,
@@ -10,12 +10,12 @@ import { EmailIcon, LeftArrowIcon } from "../../../../assets/icons";
 import { showToast } from "../../../../utils/toast";
 import { otpSchema } from "../../../../infrastructure/validation/forgotPasswordSchemas";
 import OtpInputGroup from "./components/OtpInputGroup";
+import styles from "../../../../styles/forgotpassword.module.css";
 
 const RESEND_COOLDOWN = 30;
 
 const ForgotPasswordStep2: FC = () => {
   const navigate = useNavigate();
-  const { colors, isDark } = useThemeStore();
   const { email, otp, setOtp, isOtpVerified, setOtpVerified } =
     useForgotPasswordStore();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -91,37 +91,22 @@ const ForgotPasswordStep2: FC = () => {
   return (
     <div className="flex flex-col items-center text-center">
       {/* Icon Box */}
-      <div
-        className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-6 shadow-sm ${
-          isDark
-            ? "border-slate-800 bg-slate-900/60"
-            : "border-slate-200 bg-white"
-        }`}
-      >
-        <EmailIcon size={24} color={isDark ? "#94a3b8" : "#475569"} />
+      <div className={styles.stepIconBox}>
+        <EmailIcon size={24} color="currentColor" />
       </div>
 
-      <h1
-        className={`text-2xl sm:text-3xl font-bold mb-2 tracking-tight ${
-          isDark ? "text-white" : "text-slate-900"
-        }`}
-      >
+      <h1 className={styles.stepTitle}>
         Password reset
       </h1>
-      <p
-        className={`text-sm mb-6 ${isDark ? "text-slate-400" : "text-slate-500"}`}
-      >
+      <p className={styles.stepSubtitleCompact}>
         We sent a 6-digit code to{" "}
-        <span
-          className={`font-semibold ${isDark ? "text-white" : "text-slate-900"}`}
-        >
+        <span className={styles.strongText}>
           {email || "your email"}
         </span>
       </p>
 
       <div className="w-full">
         <OtpInputGroup
-          colors={colors}
           length={6}
           value={otp}
           onChange={handleOtpChange}
@@ -129,7 +114,11 @@ const ForgotPasswordStep2: FC = () => {
         />
 
         {errorMsg && (
-          <span className="text-xs text-red-500 -mt-2 mb-4 block font-medium">
+          <span
+            id="forgot-otp-error"
+            role="alert"
+            className={styles.fieldError}
+          >
             {errorMsg}
           </span>
         )}
@@ -138,32 +127,25 @@ const ForgotPasswordStep2: FC = () => {
           type="button"
           onClick={handleContinue}
           disabled={otp.length !== 6 || isVerifying}
-          className={`w-full flex justify-center items-center py-3.5 px-4 rounded-xl text-base font-semibold text-white transition-all duration-200 shadow-sm ${
+          className={`w-full flex justify-center items-center py-3.5 px-4 rounded-xl text-base font-semibold transition-all duration-200 shadow-sm ${styles.primaryActionBtn} ${
             otp.length !== 6 || isVerifying
-              ? "opacity-70 cursor-not-allowed bg-blue-500"
-              : "focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              ? "opacity-70 cursor-not-allowed"
+              : ""
           }`}
-          style={{
-            background: `linear-gradient(120deg, ${colors.ButtonGradientOne}, ${colors.ButtonGradientTwo})`,
-          }}
         >
           {isVerifying ? "Verifying..." : "Continue"}
         </button>
 
         <div className="text-center mt-6 text-sm">
-          <span className={isDark ? "text-slate-400" : "text-slate-500"}>
+          <span className={styles.mutedText}>
             Didn't receive the email?{" "}
           </span>
           <button
             type="button"
             onClick={() => resendOtp()}
             disabled={isResending || cooldown > 0}
-            className={`font-semibold transition-colors ${
-              isResending || cooldown > 0
-                ? "opacity-60 cursor-not-allowed text-slate-400"
-                : isDark
-                  ? "text-blue-400 hover:text-blue-300"
-                  : "text-blue-600 hover:text-blue-700"
+            className={`${styles.resendButton} ${
+              isResending || cooldown > 0 ? styles.buttonDisabled : ""
             }`}
           >
             {cooldown > 0
@@ -178,11 +160,7 @@ const ForgotPasswordStep2: FC = () => {
       <button
         type="button"
         onClick={() => navigate({ to: "/login" })}
-        className={`flex items-center justify-center gap-2 text-sm font-semibold mt-8 transition-colors ${
-          isDark
-            ? "text-slate-400 hover:text-white"
-            : "text-slate-600 hover:text-slate-900"
-        }`}
+        className={styles.backToLoginButton}
       >
         <LeftArrowIcon size={16} /> Back to log in
       </button>

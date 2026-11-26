@@ -1,34 +1,183 @@
-/* PRESERVED: Prevent browser autofill from ruining the input field backgrounds */
+/* Preserve the themed input surface when the browser applies autofill. */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
 input:-webkit-autofill:active {
-  /* Using a massive transition delay is the best modern hack to keep Tailwind's background colors on autofill */
   -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
   transition: background-color 5000s ease-in-out 0s;
   -webkit-text-fill-color: var(--app-text-heading) !important;
 }
 
 .loginContainer {
-  background: var(--app-bg);
-  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  min-height: 100dvh;
   width: 100%;
+  background: var(--app-bg);
 }
 
-.brandText {
-  color: var(--app-text-heading);
+.formColumn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+  min-height: 100dvh;
+  padding: 28px clamp(24px, 5vw, 64px);
 }
 
+.formColumn > header,
+.formColumn > div {
+  width: 100%;
+  max-width: var(--auth-form-width, 440px);
+  margin-inline: auto;
+}
+
+.brandText,
 .loginTitle {
   color: var(--app-text-heading);
 }
 
-.loginSubtitle {
+.brandMark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--app-accent);
+  color: var(--app-btn-primary-text);
+}
+
+.loginSubtitle,
+.mutedText,
+.footerText {
   color: var(--app-text-body);
 }
 
+.brandButton {
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.fieldLabel {
+  color: var(--app-text-heading);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.fieldControl {
+  position: relative;
+}
+
+.logininput {
+  width: 100%;
+  border: 1px solid var(--app-border);
+  outline: none;
+  background-color: var(--app-bg-secondary);
+  color: var(--app-text-heading);
+}
+
+.logininput:hover {
+  border-color: var(--app-border-hover, var(--app-card-active-border));
+}
+
+.logininput:focus-visible {
+  border-color: var(--app-card-active-border);
+  outline: 3px solid var(--app-ui-selection-card-background);
+  outline-offset: 2px;
+}
+
 .inputError {
-  border-color: var(--app-warning-border, #ef4444) !important;
+  border-color: var(--app-border-error) !important;
+}
+
+.inputError:focus-visible {
+  outline-color: var(--app-error-badge-bg);
+}
+
+.passwordToggle,
+.themeToggle {
+  display: inline-flex;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: var(--app-bg-secondary);
+  color: var(--app-icon-color);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.passwordToggle {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  transform: translateY(-50%);
+  background: transparent;
+}
+
+.passwordToggle:hover,
+.themeToggle:hover {
+  border-color: var(--app-card-active-border);
+  background: var(--app-btn-tertiary-hover);
+  color: var(--app-text-heading);
+}
+
+.brandButton:focus-visible,
+.passwordToggle:focus-visible,
+.themeToggle:focus-visible,
+.submitBtn:focus-visible,
+.link:focus-visible {
+  outline: 3px solid var(--app-card-active-border);
+  outline-offset: 3px;
+}
+
+.sessionNotice {
+  border: 1px solid var(--app-warning-border);
+  background: var(--app-warning-background);
+  color: var(--app-warning-text);
+}
+
+.errorNotice {
+  border: 1px solid var(--app-error-badge-border);
+  background: var(--app-error-badge-bg);
+  color: var(--app-error-badge-text);
+}
+
+.formError {
+  display: block;
+  margin-top: 0.375rem;
+  margin-left: 0.25rem;
+  color: var(--app-error-badge-text);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.link {
+  color: var(--app-brand-blue);
+  font-weight: 600;
+  text-decoration-thickness: 0.1em;
+  text-underline-offset: 0.2em;
+}
+
+.link:hover {
+  color: var(--app-brand-blue-hover);
+  text-decoration-line: underline;
 }
 
 .submitBtn {
@@ -37,24 +186,10 @@ input:-webkit-autofill:active {
     var(--app-btn-grad-1),
     var(--app-btn-grad-2)
   );
+  color: var(--app-text-overlay);
 }
 
 .splitScreenBranding {
   border-top-left-radius: 72px;
   border-bottom-left-radius: 72px;
-}
-
-.logininput {
-  background-color: var(--app-bg-secondary);
-  border: none !important;
-  outline: none !important;
-  color: var(--app-text-heading);
-}
-.logininput:focus {
-  border: none !important;
-  outline: none !important;
-}
-.logininput:hover {
-  border: none !important;
-  outline: none !important;
 }

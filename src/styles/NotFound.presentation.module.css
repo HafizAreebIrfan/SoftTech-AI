@@ -1,0 +1,22 @@
+.surface1.surface1 {
+  background-color: var(--app-bg);
+}
+
+.heading2.heading2 {
+  background: var(--app-text-highlighted-heading);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.heading3.heading3 {
+  color: var(--app-text-heading);
+}
+
+.paragraph4.paragraph4 {
+  color: var(--app-text-body);
+}
+
+.button5.button5 {
+  background: linear-gradient(120deg, var(--app-btn-grad-1), var(--app-btn-grad-2));
+  color: var(--app-text-overlay);
+}

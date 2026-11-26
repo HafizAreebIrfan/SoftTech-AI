@@ -1,9 +1,9 @@
 import React, { FC } from "react";
 import { IconProps } from "../../../types/icontypes";
 
-const SunIcon: FC<IconProps> = ({ size, color }) => {
+const SunIcon: FC<IconProps> = ({ size = 18, color = "currentColor", focused: _focused, ...svgProps }) => {
   return (
-    <svg
+    <svg aria-hidden={svgProps["aria-label"] ? undefined : true} focusable="false" {...svgProps}
       width={size}
       height={size}
       viewBox="0 0 24 24"
@@ -65,7 +65,6 @@ const SunIcon: FC<IconProps> = ({ size, color }) => {
       />
     </svg>
   );
-  // return <img src={SunSvg} alt="sun" width={size} height={size} style={{background: color}} />;
 };
 
 export default SunIcon;

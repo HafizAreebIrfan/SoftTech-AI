@@ -2,7 +2,7 @@
   min-height: 100vh;
   background: var(--company-bg);
   color: var(--company-text);
-  font-family: "Manrope", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
 }
 
 .layout {
@@ -53,7 +53,7 @@
   border-radius: 0.65rem;
   background: linear-gradient(135deg, var(--company-button-one), var(--company-button-two));
   color: var(--company-button-text);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-weight: 900;
 }
 
@@ -61,7 +61,7 @@
   margin: 0;
   background: linear-gradient(90deg, var(--company-button-one), var(--company-button-two));
   color: transparent;
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: 0;
@@ -72,7 +72,7 @@
 .brandSub {
   margin-top: 0.25rem;
   color: var(--company-faint);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.7rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -96,7 +96,7 @@
   color: var(--company-muted);
   padding: 0 1rem;
   text-align: left;
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-weight: 700;
   transition: background 0.2s ease, color 0.2s ease;
 }
@@ -206,7 +206,7 @@
 .title {
   margin: 0 0 0.5rem;
   color: var(--company-heading);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: clamp(2.25rem, 4vw, 3.1rem);
   font-weight: 800;
   line-height: 1.05;
@@ -215,7 +215,7 @@
 
 .subtitle {
   color: var(--company-muted);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
 }
 
 .banner {
@@ -289,7 +289,7 @@
 
 .statLabel {
   color: var(--company-muted);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -299,7 +299,7 @@
 .statValue {
   margin: 0.25rem 0 0;
   color: var(--company-heading);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 1.9rem;
   font-weight: 800;
 }
@@ -326,7 +326,7 @@
 .panelTitle {
   margin: 0;
   color: var(--company-heading);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 1.25rem;
   font-weight: 800;
 }
@@ -370,7 +370,7 @@
   background: var(--company-bg);
   color: var(--company-muted);
   padding: 0.35rem 0.7rem;
-  font-family: "Inter", monospace;
+  font-family: ui-monospace, Consolas, monospace;
   font-size: 0.78rem;
 }
 
@@ -455,7 +455,7 @@
   border-radius: 1rem;
   background: linear-gradient(135deg, var(--company-button-one), var(--company-button-two));
   color: var(--company-button-text);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 1.5rem;
   font-weight: 800;
 }
@@ -471,7 +471,7 @@
 
 .detailLabel {
   color: var(--company-muted);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.1em;

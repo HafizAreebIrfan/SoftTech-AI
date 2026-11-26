@@ -1,7 +1,6 @@
-import { CSSProperties } from "react";
 import { ThemeColors } from "../../../utils/theme/colors";
 
-type CompanyThemeStyle = CSSProperties & Record<`--company-${string}`, string>;
+type CompanyThemeStyle = Record<`--company-${string}`, string>;
 
 const withAlpha = (color: string, alpha: number) => {
   const hex = color.replace("#", "");

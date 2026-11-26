@@ -1,3 +1,6 @@
+import { CodeIcon } from "../../../../../assets/icons";
+import indicators from "../../../../../styles/adminIndicators.module.css";
+import viewStyles from "../../../../../styles/PlaygroundTab.presentation.module.css";
 import React from "react";
 import styles from "../../../../../styles/adminpreview.module.css";
 import { useThemeStore } from "../../../../../hooks/usetheme";
@@ -43,24 +46,20 @@ const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
     <>
       <div className={styles.sectionCard}>
         <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>🧪 MCP Interaction & Testing Playground</h2>
-          <p style={{ fontSize: "0.85rem", color: colors.TextSecondary }}>
+          <h2 className={styles.cardTitle}><CodeIcon size={18} /> MCP Interaction & Testing Playground</h2>
+          <p className={viewStyles.paragraph1} >
             Execute tools inside a simulated sandboxed run window to inspect request execution, performance, and UI outcomes.
           </p>
         </div>
 
         <div className={styles.splitscreen}>
           {/* LEFT SPLIT: PARAMETERS CONTROL */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+          <div className={viewStyles.layout2} >
             <div className={styles.formGroup}>
-              <label className={styles.formLabel} style={{ color: colors.TextSecondary }}>Select Tool to Test</label>
+              <label className={[styles.formLabel, viewStyles.text3].filter(Boolean).join(" ")} >Select Tool to Test</label>
               <select
-                className={styles.formSelect}
-                style={{
-                  backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-                  borderColor: colors.CardBorder,
-                  color: colors.TextPrimary
-                }}
+                className={[styles.formSelect, viewStyles.text6, (isDark ? viewStyles.surface4 : viewStyles.surface5)].filter(Boolean).join(" ")}
+
                 value={selectedToolId}
                 onChange={(e) => {
                   setSelectedToolId(e.target.value);
@@ -77,56 +76,40 @@ const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
             {/* Tool description & params */}
             {!activeTool ? (
               <div
-                style={{
-                  textAlign: "center",
-                  padding: "3rem",
-                  background: isDark ? "rgba(255, 255, 255, 0.01)" : "rgba(0, 0, 0, 0.01)",
-                  border: `1px solid ${colors.CardBorder}`,
-                  borderRadius: "8px",
-                  color: colors.TextSecondary
-                }}
+                className={[viewStyles.text9, (isDark ? viewStyles.surface7 : viewStyles.surface8)].filter(Boolean).join(" ")}
               >
                 Select an enabled tool from the dropdown above to configure parameters.
               </div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              <div className={viewStyles.layout10} >
                 <div
-                  style={{
-                    background: "rgba(255, 255, 255, 0.02)",
-                    border: `1px solid ${colors.CardBorder}`,
-                    borderRadius: "8px",
-                    padding: "1rem"
-                  }}
+                  className={viewStyles.surface11}
                 >
-                  <h4 style={{ fontWeight: "700", fontFamily: "monospace", color: colors.TextGradientTwo }}>
+                  <h4 className={viewStyles.heading12} >
                     {activeTool.name}
                   </h4>
-                  <p style={{ fontSize: "0.825rem", color: colors.TextSecondary, marginTop: "0.25rem" }}>
+                  <p className={viewStyles.paragraph13} >
                     {activeTool.desc}
                   </p>
                 </div>
 
                 {/* Dynamically build form inputs for tool arguments */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                  <h5 style={{ fontSize: "0.85rem", fontWeight: "700", textTransform: "uppercase", color: colors.TextSecondary }}>
+                <div className={viewStyles.layout14} >
+                  <h5 className={viewStyles.heading15} >
                     Call Arguments
                   </h5>
                   {activeTool.params.map(param => (
                     <div className={styles.formGroup} key={param.name}>
-                      <label className={styles.formLabel} style={{ color: colors.TextSecondary }}>
-                        {param.name} {param.required && <span style={{ color: colors.WarningText }}>*</span>}
-                        <span style={{ fontSize: "0.75rem", fontWeight: "normal", color: colors.TextSecondary, marginLeft: "0.5rem" }}>
+                      <label className={[styles.formLabel, viewStyles.text16].filter(Boolean).join(" ")} >
+                        {param.name} {param.required && <span className={viewStyles.text17} >*</span>}
+                        <span className={viewStyles.text18} >
                           ({param.type}) - {param.desc}
                         </span>
                       </label>
                       <input
                         type={param.type === "number" ? "number" : "text"}
-                        className={styles.formInput}
-                        style={{
-                          backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-                          borderColor: colors.CardBorder,
-                          color: colors.TextPrimary
-                        }}
+                        className={[styles.formInput, viewStyles.text21, (isDark ? viewStyles.surface19 : viewStyles.surface20)].filter(Boolean).join(" ")}
+
                         placeholder={param.type === "number" ? "e.g. 50" : "e.g. test-value"}
                         value={playgroundInputs[param.name] || ""}
                         onChange={(e) => setPlaygroundInputs(prev => ({
@@ -140,25 +123,20 @@ const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
                 </div>
 
                 <button
-                  className={styles.btnPrimary}
-                  style={{
-                    width: "100%",
-                    height: "42px",
-                    backgroundColor: colors.TextPrimary,
-                    color: colors.Background
-                  }}
+                  className={[styles.btnPrimary, viewStyles.button22].filter(Boolean).join(" ")}
+
                   disabled={isRunningTest}
                   onClick={handleRunTest}
                 >
-                  {isRunningTest ? "Running Test Simulation..." : "🚀 Execute Tool Call"}
+                  {isRunningTest ? "Running Test Simulation..." : "Execute Tool Call"}
                 </button>
               </div>
             )}
           </div>
 
           {/* RIGHT SPLIT: CONSOLE LOGS & OUTPUT */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-            <h5 style={{ fontSize: "0.85rem", fontWeight: "700", textTransform: "uppercase", color: colors.TextSecondary }}>
+          <div className={viewStyles.layout23} >
+            <h5 className={viewStyles.heading24} >
               Playground Console Logs
             </h5>
             <div className={styles.terminalContainer}>
@@ -180,69 +158,47 @@ const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
             {/* VISUAL WIDGET PREVIEW RESULT */}
             {testResult && (
               <div
-                className={styles.sectionCard}
-                style={{
-                  background: "rgba(255, 255, 255, 0.02)",
-                  borderColor: colors.CardBorder
-                }}
+                className={[styles.sectionCard, viewStyles.surface25].filter(Boolean).join(" ")}
+
               >
                 <span
-                  style={{
-                    fontSize: "0.8rem",
-                    fontWeight: "700",
-                    textTransform: "uppercase",
-                    color: colors.TextSecondary,
-                    letterSpacing: "0.05em"
-                  }}
+                  className={viewStyles.text26}
                 >
                   Dynamic Visual Widget Output
                 </span>
 
                 {/* 1. STOCK LEVEL WIDGET MOCK */}
                 {testResult.type === "product_stock" && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div className={viewStyles.layout27} >
+                    <div className={viewStyles.layout28} >
                       <div>
-                        <h4 style={{ fontWeight: "800", color: colors.TextPrimary }}>{testResult.data.sku}</h4>
-                        <span style={{ fontSize: "0.8rem", color: colors.TextSecondary }}>Warehouse: {testResult.data.warehouse}</span>
+                        <h4 className={viewStyles.heading29} >{testResult.data.sku}</h4>
+                        <span className={viewStyles.text30} >Warehouse: {testResult.data.warehouse}</span>
                       </div>
-                      <span className={styles.badge} style={emeraldBadgeStyle}>
+                      <span className={`${styles.badge} ${indicators.successBadge}`}>
                         {testResult.data.status}
                       </span>
                     </div>
-                    <div style={{ display: "flex", gap: "1.5rem" }}>
-                      <div style={{ flex: 1 }}>
-                        <span style={{ fontSize: "0.75rem", color: colors.TextSecondary }}>Stock Level</span>
-                        <div style={{ fontSize: "2rem", fontWeight: "800", color: colors.BrandEmerald }}>
+                    <div className={viewStyles.layout31} >
+                      <div className={viewStyles.element32} >
+                        <span className={viewStyles.text33} >Stock Level</span>
+                        <div className={viewStyles.text34} >
                           {testResult.data.stockLevel} pcs
                         </div>
                       </div>
-                      <div style={{ flex: 1, borderLeft: `1px solid ${colors.CardBorder}`, paddingLeft: "1.5rem" }}>
-                        <span style={{ fontSize: "0.75rem", color: colors.TextSecondary }}>Pricing Tier</span>
-                        <div style={{ fontSize: "2rem", fontWeight: "800", color: colors.TextPrimary }}>
+                      <div className={viewStyles.element35} >
+                        <span className={viewStyles.text36} >Pricing Tier</span>
+                        <div className={viewStyles.text37} >
                           {testResult.data.price}
                         </div>
                       </div>
                     </div>
                     <div
-                      style={{
-                        width: "100%",
-                        height: "6px",
-                        backgroundColor: isDark ? "rgba(255, 255, 255, 0.05)" : "rgba(0, 0, 0, 0.05)",
-                        borderRadius: "3px",
-                        overflow: "hidden"
-                      }}
+                      className={[viewStyles.element40, (isDark ? viewStyles.surface38 : viewStyles.surface39)].filter(Boolean).join(" ")}
                     >
-                      <div
-                        style={{
-                          width: `${Math.min(100, (testResult.data.stockLevel / 250) * 100)}%`,
-                          height: "100%",
-                          backgroundColor: colors.BrandEmerald,
-                          boxShadow: `0 0 10px ${colors.BrandEmerald}`
-                        }}
-                      />
+                      <meter className={indicators.meter} min={0} max={250} value={Math.max(0, Math.min(250, Number(testResult.data.stockLevel) || 0))} aria-label="Sample stock level" />
                     </div>
-                    <span style={{ fontSize: "0.7rem", color: colors.TextSecondary, textAlign: "right" }}>
+                    <span className={viewStyles.text42} >
                       Last Synced: {testResult.data.lastUpdated}
                     </span>
                   </div>
@@ -251,60 +207,39 @@ const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
                 {/* 2. TRANSACTION RECEIPT WIDGET MOCK */}
                 {testResult.type === "payment" && (
                   <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.75rem",
-                      marginTop: "1rem",
-                      background: "rgba(0,0,0,0.1)",
-                      padding: "1rem",
-                      borderRadius: "8px",
-                      border: `1px solid ${colors.CardBorder}`
-                    }}
+                    className={viewStyles.layout43}
                   >
                     <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        borderBottom: `1px dashed ${isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)"}`,
-                        paddingBottom: "0.5rem"
-                      }}
+                      className={`${viewStyles.layout44} ${indicators.dashedBottom}`}
                     >
-                      <span style={{ fontSize: "0.85rem", color: colors.TextSecondary }}>Receipt Info</span>
-                      <span className={styles.badge} style={emeraldBadgeStyle}>
+                      <span className={viewStyles.text45} >Receipt Info</span>
+                      <span className={`${styles.badge} ${indicators.successBadge}`}>
                         {testResult.data.gatewayStatus}
                       </span>
                     </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem" }}>
-                      <span style={{ color: colors.TextSecondary }}>Txn ID:</span>
-                      <span style={{ fontFamily: "monospace", fontWeight: "700", color: colors.TextPrimary }}>
+                    <div className={viewStyles.layout46} >
+                      <span className={viewStyles.text47} >Txn ID:</span>
+                      <span className={viewStyles.text48} >
                         {testResult.data.transactionId}
                       </span>
                     </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem" }}>
-                      <span style={{ color: colors.TextSecondary }}>Order Reference:</span>
-                      <span style={{ color: colors.TextPrimary }}>{testResult.data.orderRef}</span>
+                    <div className={viewStyles.layout49} >
+                      <span className={viewStyles.text50} >Order Reference:</span>
+                      <span className={viewStyles.text51} >{testResult.data.orderRef}</span>
                     </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem" }}>
-                      <span style={{ color: colors.TextSecondary }}>Card Details:</span>
-                      <span style={{ color: colors.TextPrimary, opacity: 0.8 }}>{testResult.data.brand}</span>
+                    <div className={viewStyles.layout52} >
+                      <span className={viewStyles.text53} >Card Details:</span>
+                      <span className={viewStyles.text54} >{testResult.data.brand}</span>
                     </div>
                     <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        fontSize: "0.85rem",
-                        borderTop: `1px dashed ${isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)"}`,
-                        paddingTop: "0.5rem"
-                      }}
+                      className={`${viewStyles.layout55} ${indicators.dashedTop}`}
                     >
-                      <span style={{ fontWeight: "700", color: colors.TextPrimary }}>Total Charged:</span>
-                      <span style={{ color: colors.BrandEmerald, fontWeight: "800", fontSize: "1.1rem" }}>
+                      <span className={viewStyles.text56} >Total Charged:</span>
+                      <span className={viewStyles.text57} >
                         {testResult.data.amountCharged}
                       </span>
                     </div>
-                    <span style={{ fontSize: "0.75rem", color: colors.TextSecondary, marginTop: "0.25rem", textAlign: "center" }}>
+                    <span className={viewStyles.text58} >
                       {testResult.data.timestamp}
                     </span>
                   </div>
@@ -312,19 +247,19 @@ const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
 
                 {/* 3. GENERIC DATA TABLE BLOCK */}
                 {testResult.type === "generic" && (
-                  <div style={{ marginTop: "1rem" }}>
-                    <table className={styles.customTable} style={{ fontSize: "0.8rem" }}>
+                  <div className={viewStyles.element59} >
+                    <table className={[styles.customTable, viewStyles.element60].filter(Boolean).join(" ")} >
                       <thead>
                         <tr>
-                          <th style={{ color: colors.TextSecondary }}>Field Key</th>
-                          <th style={{ color: colors.TextSecondary }}>Returned Value</th>
+                          <th className={viewStyles.text61} >Field Key</th>
+                          <th className={viewStyles.text62} >Returned Value</th>
                         </tr>
                       </thead>
                       <tbody>
                         {Object.entries(testResult.data).map(([key, val]) => (
-                          <tr key={key} style={{ borderBottomColor: colors.CardBorder }}>
-                            <td style={{ fontWeight: "700", color: colors.TextGradientTwo }}>{key}</td>
-                            <td style={{ color: colors.TextPrimary }}>
+                          <tr key={key} className={viewStyles.element63} >
+                            <td className={viewStyles.text64} >{key}</td>
+                            <td className={viewStyles.text65} >
                               {typeof val === "object" ? JSON.stringify(val) : String(val)}
                             </td>
                           </tr>

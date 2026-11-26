@@ -1,12 +1,11 @@
-import React, { FC } from "react";
+import React, { FC, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { useThemeStore } from "../../../infrastructure/store/themeStore";
 import {
   AlertCircleIcon,
   SpinnerIcon,
   XMarkIcon,
-  CheckIcon,
 } from "../../../assets/icons";
+import styles from "../../../styles/signup.module.css";
 
 interface ExitOnboardingModalProps {
   isOpen: boolean;
@@ -21,203 +20,152 @@ export const ExitOnboardingModal: FC<ExitOnboardingModalProps> = ({
   onConfirm,
   isSaving = false,
 }) => {
-  const { colors, isDark } = useThemeStore();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const initialFocusRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const isSavingRef = useRef(isSaving);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    isSavingRef.current = isSaving;
+  }, [isSaving]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focusFrame = window.requestAnimationFrame(() => {
+      initialFocusRef.current?.focus();
+    });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSavingRef.current) {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (event.key !== "Tab" || !dialogRef.current) return;
+
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      returnFocusRef.current?.focus();
+    };
+  }, [isOpen, onClose]);
 
   return (
     <AnimatePresence>
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: 99999,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.ModalBackdrop || "rgba(0, 0, 0, 0.75)",
-          backdropFilter: "blur(8px)",
-          padding: "1rem",
-        }}
-      >
+      {isOpen && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          transition={{ duration: 0.2 }}
-          style={{
-            width: "100%",
-            maxWidth: "460px",
-            background: colors.BackgroundSecondary,
-            border: `1px solid ${colors.CardActiveBorder || colors.CardBorder}`,
-            borderRadius: "1.25rem",
-            padding: "1.75rem",
-            boxShadow:
-              "0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3)",
-            position: "relative",
+          className={styles.exitModalBackdrop}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isSaving) onClose();
           }}
         >
-          {/* Close button */}
-          {!isSaving && (
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                position: "absolute",
-                top: "1.25rem",
-                right: "1.25rem",
-                background: "transparent",
-                border: "none",
-                color: colors.TextBody,
-                cursor: "pointer",
-                padding: "0.25rem",
-                borderRadius: "0.5rem",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-              aria-label="Close"
-            >
-              <XMarkIcon size={18} color="currentColor" />
-            </button>
-          )}
-
-          {/* Icon Header */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.875rem",
-              marginBottom: "1rem",
-            }}
+          <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exit-onboarding-title"
+            aria-describedby="exit-onboarding-description"
+            aria-busy={isSaving}
+            initial={{ opacity: 0, scale: 0.95, y: 15 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 15 }}
+            transition={{ duration: 0.2 }}
+            className={styles.exitModalCard}
           >
-            <div
-              style={{
-                width: "44px",
-                height: "44px",
-                borderRadius: "0.875rem",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background: isDark
-                  ? "rgba(245, 158, 11, 0.15)"
-                  : "rgba(245, 158, 11, 0.12)",
-                color: "#f59e0b",
-                flexShrink: 0,
-              }}
-            >
-              <AlertCircleIcon size={24} color="#f59e0b" />
-            </div>
-            <div>
-              <h3
-                style={{
-                  fontSize: "1.2rem",
-                  fontWeight: 700,
-                  margin: 0,
-                  color: colors.TextHeading,
-                  letterSpacing: "-0.01em",
-                }}
+            {!isSaving && (
+              <button
+                ref={initialFocusRef}
+                type="button"
+                onClick={onClose}
+                className={styles.exitModalClose}
+                aria-label="Close exit onboarding dialog"
               >
-                Exit Onboarding Setup?
-              </h3>
-              <span
-                style={{
-                  fontSize: "0.75rem",
-                  color: "#f59e0b",
-                  fontWeight: 600,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}
-              >
-                Progress Will Be Preserved
-              </span>
+                <XMarkIcon size={18} color="currentColor" />
+              </button>
+            )}
+
+            <div className={styles.exitModalHeader}>
+              <div className={styles.exitModalIcon} aria-hidden="true">
+                <AlertCircleIcon size={24} color="currentColor" />
+              </div>
+              <div>
+                <h2 id="exit-onboarding-title" className={styles.exitModalTitle}>
+                  Exit Onboarding Setup?
+                </h2>
+                <p className={styles.exitModalKicker}>
+                  Progress will be preserved
+                </p>
+              </div>
             </div>
-          </div>
 
-          {/* Body Description */}
-          <p
-            style={{
-              fontSize: "0.875rem",
-              lineHeight: "1.5",
-              color: colors.TextBody,
-              margin: "0 0 1.5rem 0",
-            }}
-          >
-            Are you sure you want to go back? Your current configurations and
-            API setups will be safely saved to your account and local workspace.
-            You will be logged out so you can log back in at any time to resume
-            right where you left off.
-          </p>
+            <p id="exit-onboarding-description" className={styles.exitModalText}>
+              Are you sure you want to go back? Your current configurations and
+              API setups will be safely saved to your account and local workspace.
+              You will be logged out so you can log back in at any time to resume
+              right where you left off.
+            </p>
 
-          {/* Actions */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "flex-end",
-              gap: "0.75rem",
-            }}
-          >
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              style={{
-                padding: "0.625rem 1.125rem",
-                borderRadius: "0.75rem",
-                border: `1px solid ${colors.CardBorder}`,
-                background: "transparent",
-                color: colors.TextHeading,
-                fontSize: "0.875rem",
-                fontWeight: 600,
-                cursor: isSaving ? "not-allowed" : "pointer",
-                transition: "all 0.2s ease",
-              }}
-            >
-              Stay on Page
-            </button>
+            <div className={styles.exitModalActions}>
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSaving}
+                className={styles.exitModalCancel}
+              >
+                Stay on Page
+              </button>
 
-            <button
-              type="button"
-              onClick={onConfirm}
-              disabled={isSaving}
-              style={{
-                padding: "0.625rem 1.25rem",
-                borderRadius: "0.75rem",
-                border: "none",
-                background: "linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)",
-                color: "#ffffff",
-                fontSize: "0.875rem",
-                fontWeight: 700,
-                cursor: isSaving ? "not-allowed" : "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                boxShadow: "0 4px 12px rgba(245, 158, 11, 0.3)",
-                transition: "all 0.2s ease",
-              }}
-            >
-              {isSaving ? (
-                <>
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      animation: "spin 1s linear infinite",
-                    }}
-                  >
-                    <SpinnerIcon size={16} color="#ffffff" />
+              <button
+                type="button"
+                onClick={onConfirm}
+                disabled={isSaving}
+                className={styles.exitModalConfirm}
+              >
+                {isSaving && (
+                  <span className={styles.spinAnimation} aria-hidden="true">
+                    <SpinnerIcon size={16} color="currentColor" />
                   </span>
-                  <span>Saving & Logging Out...</span>
-                </>
-              ) : (
-                <>
-                  <span>Save Progress & Log Out</span>
-                </>
-              )}
-            </button>
-          </div>
+                )}
+                <span>
+                  {isSaving ? "Saving & Logging Out..." : "Save Progress & Log Out"}
+                </span>
+              </button>
+            </div>
+          </motion.div>
         </motion.div>
-      </div>
+      )}
     </AnimatePresence>
   );
 };

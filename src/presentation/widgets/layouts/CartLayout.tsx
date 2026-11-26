@@ -11,6 +11,10 @@ import {
   monitorCheckoutWindow,
 } from "../../../utils/checkout";
 import styles from "../../../styles/cartlayout.module.css";
+import TrashIcon from "../../../assets/icons/TrashIcon";
+import PlusIcon from "../../../assets/icons/Plus";
+import { CreditCardIcon } from "../../../assets/icons/WorkspaceIcons";
+import { MinusIcon } from "../../../assets/icons/WidgetIcons";
 
 interface CartLineItem {
   id: string | number;
@@ -298,7 +302,7 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
               onClick={handleClear}
               title="Clear all items from cart"
             >
-              🗑️ Clear Cart
+              <TrashIcon size={16} /> Clear Cart
             </button>
           )}
         </div>
@@ -345,7 +349,7 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
                       onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
                       aria-label="Decrease quantity"
                     >
-                      −
+                      <MinusIcon size={14} />
                     </button>
                     <span className={styles.stepperQty}>{item.quantity}</span>
                     <button
@@ -354,7 +358,7 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
                       onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
                       aria-label="Increase quantity"
                     >
-                      +
+                      <PlusIcon size={14} />
                     </button>
                   </div>
 
@@ -371,7 +375,7 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
                     aria-label={`Remove ${item.title}`}
                     title="Remove item"
                   >
-                    🗑️
+                    <TrashIcon size={16} />
                   </button>
                 </div>
               ))
@@ -418,7 +422,8 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
             className={`${styles.checkoutButton} ${styles.checkoutLink}`}
             onClick={handleCheckout}
           >
-            <span>💳 Proceed to Checkout</span>
+            <CreditCardIcon size={18} />
+            <span>Proceed to Checkout</span>
           </a>
         </div>
       </div>

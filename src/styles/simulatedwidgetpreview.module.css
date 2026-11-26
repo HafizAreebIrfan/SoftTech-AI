@@ -50,7 +50,7 @@
   line-height: 1.4;
   max-width: 85%;
   margin-bottom: 1rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 12px rgb(var(--palette-000000) / 0.1);
 }
 
 .widgetCard {
@@ -121,7 +121,7 @@
 }
 
 .btnSecondary:hover {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: rgb(var(--palette-ffffff) / 0.08);
 }
 
 .metricsGrid {

@@ -1,3 +1,4 @@
+import viewStyles from "../../../../../styles/OnboardingStep1.presentation.module.css";
 import React, { FC, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { motion } from "motion/react";
@@ -30,55 +31,13 @@ import {
   RefreshIcon,
   UploadIcon,
   HelpIcon,
+  AlertCircleIcon,
+  RightArrowIcon,
 } from "../../../../../assets/icons";
 import { showToast } from "../../../../../utils/toast";
 import styles from "../../../../../styles/signup.module.css";
 import { PostmanTableEditor } from "../../../../components/auth/PostmanTableEditor";
 import { ApiImportModal } from "../../../../components/auth/ApiImportModal";
-
-const getMethodBadgeStyle = (
-  method: string,
-  colors: Record<string, string>,
-) => {
-  switch (method) {
-    case "GET":
-      return {
-        bg: colors.MethodGetBg,
-        text: colors.MethodGetText,
-        border: colors.MethodGetBorder,
-      };
-    case "POST":
-      return {
-        bg: colors.MethodPostBg,
-        text: colors.MethodPostText,
-        border: colors.MethodPostBorder,
-      };
-    case "PUT":
-      return {
-        bg: colors.MethodPutBg,
-        text: colors.MethodPutText,
-        border: colors.MethodPutBorder,
-      };
-    case "PATCH":
-      return {
-        bg: colors.MethodPatchBg,
-        text: colors.MethodPatchText,
-        border: colors.MethodPatchBorder,
-      };
-    case "DELETE":
-      return {
-        bg: colors.MethodDeleteBg,
-        text: colors.MethodDeleteText,
-        border: colors.MethodDeleteBorder,
-      };
-    default:
-      return {
-        bg: colors.MethodGetBg,
-        text: colors.MethodGetText,
-        border: colors.MethodGetBorder,
-      };
-  }
-};
 
 const OnboardingStep1: FC = () => {
   const navigate = useNavigate();
@@ -151,6 +110,53 @@ const OnboardingStep1: FC = () => {
     string | null
   >(null);
   const [sampleInputText, setSampleInputText] = useState("");
+  const uploadDialogRef = React.useRef<HTMLDivElement>(null);
+  const uploadCloseRef = React.useRef<HTMLButtonElement>(null);
+  const uploadReturnFocusRef = React.useRef<HTMLElement | null>(null);
+
+  React.useEffect(() => {
+    if (!uploadingSampleApiId) return;
+
+    uploadReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const focusFrame = window.requestAnimationFrame(() => {
+      uploadCloseRef.current?.focus();
+    });
+
+    const handleDialogKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setUploadingSampleApiId(null);
+        return;
+      }
+
+      if (event.key !== "Tab" || !uploadDialogRef.current) return;
+      const focusable = Array.from(
+        uploadDialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleDialogKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", handleDialogKeyDown);
+      uploadReturnFocusRef.current?.focus();
+    };
+  }, [uploadingSampleApiId]);
 
   const toggleCollapse = (id: string) => {
     setCollapsedApiIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -187,7 +193,12 @@ const OnboardingStep1: FC = () => {
     if (anyApiHasError) return "Fix API Errors to Continue";
     if (!allApisTestedSuccessfully)
       return "Upload Samples or Click 'Auto-Fill' to Continue";
-    return "Continue to Onboarding Step 2 →";
+    return (
+      <>
+        Continue to Onboarding Step 2{" "}
+        <RightArrowIcon size={14} color="currentColor" className={viewStyles.inlineIcon} />
+      </>
+    );
   };
 
   const handleStepTwoSubmitWithValidation = () => {
@@ -219,24 +230,19 @@ const OnboardingStep1: FC = () => {
       className={styles.step2Wrapper}
     >
       <div
-        className={styles.signupcard}
-        style={{
-          background: colors.BackgroundSecondary,
-          border: `1px solid ${colors.BorderSecondary}`,
-          borderRadius: "16px",
-          boxShadow: `0 10px 40px ${colors.OverlayShadow}`,
-        }}
+        className={[styles.signupcard, viewStyles.surface1].filter(Boolean).join(" ")}
+
       >
         {/* Header Title & 1-Click Import Action */}
         <div className={styles.step2HeaderContainer}>
           <div className={styles.step2HeaderTextCol}>
             <h2
-              className={styles.headerTitle}
-              style={{ color: colors.TextHeading }}
+              className={[styles.headerTitle, viewStyles.heading2].filter(Boolean).join(" ")}
+
             >
               API Configuration
             </h2>
-            <p className={styles.headerDesc} style={{ color: colors.TextBody }}>
+            <p className={[styles.headerDesc, viewStyles.paragraph3].filter(Boolean).join(" ")} >
               Define how your backend communicates with your services. Specify
               endpoints without query parameters, configure authentication
               protocols, or import all your routes instantly via OpenAPI /
@@ -246,96 +252,46 @@ const OnboardingStep1: FC = () => {
         </div>
 
         {apisList.map((api, index) => {
-          const methodColors = getMethodBadgeStyle(
-            api.apiMethod || "GET",
-            colors,
-          );
           const activeTab = getActiveTab(api.id);
           const isCollapsed = Boolean(collapsedApiIds[api.id]);
 
           return (
             <div
               key={api.id}
-              className={styles.apiBlock}
-              style={{
-                background: colors.Background,
-                border: `1px solid ${colors.CardBorder}`,
-              }}
+              className={[styles.apiBlock, viewStyles.surface4].filter(Boolean).join(" ")}
+
             >
               {/* Top Block Header */}
               <div
-                className={styles.apiBlockHeader}
-                style={{
-                  borderBottom: isCollapsed
-                    ? "none"
-                    : `1px solid ${colors.CardBorder}`,
-                  cursor: "pointer",
-                }}
-                onClick={() => toggleCollapse(api.id)}
+                className={[styles.apiBlockHeader, (isCollapsed ? viewStyles.element5 : viewStyles.element6)].filter(Boolean).join(" ")}
+
               >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.625rem",
-                    flex: 1,
-                    minWidth: 0,
-                  }}
-                >
-                  <span style={{ display: "inline-flex", flexShrink: 0 }}>
+                <div className={styles.apiAccordionHeader}>
+                  <span className={viewStyles.layout7} >
                     <DatabaseIcon size={16} color={colors.IconColor} />
                   </span>
                   <span
-                    className={styles.apiBlockTitle}
-                    style={{
-                      color: colors.TextHighlightedHeading,
-                      whiteSpace: "nowrap",
-                      flexShrink: 0,
-                    }}
+                    className={[styles.apiBlockTitle, viewStyles.text8].filter(Boolean).join(" ")}
+
                   >
                     API Connection #{index + 1}
                   </span>
                   <span
-                    style={{
-                      backgroundColor: methodColors.bg,
-                      color: methodColors.text,
-                      border: `1px solid ${methodColors.border}`,
-                      fontSize: "0.75rem",
-                      fontWeight: 700,
-                      padding: "2px 8px",
-                      borderRadius: "6px",
-                      flexShrink: 0,
-                    }}
+                    className={viewStyles.element9}
+                    data-method={api.apiMethod || "GET"}
                   >
                     {api.apiMethod || "GET"}
                   </span>
                   {api.apiName && (
                     <span
-                      style={{
-                        color: colors.TextHeading,
-                        fontSize: "0.85rem",
-                        fontWeight: 600,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        maxWidth: "180px",
-                        flexShrink: 1,
-                      }}
+                      className={viewStyles.text10}
                     >
                       {api.apiName}
                     </span>
                   )}
                   {api.apiEndpoint && (
                     <span
-                      style={{
-                        color: colors.TextSecondary,
-                        fontSize: "0.78rem",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        maxWidth: "280px",
-                        flexShrink: 2,
-                      }}
+                      className={viewStyles.text11}
                     >
                       {api.apiEndpoint}
                     </span>
@@ -343,43 +299,25 @@ const OnboardingStep1: FC = () => {
                 </div>
 
                 <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.5rem",
-                    flexShrink: 0,
-                  }}
+                  className={viewStyles.layout12}
                 >
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleCollapse(api.id);
-                    }}
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      color: colors.TextBody,
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      fontSize: "0.8rem",
-                      padding: "4px 8px",
-                      borderRadius: "6px",
-                    }}
+                    onClick={() => toggleCollapse(api.id)}
+                    className={styles.apiAccordionButton}
+                    aria-expanded={!isCollapsed}
+                    aria-controls={`api-panel-${api.id}`}
                   >
                     <span>{isCollapsed ? "Expand" : "Collapse"}</span>
                     <span
-                      style={{
-                        transform: isCollapsed
-                          ? "rotate(-90deg)"
-                          : "rotate(0deg)",
-                        transition: "transform 0.2s ease",
-                        display: "inline-flex",
-                      }}
+                      className={`${styles.apiAccordionChevron} ${
+                        isCollapsed
+                          ? styles.apiAccordionChevronCollapsed
+                          : ""
+                      }`}
+                      aria-hidden="true"
                     >
-                      <ChevronDownIcon size={14} color={colors.IconColor} />
+                      <ChevronDownIcon size={14} color="currentColor" />
                     </span>
                   </button>
 
@@ -400,15 +338,15 @@ const OnboardingStep1: FC = () => {
               </div>
 
               {!isCollapsed && (
-                <div className={styles.apiBlockBody}>
+                <div id={`api-panel-${api.id}`} className={styles.apiBlockBody}>
                   {/* Section 1: API Name */}
                   <div>
                     <label
-                      className={styles.fieldLabel}
-                      style={{ color: colors.TextBody }}
+                      className={[styles.fieldLabel, viewStyles.text13].filter(Boolean).join(" ")}
+
                     >
                       API Name{" "}
-                      <span style={{ color: colors.WarningText }}>*</span>
+                      <span className={viewStyles.text14} >*</span>
                     </label>
                     <div className={styles.inputRelative}>
                       <span className={styles.inputIconLeft}>
@@ -421,46 +359,35 @@ const OnboardingStep1: FC = () => {
                         onChange={(e) =>
                           updateApiField(api.id, "apiName", e.target.value)
                         }
-                        className={styles.inputWithIcon}
-                        style={{
-                          background: colors.BackgroundSecondary,
-                          border: `1px solid ${colors.CardBorder}`,
-                          color: colors.TextHeading,
-                        }}
+                        className={[styles.inputWithIcon, viewStyles.text15].filter(Boolean).join(" ")}
+
                       />
                     </div>
                   </div>
 
                   {/* Section 2: HTTP Method & Postman Endpoint URL Bar */}
                   <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.25rem",
-                    }}
+                    className={viewStyles.layout16}
                   >
                     <div className={styles.endpointHeader}>
                       <label
-                        className={styles.fieldLabel}
-                        style={{ color: colors.TextBody, marginBottom: 0 }}
+                        className={[styles.fieldLabel, viewStyles.text17].filter(Boolean).join(" ")}
+
                       >
                         HTTP Method & Endpoint{" "}
-                        <span style={{ color: colors.WarningText }}>*</span>
+                        <span className={viewStyles.text18} >*</span>
                       </label>
                     </div>
 
                     {/* Postman URL Request Bar */}
                     <div
-                      className={styles.requestBar}
-                      style={{
-                        background: colors.BackgroundSecondary,
-                        borderColor: colors.CardBorder,
-                      }}
+                      className={[styles.requestBar, viewStyles.surface19].filter(Boolean).join(" ")}
+
                     >
                       {/* Method Selector Badge */}
                       <div
-                        className={styles.methodSelectWrapper}
-                        style={{ borderColor: colors.CardBorder }}
+                        className={[styles.methodSelectWrapper, viewStyles.element20].filter(Boolean).join(" ")}
+
                       >
                         <select
                           value={api.apiMethod}
@@ -474,11 +401,8 @@ const OnboardingStep1: FC = () => {
                               setActiveTabForApi(api.id, "params");
                             }
                           }}
-                          className={styles.methodSelect}
-                          style={{
-                            color: colors.TextBody,
-                            backgroundColor: colors.Background,
-                          }}
+                          className={[styles.methodSelect, viewStyles.text21].filter(Boolean).join(" ")}
+
                         >
                           <option value="GET">GET</option>
                           <option value="POST">POST</option>
@@ -493,11 +417,8 @@ const OnboardingStep1: FC = () => {
 
                       {/* Protocol Prefix */}
                       <div
-                        className={styles.protocolPrefix}
-                        style={{
-                          background: colors.Background,
-                          color: colors.TextBody,
-                        }}
+                        className={[styles.protocolPrefix, viewStyles.text22].filter(Boolean).join(" ")}
+
                       >
                         <ServerIcon size={13} color={colors.IconColor} />
                         <span>https://</span>
@@ -515,18 +436,15 @@ const OnboardingStep1: FC = () => {
                           onChange={(e) =>
                             handleEndpointUrlChange(api.id, e.target.value)
                           }
-                          className={styles.urlInput}
-                          style={{ color: colors.TextHeading }}
+                          className={[styles.urlInput, viewStyles.text23].filter(Boolean).join(" ")}
+
                         />
                       </div>
 
                       {/* Upload Sample Response Button */}
                       <div
-                        className={styles.testBtnWrapper}
-                        style={{
-                          borderColor: colors.CardBorder,
-                          alignItems: "center",
-                        }}
+                        className={[styles.testBtnWrapper, viewStyles.element24].filter(Boolean).join(" ")}
+
                       >
                         <button
                           type="button"
@@ -556,23 +474,12 @@ const OnboardingStep1: FC = () => {
                             api.isAnalyzed ||
                             apiTestStates[api.id]?.status === "success"
                           }
-                          className={styles.testBtn}
-                          style={{
-                            background:
-                              api.isTested ||
+                          className={[styles.testBtn, viewStyles.button31, (api.isTested ||
                               api.isAnalyzed ||
-                              apiTestStates[api.id]?.status === "success"
-                                ? colors.SuccessBtnBg
-                                : colors.UploadSampleBtnBg,
-                            border: `1px solid ${colors.UploadSampleBtnBorder}`,
-                            color:
-                              api.isTested ||
+                              apiTestStates[api.id]?.status === "success" ? viewStyles.button25 : viewStyles.button26), (api.isTested ||
                               api.isAnalyzed ||
-                              apiTestStates[api.id]?.status === "success"
-                                ? colors.TestApiBtnText
-                                : colors.UploadSampleBtnText,
-                            opacity: api.isTested || api.isAnalyzed ? 0.85 : 1,
-                          }}
+                              apiTestStates[api.id]?.status === "success" ? viewStyles.button27 : viewStyles.button28), (api.isTested || api.isAnalyzed ? viewStyles.button29 : viewStyles.button30)].filter(Boolean).join(" ")}
+
                         >
                           {api.isTested ||
                           api.isAnalyzed ||
@@ -582,7 +489,7 @@ const OnboardingStep1: FC = () => {
                                 size={13}
                                 color={colors.TestApiBtnText}
                               />
-                              <span>Sample Analyzed ✓</span>
+                              <span>Sample Analyzed</span>
                             </>
                           ) : (
                             <>
@@ -601,16 +508,12 @@ const OnboardingStep1: FC = () => {
                   {/* Target Audience Toggle */}
                   <div>
                     <label
-                      className={styles.fieldLabel}
-                      style={{
-                        color: colors.TextBody,
-                        marginBottom: "0.375rem",
-                        display: "block",
-                      }}
+                      className={[styles.fieldLabel, viewStyles.layout32].filter(Boolean).join(" ")}
+
                     >
                       Target Audience
                     </label>
-                    <div style={{ display: "flex", gap: "0.5rem" }}>
+                    <div className={viewStyles.layout33} >
                       {(["customer", "admin"] as const).map((aud) => (
                         <button
                           key={aud}
@@ -618,28 +521,7 @@ const OnboardingStep1: FC = () => {
                           onClick={() =>
                             updateApiField(api.id, "audience", aud)
                           }
-                          style={{
-                            padding: "0.375rem 0.75rem",
-                            borderRadius: "0.375rem",
-                            fontSize: "0.75rem",
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            textTransform: "capitalize",
-                            background:
-                              (api.audience || "customer") === aud
-                                ? "rgba(59, 130, 246, 0.2)"
-                                : colors.BackgroundSecondary,
-                            border: `1px solid ${
-                              (api.audience || "customer") === aud
-                                ? colors.CardActiveBorder
-                                : colors.CardBorder
-                            }`,
-                            color:
-                              (api.audience || "customer") === aud
-                                ? colors.TextHeading
-                                : colors.TextBody,
-                            transition: "all 0.15s ease",
-                          }}
+                          className={[viewStyles.button38, ((api.audience || "customer") === aud ? viewStyles.button34 : viewStyles.button35), ((api.audience || "customer") === aud ? viewStyles.button36 : viewStyles.button37)].filter(Boolean).join(" ")}
                         >
                           {aud}
                         </button>
@@ -650,19 +532,10 @@ const OnboardingStep1: FC = () => {
                   {/* Section 2.5: Checkout API Toggle, Audience Selector & Redirect URLs (Only visible for POST method) */}
                   {api.apiMethod === "POST" && (
                     <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "0.75rem",
-                        marginTop: "0.5rem",
-                      }}
+                      className={viewStyles.layout39}
                     >
                       <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.5rem",
-                        }}
+                        className={viewStyles.layout40}
                       >
                         <input
                           type="checkbox"
@@ -675,21 +548,12 @@ const OnboardingStep1: FC = () => {
                               e.target.checked,
                             )
                           }
-                          style={{
-                            width: "16px",
-                            height: "16px",
-                            cursor: "pointer",
-                            accentColor: colors.BrandIndigo,
-                          }}
+                          className={viewStyles.element41}
                         />
                         <label
                           htmlFor={`checkout-toggle-${api.id}`}
-                          className={styles.fieldLabel}
-                          style={{
-                            color: colors.TextHeading,
-                            margin: 0,
-                            cursor: "pointer",
-                          }}
+                          className={[styles.fieldLabel, viewStyles.text42].filter(Boolean).join(" ")}
+
                         >
                           Is this a Checkout / Order Creation API?
                         </label>
@@ -697,13 +561,7 @@ const OnboardingStep1: FC = () => {
 
                       {api.isCheckoutApi && (
                         <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "0.75rem",
-                            paddingLeft: "1.5rem",
-                            borderLeft: `2px solid ${colors.CardActiveBorder}`,
-                          }}
+                          className={viewStyles.layout43}
                         >
                           {/* Official Web Checkout URL */}
                           {((stepOneData.targetPlatform || "web") === "web" ||
@@ -711,8 +569,8 @@ const OnboardingStep1: FC = () => {
                               "both") && (
                             <div>
                               <label
-                                className={styles.fieldLabel}
-                                style={{ color: colors.TextBody }}
+                                className={[styles.fieldLabel, viewStyles.text44].filter(Boolean).join(" ")}
+
                               >
                                 Official Web Checkout Redirect URL (Optional)
                               </label>
@@ -731,16 +589,8 @@ const OnboardingStep1: FC = () => {
                                     e.target.value,
                                   )
                                 }
-                                className={styles.urlInput}
-                                style={{
-                                  width: "100%",
-                                  background: colors.BackgroundSecondary,
-                                  border: `1px solid ${colors.CardBorder}`,
-                                  borderRadius: "0.375rem",
-                                  color: colors.TextHeading,
-                                  padding: "0.5rem 0.75rem",
-                                  fontSize: "0.8125rem",
-                                }}
+                                className={[styles.urlInput, viewStyles.text45].filter(Boolean).join(" ")}
+
                               />
                             </div>
                           )}
@@ -752,8 +602,8 @@ const OnboardingStep1: FC = () => {
                               "both") && (
                             <div>
                               <label
-                                className={styles.fieldLabel}
-                                style={{ color: colors.TextBody }}
+                                className={[styles.fieldLabel, viewStyles.text46].filter(Boolean).join(" ")}
+
                               >
                                 Mobile App Deep Link Scheme (Optional)
                               </label>
@@ -768,16 +618,8 @@ const OnboardingStep1: FC = () => {
                                     e.target.value,
                                   )
                                 }
-                                className={styles.urlInput}
-                                style={{
-                                  width: "100%",
-                                  background: colors.BackgroundSecondary,
-                                  border: `1px solid ${colors.CardBorder}`,
-                                  borderRadius: "0.375rem",
-                                  color: colors.TextHeading,
-                                  padding: "0.5rem 0.75rem",
-                                  fontSize: "0.8125rem",
-                                }}
+                                className={[styles.urlInput, viewStyles.text47].filter(Boolean).join(" ")}
+
                               />
                             </div>
                           )}
@@ -797,34 +639,29 @@ const OnboardingStep1: FC = () => {
                               e.target.checked,
                             )
                           }
-                          className={styles.realtimeCheckbox}
-                          style={{
-                            accentColor: colors.BrandIndigo || "#6366f1",
-                          }}
+                          className={[styles.realtimeCheckbox, viewStyles.element48].filter(Boolean).join(" ")}
+
                         />
                         <label
                           htmlFor={`realtime-toggle-${api.id}`}
-                          className={styles.realtimeLabel}
-                          style={{
-                            color: colors.TextHeading,
-                          }}
+                          className={[styles.realtimeLabel, viewStyles.text49].filter(Boolean).join(" ")}
+
                         >
-                          ⚡ Does this API provide Live / Real-Time updates
+                          <BoltIcon size={14} color="currentColor" className={viewStyles.inlineIcon} />{" "}
+                          Does this API provide Live / Real-Time updates
                           (WebSocket or SSE)?
                         </label>
                       </div>
 
                       {api.isRealtimeApi && (
                         <div
-                          className={styles.realtimeInputContainer}
-                          style={{
-                            borderLeft: `2px solid ${colors.BrandIndigo || "rgba(99, 102, 241, 0.4)"}`,
-                          }}
+                          className={[styles.realtimeInputContainer, viewStyles.element50].filter(Boolean).join(" ")}
+
                         >
                           <div>
                             <label
-                              className={styles.fieldLabel}
-                              style={{ color: colors.TextBody }}
+                              className={[styles.fieldLabel, viewStyles.text51].filter(Boolean).join(" ")}
+
                             >
                               WebSocket / SSE Stream URL
                             </label>
@@ -839,18 +676,12 @@ const OnboardingStep1: FC = () => {
                                   e.target.value,
                                 )
                               }
-                              className={styles.realtimeStreamInput}
-                              style={{
-                                background: colors.BackgroundSecondary,
-                                border: `1px solid ${colors.CardBorder}`,
-                                color: colors.TextHeading,
-                              }}
+                              className={[styles.realtimeStreamInput, viewStyles.text52].filter(Boolean).join(" ")}
+
                             />
                             <span
-                              className={styles.realtimeHelpText}
-                              style={{
-                                color: colors.TextBody,
-                              }}
+                              className={[styles.realtimeHelpText, viewStyles.text53].filter(Boolean).join(" ")}
+
                             >
                               The widget will connect directly to this stream to
                               receive live tickers, chart points, and real-time
@@ -868,33 +699,21 @@ const OnboardingStep1: FC = () => {
                     <div className={styles.requestCol}>
                       {/* Postman Tab Bar */}
                       <div
-                        className={styles.tabBar}
-                        style={{ borderColor: colors.CardBorder }}
+                        className={[styles.tabBar, viewStyles.element54].filter(Boolean).join(" ")}
+
                       >
                         <button
                           type="button"
                           onClick={() => setActiveTabForApi(api.id, "params")}
-                          className={`${styles.tabBtn} ${
+                          className={[`${styles.tabBtn} ${
                             activeTab === "params" ? styles.tabActive : ""
-                          }`}
-                          style={{
-                            color:
-                              activeTab === "params"
-                                ? colors.TextHeading
-                                : colors.TextBody,
-                            borderColor:
-                              activeTab === "params"
-                                ? colors.CardActiveBorder
-                                : "transparent",
-                          }}
+                          }`, (activeTab === "params" ? viewStyles.button55 : viewStyles.button56), (activeTab === "params" ? viewStyles.button57 : viewStyles.button58)].filter(Boolean).join(" ")}
+
                         >
                           <span>Params</span>
                           <span
-                            className={styles.tabBadge}
-                            style={{
-                              background: colors.BackgroundSecondary,
-                              color: colors.TextBody,
-                            }}
+                            className={[styles.tabBadge, viewStyles.text59].filter(Boolean).join(" ")}
+
                           >
                             {
                               parseJsonToRows(api.apiQueryParams).filter((r) =>
@@ -907,19 +726,10 @@ const OnboardingStep1: FC = () => {
                         <button
                           type="button"
                           onClick={() => setActiveTabForApi(api.id, "auth")}
-                          className={`${styles.tabBtn} ${
+                          className={[`${styles.tabBtn} ${
                             activeTab === "auth" ? styles.tabActive : ""
-                          }`}
-                          style={{
-                            color:
-                              activeTab === "auth"
-                                ? colors.TextHeading
-                                : colors.TextBody,
-                            borderColor:
-                              activeTab === "auth"
-                                ? colors.CardActiveBorder
-                                : "transparent",
-                          }}
+                          }`, (activeTab === "auth" ? viewStyles.button60 : viewStyles.button61), (activeTab === "auth" ? viewStyles.button62 : viewStyles.button63)].filter(Boolean).join(" ")}
+
                         >
                           <span>Authorization</span>
                           {api.apiAuthType !== "No Auth" && (
@@ -933,27 +743,15 @@ const OnboardingStep1: FC = () => {
                         <button
                           type="button"
                           onClick={() => setActiveTabForApi(api.id, "headers")}
-                          className={`${styles.tabBtn} ${
+                          className={[`${styles.tabBtn} ${
                             activeTab === "headers" ? styles.tabActive : ""
-                          }`}
-                          style={{
-                            color:
-                              activeTab === "headers"
-                                ? colors.TextHeading
-                                : colors.TextBody,
-                            borderColor:
-                              activeTab === "headers"
-                                ? colors.CardActiveBorder
-                                : "transparent",
-                          }}
+                          }`, (activeTab === "headers" ? viewStyles.button64 : viewStyles.button65), (activeTab === "headers" ? viewStyles.button66 : viewStyles.button67)].filter(Boolean).join(" ")}
+
                         >
                           <span>Headers</span>
                           <span
-                            className={styles.tabBadge}
-                            style={{
-                              background: colors.BackgroundSecondary,
-                              color: colors.TextBody,
-                            }}
+                            className={[styles.tabBadge, viewStyles.text68].filter(Boolean).join(" ")}
+
                           >
                             {
                               parseJsonToRows(api.apiHeaders).filter((r) =>
@@ -970,32 +768,11 @@ const OnboardingStep1: FC = () => {
                             api.apiMethod === "GET" ||
                             api.apiMethod === "DELETE"
                           }
-                          className={`${styles.tabBtn} ${
+                          className={[`${styles.tabBtn} ${
                             activeTab === "body" ? styles.tabActive : ""
-                          }`}
-                          style={{
-                            color:
-                              api.apiMethod === "GET" ||
-                              api.apiMethod === "DELETE"
-                                ? colors.TextBody
-                                : activeTab === "body"
-                                  ? colors.TextHeading
-                                  : colors.TextBody,
-                            borderColor:
-                              activeTab === "body"
-                                ? colors.CardActiveBorder
-                                : "transparent",
-                            opacity:
-                              api.apiMethod === "GET" ||
-                              api.apiMethod === "DELETE"
-                                ? 0.4
-                                : 1,
-                            cursor:
-                              api.apiMethod === "GET" ||
-                              api.apiMethod === "DELETE"
-                                ? "not-allowed"
-                                : "pointer",
-                          }}
+                          }`, (activeTab === "body" ? viewStyles.button69 : viewStyles.button70), (api.apiMethod === "GET" ||
+                              api.apiMethod === "DELETE" ? viewStyles.button71 : viewStyles.button72), (api.apiMethod === "GET" ||
+                              api.apiMethod === "DELETE" ? viewStyles.button73 : viewStyles.button74), (api.apiMethod !== "GET" && api.apiMethod !== "DELETE" && activeTab === "body" ? viewStyles.bodyTabActive : viewStyles.bodyTabMuted)].filter(Boolean).join(" ")}
                         >
                           <span>Body</span>
                           <span className={styles.jsonBodyPill}>JSON</span>
@@ -1009,26 +786,7 @@ const OnboardingStep1: FC = () => {
                               [api.id]: !prev[api.id],
                             }))
                           }
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "0.25rem",
-                            padding: "0.25rem 0.5rem",
-                            borderRadius: "0.375rem",
-                            background: showHelpGuide[api.id]
-                              ? "rgba(99, 102, 241, 0.2)"
-                              : "transparent",
-                            border: `1px solid ${
-                              showHelpGuide[api.id]
-                                ? colors.CardActiveBorder
-                                : colors.CardBorder
-                            }`,
-                            color: colors.TextHeading,
-                            fontSize: "0.75rem",
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            marginLeft: "auto",
-                          }}
+                          className={[viewStyles.button77, (showHelpGuide[api.id] ? viewStyles.button75 : viewStyles.button76)].filter(Boolean).join(" ")}
                           title="Toggle tab guide"
                         >
                           <HelpIcon size={14} color={colors.BrandIndigo} />
@@ -1038,21 +796,9 @@ const OnboardingStep1: FC = () => {
 
                       {showHelpGuide[api.id] && (
                         <div
-                          style={{
-                            margin: "0.5rem 0",
-                            padding: "0.75rem",
-                            borderRadius: "0.5rem",
-                            background: colors.BackgroundSecondary,
-                            border: `1px solid ${colors.CardActiveBorder}`,
-                            color: colors.TextHeading,
-                            fontSize: "0.8125rem",
-                            lineHeight: 1.4,
-                            display: "flex",
-                            alignItems: "flex-start",
-                            gap: "0.5rem",
-                          }}
+                          className={viewStyles.layout78}
                         >
-                          <span style={{ flexShrink: 0, marginTop: "2px" }}>
+                          <span className={viewStyles.element79} >
                             <HelpIcon size={16} color={colors.BrandIndigo} />
                           </span>
                           <div>
@@ -1064,11 +810,7 @@ const OnboardingStep1: FC = () => {
                               {activeTab === "body" && "Body Tab Guide"}
                             </strong>
                             <p
-                              style={{
-                                margin: "0.25rem 0 0 0",
-                                color: colors.TextBody,
-                                fontSize: "0.75rem",
-                              }}
+                              className={viewStyles.paragraph80}
                             >
                               {activeTab === "params" &&
                                 "Query parameters are appended to your URL endpoint (e.g. ?q=search&limit=10). Toggle 'Dynamic (AI)' so ChatGPT can automatically supply values based on user chat queries."}
@@ -1086,18 +828,10 @@ const OnboardingStep1: FC = () => {
                       {/* 3-Fail Fallback Warning Banner */}
                       {(apiTestStates[api.id]?.failCount || 0) >= 3 && (
                         <div
-                          style={{
-                            margin: "0.5rem 0",
-                            padding: "0.75rem",
-                            borderRadius: "0.5rem",
-                            background: colors.ErrorBadgeBg,
-                            border: `1px solid ${colors.ErrorBadgeBorder}`,
-                            color: colors.ErrorBadgeText,
-                            fontSize: "0.8125rem",
-                            lineHeight: 1.4,
-                          }}
+                          className={viewStyles.text81}
                         >
-                          ⚠️ <strong>3 Live Tests Failed</strong> (likely due to
+                          <AlertCircleIcon size={14} color="currentColor" className={viewStyles.inlineIcon} />{" "}
+                          <strong>3 Live Tests Failed</strong> (likely due to
                           CORS or Network restrictions). Live testing is
                           disabled. Please switch to the{" "}
                           <strong>Body / Sample Response</strong> tab below,
@@ -1107,7 +841,7 @@ const OnboardingStep1: FC = () => {
                       )}
 
                       {/* Tab Content */}
-                      <div style={{ paddingTop: "0.25rem" }}>
+                      <div className={viewStyles.element82} >
                         {activeTab === "params" && (
                           <PostmanTableEditor
                             api={api}
@@ -1135,22 +869,16 @@ const OnboardingStep1: FC = () => {
 
                         {activeTab === "auth" && (
                           <div
-                            className={styles.authContainer}
-                            style={{
-                              background: colors.Background,
-                              borderColor: colors.CardBorder,
-                            }}
+                            className={[styles.authContainer, viewStyles.surface83].filter(Boolean).join(" ")}
+
                           >
                             <div>
                               <label
-                                className={styles.fieldLabel}
-                                style={{
-                                  color: colors.TextBody,
-                                  marginBottom: "0.375rem",
-                                }}
+                                className={[styles.fieldLabel, viewStyles.text84].filter(Boolean).join(" ")}
+
                               >
                                 Authentication Type{" "}
-                                <span style={{ color: colors.WarningText }}>
+                                <span className={viewStyles.text85} >
                                   *
                                 </span>
                               </label>
@@ -1186,21 +914,8 @@ const OnboardingStep1: FC = () => {
                                         }
                                       }
                                     }}
-                                    className={styles.authTypeBtn}
-                                    style={{
-                                      color:
-                                        api.apiAuthType === authOption
-                                          ? colors.BrandIndigo
-                                          : colors.TextBody,
-                                      borderColor:
-                                        api.apiAuthType === authOption
-                                          ? colors.CardActiveBorder
-                                          : colors.CardBorder,
-                                      background:
-                                        api.apiAuthType === authOption
-                                          ? "rgba(99, 102, 241, 0.1)"
-                                          : "rgba(255, 255, 255, 0.03)",
-                                    }}
+                                    className={[styles.authTypeBtn, (api.apiAuthType === authOption ? viewStyles.button86 : viewStyles.button87), (api.apiAuthType === authOption ? viewStyles.button88 : viewStyles.button89), (api.apiAuthType === authOption ? viewStyles.button90 : viewStyles.button91)].filter(Boolean).join(" ")}
+
                                   >
                                     <KeyIcon
                                       size={13}
@@ -1218,27 +933,16 @@ const OnboardingStep1: FC = () => {
 
                             {api.apiAuthType === "No Auth" && (
                               <div
-                                className={styles.noAuthBanner}
-                                style={{
-                                  backgroundColor: "rgba(255, 255, 255, 0.01)",
-                                  borderColor: colors.CardBorder,
-                                  color: colors.TextBody,
-                                }}
+                                className={[styles.noAuthBanner, viewStyles.text92].filter(Boolean).join(" ")}
+
                               >
                                 <div
-                                  style={{
-                                    fontWeight: 700,
-                                    fontSize: "0.75rem",
-                                    color: colors.TextHeading,
-                                  }}
+                                  className={viewStyles.text93}
                                 >
                                   No Authentication Required
                                 </div>
                                 <p
-                                  style={{
-                                    opacity: 0.75,
-                                    fontSize: "0.6875rem",
-                                  }}
+                                  className={viewStyles.paragraph94}
                                 >
                                   This endpoint is public and does not require
                                   credentials, bearer tokens, or API keys.
@@ -1248,19 +952,15 @@ const OnboardingStep1: FC = () => {
 
                             {api.apiAuthType === "Bearer Token" && (
                               <div
-                                style={{
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  gap: "0.75rem",
-                                }}
+                                className={viewStyles.layout95}
                               >
                                 <div>
                                   <label
-                                    className={styles.fieldLabel}
-                                    style={{ color: colors.TextBody }}
+                                    className={[styles.fieldLabel, viewStyles.text96].filter(Boolean).join(" ")}
+
                                   >
                                     Bearer Token{" "}
-                                    <span style={{ color: colors.WarningText }}>
+                                    <span className={viewStyles.text97} >
                                       *
                                     </span>
                                   </label>
@@ -1291,13 +991,8 @@ const OnboardingStep1: FC = () => {
                                         updateApiField(api.id, "apiCredentials", val);
                                         updateApiField(api.id, "apiAuthHeader", "Authorization");
                                       }}
-                                      className={styles.inputWithIcon}
-                                      style={{
-                                        background: colors.BackgroundSecondary,
-                                        borderColor: colors.CardBorder,
-                                        color: colors.TextHeading,
-                                        fontFamily: "monospace",
-                                      }}
+                                      className={[styles.inputWithIcon, viewStyles.text98].filter(Boolean).join(" ")}
+
                                     />
                                     <button
                                       type="button"
@@ -1321,20 +1016,16 @@ const OnboardingStep1: FC = () => {
 
                             {api.apiAuthType === "Basic Auth" && (
                               <div
-                                style={{
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  gap: "0.75rem",
-                                }}
+                                className={viewStyles.layout99}
                               >
                                 <div className={styles.authInputGrid}>
                                   <div>
                                     <label
-                                      className={styles.fieldLabel}
-                                      style={{ color: colors.TextBody }}
+                                      className={[styles.fieldLabel, viewStyles.text100].filter(Boolean).join(" ")}
+
                                     >
                                       Username or Email{" "}
-                                      <span style={{ color: colors.WarningText }}>
+                                      <span className={viewStyles.text101} >
                                         *
                                       </span>
                                     </label>
@@ -1367,23 +1058,18 @@ const OnboardingStep1: FC = () => {
                                           updateApiField(api.id, "apiCredentials", `${user}:${pass}`);
                                           updateApiField(api.id, "apiAuthHeader", "Authorization");
                                         }}
-                                        className={styles.inputWithIcon}
-                                        style={{
-                                          background: colors.BackgroundSecondary,
-                                          borderColor: colors.CardBorder,
-                                          color: colors.TextHeading,
-                                          fontFamily: "monospace",
-                                        }}
+                                        className={[styles.inputWithIcon, viewStyles.text102].filter(Boolean).join(" ")}
+
                                       />
                                     </div>
                                   </div>
                                   <div>
                                     <label
-                                      className={styles.fieldLabel}
-                                      style={{ color: colors.TextBody }}
+                                      className={[styles.fieldLabel, viewStyles.text103].filter(Boolean).join(" ")}
+
                                     >
                                       Password or API Token{" "}
-                                      <span style={{ color: colors.WarningText }}>
+                                      <span className={viewStyles.text104} >
                                         *
                                       </span>
                                     </label>
@@ -1420,13 +1106,8 @@ const OnboardingStep1: FC = () => {
                                           updateApiField(api.id, "apiCredentials", `${user}:${pass}`);
                                           updateApiField(api.id, "apiAuthHeader", "Authorization");
                                         }}
-                                        className={styles.inputWithIcon}
-                                        style={{
-                                          background: colors.BackgroundSecondary,
-                                          borderColor: colors.CardBorder,
-                                          color: colors.TextHeading,
-                                          fontFamily: "monospace",
-                                        }}
+                                        className={[styles.inputWithIcon, viewStyles.text105].filter(Boolean).join(" ")}
+
                                       />
                                       <button
                                         type="button"
@@ -1447,14 +1128,7 @@ const OnboardingStep1: FC = () => {
                                   </div>
                                 </div>
                                 <div
-                                  style={{
-                                    fontSize: "11px",
-                                    color: colors.TextBody,
-                                    opacity: 0.8,
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: "6px",
-                                  }}
+                                  className={viewStyles.layout106}
                                 >
                                   <ShieldLockIcon size={13} color={colors.BrandIndigo} />
                                   <span>
@@ -1468,11 +1142,11 @@ const OnboardingStep1: FC = () => {
                               <div className={styles.authInputGrid}>
                                 <div>
                                   <label
-                                    className={styles.fieldLabel}
-                                    style={{ color: colors.TextBody }}
+                                    className={[styles.fieldLabel, viewStyles.text107].filter(Boolean).join(" ")}
+
                                   >
                                     Header Name{" "}
-                                    <span style={{ color: colors.WarningText }}>
+                                    <span className={viewStyles.text108} >
                                       *
                                     </span>
                                   </label>
@@ -1498,23 +1172,18 @@ const OnboardingStep1: FC = () => {
                                           e.target.value,
                                         )
                                       }
-                                      className={styles.inputWithIcon}
-                                      style={{
-                                        background: colors.BackgroundSecondary,
-                                        borderColor: colors.CardBorder,
-                                        color: colors.TextHeading,
-                                        fontFamily: "monospace",
-                                      }}
+                                      className={[styles.inputWithIcon, viewStyles.text109].filter(Boolean).join(" ")}
+
                                     />
                                   </div>
                                 </div>
                                 <div>
                                   <label
-                                    className={styles.fieldLabel}
-                                    style={{ color: colors.TextBody }}
+                                    className={[styles.fieldLabel, viewStyles.text110].filter(Boolean).join(" ")}
+
                                   >
                                     API Key Value{" "}
-                                    <span style={{ color: colors.WarningText }}>
+                                    <span className={viewStyles.text111} >
                                       *
                                     </span>
                                   </label>
@@ -1544,13 +1213,8 @@ const OnboardingStep1: FC = () => {
                                         updateApiField(api.id, "apiKeyVal", val);
                                         updateApiField(api.id, "apiCredentials", val);
                                       }}
-                                      className={styles.inputWithIcon}
-                                      style={{
-                                        background: colors.BackgroundSecondary,
-                                        borderColor: colors.CardBorder,
-                                        color: colors.TextHeading,
-                                        fontFamily: "monospace",
-                                      }}
+                                      className={[styles.inputWithIcon, viewStyles.text112].filter(Boolean).join(" ")}
+
                                     />
                                     <button
                                       type="button"
@@ -1574,19 +1238,10 @@ const OnboardingStep1: FC = () => {
 
                             {api.apiAuthType === "OAuth 2.0" && (
                               <div
-                                style={{
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  gap: "0.75rem",
-                                }}
+                                className={viewStyles.layout113}
                               >
                                 <div
-                                  style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: "0.5rem",
-                                    marginBottom: "0.25rem",
-                                  }}
+                                  className={viewStyles.layout114}
                                 >
                                   <input
                                     type="checkbox"
@@ -1599,21 +1254,12 @@ const OnboardingStep1: FC = () => {
                                         e.target.checked,
                                       )
                                     }
-                                    style={{
-                                      width: "16px",
-                                      height: "16px",
-                                      cursor: "pointer",
-                                      accentColor: colors.BrandIndigo,
-                                    }}
+                                    className={viewStyles.element115}
                                   />
                                   <label
                                     htmlFor={`user-oauth-toggle-${api.id}`}
-                                    className={styles.fieldLabel}
-                                    style={{
-                                      color: colors.TextHeading,
-                                      margin: 0,
-                                      cursor: "pointer",
-                                    }}
+                                    className={[styles.fieldLabel, viewStyles.text116].filter(Boolean).join(" ")}
+
                                   >
                                     Requires End-User Authorization (User OAuth
                                     2.0 PKCE)
@@ -1623,29 +1269,22 @@ const OnboardingStep1: FC = () => {
                                 {Boolean(api.isUserOAuth) && (
                                   <div>
                                     <label
-                                      className={styles.fieldLabel}
-                                      style={{ color: colors.TextBody }}
+                                      className={[styles.fieldLabel, viewStyles.text117].filter(Boolean).join(" ")}
+
                                     >
                                       Authorization URL (User Login Page){" "}
                                       <span
-                                        style={{ color: colors.WarningText }}
+                                        className={viewStyles.text118}
                                       >
                                         *
                                       </span>
                                     </label>
                                     <div
-                                      style={{ display: "flex", width: "100%" }}
+                                      className={viewStyles.layout119}
                                     >
                                       <div
-                                        className={styles.protocolPrefix}
-                                        style={{
-                                          display: "flex",
-                                          background:
-                                            colors.BackgroundSecondary,
-                                          borderColor: colors.CardBorder,
-                                          color: colors.TextBody,
-                                          borderRadius: "0.5rem 0 0 0.5rem",
-                                        }}
+                                        className={[styles.protocolPrefix, viewStyles.layout120].filter(Boolean).join(" ")}
+
                                       >
                                         <span>https://</span>
                                       </div>
@@ -1666,15 +1305,8 @@ const OnboardingStep1: FC = () => {
                                               ),
                                           )
                                         }
-                                        className={styles.urlInput}
-                                        style={{
-                                          background:
-                                            colors.BackgroundSecondary,
-                                          border: `1px solid ${colors.CardBorder}`,
-                                          borderRadius: "0 0.5rem 0.5rem 0",
-                                          color: colors.TextHeading,
-                                          padding: "0.375rem 0.75rem",
-                                        }}
+                                        className={[styles.urlInput, viewStyles.text121].filter(Boolean).join(" ")}
+
                                       />
                                     </div>
                                   </div>
@@ -1682,26 +1314,20 @@ const OnboardingStep1: FC = () => {
 
                                 <div>
                                   <label
-                                    className={styles.fieldLabel}
-                                    style={{ color: colors.TextBody }}
+                                    className={[styles.fieldLabel, viewStyles.text122].filter(Boolean).join(" ")}
+
                                   >
                                     Token / Grant URL{" "}
-                                    <span style={{ color: colors.WarningText }}>
+                                    <span className={viewStyles.text123} >
                                       *
                                     </span>
                                   </label>
                                   <div
-                                    style={{ display: "flex", width: "100%" }}
+                                    className={viewStyles.layout124}
                                   >
                                     <div
-                                      className={styles.protocolPrefix}
-                                      style={{
-                                        display: "flex",
-                                        background: colors.BackgroundSecondary,
-                                        borderColor: colors.CardBorder,
-                                        color: colors.TextBody,
-                                        borderRadius: "0.5rem 0 0 0.5rem",
-                                      }}
+                                      className={[styles.protocolPrefix, viewStyles.layout125].filter(Boolean).join(" ")}
+
                                     >
                                       <span>https://</span>
                                     </div>
@@ -1723,14 +1349,8 @@ const OnboardingStep1: FC = () => {
                                             ),
                                         )
                                       }
-                                      className={styles.urlInput}
-                                      style={{
-                                        background: colors.BackgroundSecondary,
-                                        border: `1px solid ${colors.CardBorder}`,
-                                        borderRadius: "0 0.5rem 0.5rem 0",
-                                        color: colors.TextHeading,
-                                        padding: "0.375rem 0.75rem",
-                                      }}
+                                      className={[styles.urlInput, viewStyles.text126].filter(Boolean).join(" ")}
+
                                     />
                                   </div>
                                 </div>
@@ -1738,12 +1358,12 @@ const OnboardingStep1: FC = () => {
                                 <div className={styles.authInputGrid}>
                                   <div>
                                     <label
-                                      className={styles.fieldLabel}
-                                      style={{ color: colors.TextBody }}
+                                      className={[styles.fieldLabel, viewStyles.text127].filter(Boolean).join(" ")}
+
                                     >
                                       Client ID{" "}
                                       <span
-                                        style={{ color: colors.WarningText }}
+                                        className={viewStyles.text128}
                                       >
                                         *
                                       </span>
@@ -1759,24 +1379,18 @@ const OnboardingStep1: FC = () => {
                                           e.target.value,
                                         )
                                       }
-                                      className={styles.urlInput}
-                                      style={{
-                                        background: colors.BackgroundSecondary,
-                                        border: `1px solid ${colors.CardBorder}`,
-                                        borderRadius: "0.5rem",
-                                        color: colors.TextHeading,
-                                        padding: "0.375rem 0.75rem",
-                                      }}
+                                      className={[styles.urlInput, viewStyles.text129].filter(Boolean).join(" ")}
+
                                     />
                                   </div>
                                   <div>
                                     <label
-                                      className={styles.fieldLabel}
-                                      style={{ color: colors.TextBody }}
+                                      className={[styles.fieldLabel, viewStyles.text130].filter(Boolean).join(" ")}
+
                                     >
                                       Client Secret{" "}
                                       <span
-                                        style={{ color: colors.WarningText }}
+                                        className={viewStyles.text131}
                                       >
                                         *
                                       </span>
@@ -1792,14 +1406,8 @@ const OnboardingStep1: FC = () => {
                                           e.target.value,
                                         )
                                       }
-                                      className={styles.urlInput}
-                                      style={{
-                                        background: colors.BackgroundSecondary,
-                                        border: `1px solid ${colors.CardBorder}`,
-                                        borderRadius: "0.5rem",
-                                        color: colors.TextHeading,
-                                        padding: "0.375rem 0.75rem",
-                                      }}
+                                      className={[styles.urlInput, viewStyles.text132].filter(Boolean).join(" ")}
+
                                     />
                                   </div>
                                 </div>
@@ -1807,12 +1415,8 @@ const OnboardingStep1: FC = () => {
                             )}
 
                             <div
-                              className={styles.securityNotice}
-                              style={{
-                                background: colors.BackgroundSecondary,
-                                borderColor: colors.CardBorder,
-                                color: colors.TextBody,
-                              }}
+                              className={[styles.securityNotice, viewStyles.text133].filter(Boolean).join(" ")}
+
                             >
                               <ShieldLockIcon
                                 size={14}
@@ -1843,12 +1447,7 @@ const OnboardingStep1: FC = () => {
                             />
                           ) : (
                             <div
-                              style={{
-                                padding: "1.5rem",
-                                textAlign: "center",
-                                color: colors.TextBody,
-                                fontSize: "0.8125rem",
-                              }}
+                              className={viewStyles.text134}
                             >
                               GET and DELETE endpoints do not take request
                               bodies. Use the <strong>Upload Sample</strong>{" "}
@@ -1861,26 +1460,22 @@ const OnboardingStep1: FC = () => {
                     {/* Right Column (5 Cols): Response Visualizer & AI Schema Analyzer */}
                     <div className={styles.responseCol}>
                       <div
-                        className={styles.responseHeader}
-                        style={{ borderColor: colors.CardBorder }}
+                        className={[styles.responseHeader, viewStyles.element135].filter(Boolean).join(" ")}
+
                       >
                         <span
-                          className={styles.responseTitle}
-                          style={{ color: colors.TextHeading }}
+                          className={[styles.responseTitle, viewStyles.text136].filter(Boolean).join(" ")}
+
                         >
                           Response & AI Schema
                         </span>
-                        <div style={{ display: "flex", alignItems: "center" }}>
+                        <div className={viewStyles.layout137} >
                           {api.isTested ||
                           api.isAnalyzed ||
                           apiTestStates[api.id]?.status === "success" ? (
                             <span
-                              className={styles.statusBadge}
-                              style={{
-                                background: colors.SuccessBadgeBg,
-                                color: colors.SuccessBadgeText,
-                                borderColor: colors.SuccessBadgeBorder,
-                              }}
+                              className={[styles.statusBadge, viewStyles.text138].filter(Boolean).join(" ")}
+
                             >
                               <CheckIcon
                                 size={11}
@@ -1890,12 +1485,8 @@ const OnboardingStep1: FC = () => {
                             </span>
                           ) : apiTestStates[api.id]?.status === "error" ? (
                             <span
-                              className={styles.statusBadge}
-                              style={{
-                                background: colors.ErrorBadgeBg,
-                                color: colors.ErrorBadgeText,
-                                borderColor: colors.ErrorBadgeBorder,
-                              }}
+                              className={[styles.statusBadge, viewStyles.text139].filter(Boolean).join(" ")}
+
                             >
                               <XMarkIcon
                                 size={11}
@@ -1905,12 +1496,8 @@ const OnboardingStep1: FC = () => {
                             </span>
                           ) : (
                             <span
-                              className={styles.statusBadge}
-                              style={{
-                                background: colors.BackgroundSecondary,
-                                color: colors.TextBody,
-                                borderColor: colors.CardBorder,
-                              }}
+                              className={[styles.statusBadge, viewStyles.text140].filter(Boolean).join(" ")}
+
                             >
                               Not Tested Yet
                             </span>
@@ -1919,27 +1506,20 @@ const OnboardingStep1: FC = () => {
                       </div>
 
                       <div
-                        className={styles.terminalWindow}
-                        style={{
-                          background: colors.BackgroundSecondary,
-                          borderColor:
-                            api.isTested ||
-                            api.isAnalyzed ||
-                            apiTestStates[api.id]?.status === "success"
-                              ? colors.SuccessBadgeBorder
-                              : apiTestStates[api.id]?.status === "error"
-                                ? colors.ErrorBadgeBorder
-                                : colors.CardBorder,
-                        }}
+                        className={[
+                          styles.terminalWindow,
+                          viewStyles.surface141,
+                          api.isTested || api.isAnalyzed || apiTestStates[api.id]?.status === "success"
+                            ? viewStyles.terminalSuccess
+                            : apiTestStates[api.id]?.status === "error"
+                              ? viewStyles.terminalError
+                              : viewStyles.terminalIdle,
+                        ].join(" ")}
                       >
                         {/* Terminal window header */}
                         <div
-                          className={styles.terminalBar}
-                          style={{
-                            background: colors.Background,
-                            borderColor: colors.CardBorder,
-                            color: colors.TextBody,
-                          }}
+                          className={[styles.terminalBar, viewStyles.text142].filter(Boolean).join(" ")}
+
                         >
                           <div className={styles.terminalDots}>
                             <span className={styles.dotRed} />
@@ -1954,11 +1534,7 @@ const OnboardingStep1: FC = () => {
                             </span>
                           </div>
                           <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "0.5rem",
-                            }}
+                            className={viewStyles.layout143}
                           >
                             {(apiTestStates[api.id]?.logs ||
                               apiTestStates[api.id]?.status === "error") && (
@@ -1980,14 +1556,7 @@ const OnboardingStep1: FC = () => {
                               className={styles.terminalActionBtn}
                             >
                               <span
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  animation:
-                                    apiTestStates[api.id]?.status === "loading"
-                                      ? "spin 1s linear infinite"
-                                      : "none",
-                                }}
+                                className={[viewStyles.layout146, (apiTestStates[api.id]?.status === "loading" ? viewStyles.element144 : viewStyles.element145)].filter(Boolean).join(" ")}
                               >
                                 <RefreshIcon size={12} />
                               </span>
@@ -2006,37 +1575,15 @@ const OnboardingStep1: FC = () => {
                             !api.isTested &&
                             !api.isAnalyzed && (
                               <div
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  padding: "0.4rem 0.65rem",
-                                  marginBottom: "0.5rem",
-                                  borderRadius: "0.375rem",
-                                  background:
-                                    colors.ErrorBadgeBg ||
-                                    "rgba(239, 68, 68, 0.12)",
-                                  border: `1px solid ${colors.ErrorBadgeBorder || "rgba(239, 68, 68, 0.25)"}`,
-                                  color: colors.ErrorBadgeText || "#ef4444",
-                                  fontSize: "0.75rem",
-                                }}
+                                className={viewStyles.layout147}
                               >
-                                <span style={{ fontWeight: 600 }}>
+                                <span className={viewStyles.element148} >
                                   Test / Connection Issue
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => clearApiTestLogs(api.id)}
-                                  style={{
-                                    background: "none",
-                                    border: "none",
-                                    color: colors.ErrorBadgeText || "#ef4444",
-                                    cursor: "pointer",
-                                    fontWeight: 700,
-                                    fontSize: "0.75rem",
-                                    textDecoration: "underline",
-                                    padding: 0,
-                                  }}
+                                  className={viewStyles.button149}
                                 >
                                   Dismiss
                                 </button>
@@ -2044,15 +1591,10 @@ const OnboardingStep1: FC = () => {
                             )}
                           {apiTestStates[api.id]?.logs ? (
                             <pre
-                              className={styles.logPre}
-                              style={{
-                                color:
-                                  apiTestStates[api.id]?.status === "error" &&
+                              className={[styles.logPre, (apiTestStates[api.id]?.status === "error" &&
                                   !api.isTested &&
-                                  !api.isAnalyzed
-                                    ? colors.ErrorBadgeText
-                                    : colors.SuccessBadgeText,
-                              }}
+                                  !api.isAnalyzed ? viewStyles.text150 : viewStyles.text151)].filter(Boolean).join(" ")}
+
                             >
                               {apiTestStates[api.id].logs}
                             </pre>
@@ -2061,10 +1603,12 @@ const OnboardingStep1: FC = () => {
                             api.sampleResponse ||
                             (api as any).sampleresponse ? (
                             <pre
-                              className={styles.logPre}
-                              style={{ color: colors.SuccessBadgeText }}
+                              className={[styles.logPre, viewStyles.text152].filter(Boolean).join(" ")}
+
                             >
-                              {`[${new Date().toLocaleTimeString()}] Schema Verified & Analyzed ✓\nSample Response Body:\n${api.sampleResponse || (api as any).sampleresponse || "{}"}`}
+                              {`[${new Date().toLocaleTimeString()}] Schema Verified & Analyzed `}
+                              <CheckIcon size={12} color="currentColor" className={viewStyles.inlineIcon} />
+                              {`\nSample Response Body:\n${api.sampleResponse || (api as any).sampleresponse || "{}"}`}
                             </pre>
                           ) : (
                             <div className={styles.emptyTerminal}>
@@ -2075,14 +1619,14 @@ const OnboardingStep1: FC = () => {
                                 />
                               </div>
                               <div
-                                className={styles.emptyTitle}
-                                style={{ color: colors.TextHeading }}
+                                className={[styles.emptyTitle, viewStyles.text153].filter(Boolean).join(" ")}
+
                               >
                                 Hit 'Upload Sample' to inspect response
                               </div>
                               <p
-                                className={styles.emptyDesc}
-                                style={{ color: colors.TextBody }}
+                                className={[styles.emptyDesc, viewStyles.paragraph154].filter(Boolean).join(" ")}
+
                               >
                                 When you upload a sample response, our AI
                                 automatically analyzes the response schema to
@@ -2120,18 +1664,15 @@ const OnboardingStep1: FC = () => {
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className={styles.btnSecondaryImport}
-            style={{
-              background: colors.BackgroundSecondary,
-              border: `1px dashed ${colors.BrandIndigo}`,
-            }}
+            className={[styles.btnSecondaryImport, viewStyles.button155].filter(Boolean).join(" ")}
+
           >
             <div className={styles.secondaryImportIconBg}>
               <UploadIcon size={14} color={colors.BrandIndigo} />
             </div>
             <span
-              className={styles.addApiText}
-              style={{ color: colors.TextHeading }}
+              className={[styles.addApiText, viewStyles.text156].filter(Boolean).join(" ")}
+
             >
               Import OpenAPI / Postman
             </span>
@@ -2140,21 +1681,19 @@ const OnboardingStep1: FC = () => {
           <button
             type="button"
             onClick={autoGenerateAllMockSamples}
-            className={styles.btnSecondaryImport}
+            className={[styles.btnSecondaryImport, viewStyles.button157].filter(Boolean).join(" ")}
             title="Auto-fill realistic sample responses for all APIs with one click"
-            style={{
-              background: colors.BackgroundSecondary,
-              border: `1px solid ${colors.BrandIndigo}`,
-            }}
+
           >
             <div className={styles.secondaryImportIconBg}>
               <SparklesIcon size={14} color={colors.BrandIndigo} />
             </div>
             <span
-              className={styles.addApiText}
-              style={{ color: colors.TextHeading }}
+              className={[styles.addApiText, viewStyles.text158].filter(Boolean).join(" ")}
+
             >
-              Auto-Fill All Samples ⚡
+              Auto-Fill All Samples{" "}
+              <BoltIcon size={14} color="currentColor" className={viewStyles.inlineIcon} />
             </span>
           </button>
         </div>
@@ -2171,41 +1710,23 @@ const OnboardingStep1: FC = () => {
 
           <div className={styles.stepIndicatorGroup}>
             <span
-              className={styles.stepText}
-              style={{ color: colors.TextBody }}
+              className={[styles.stepText, viewStyles.text159].filter(Boolean).join(" ")}
+
             >
               Onboarding Step 1 of 2
             </span>
             <button
               onClick={handleStepTwoSubmitWithValidation}
-              className={styles.btn}
-              style={{
-                background:
-                  isStepTwoPending ||
+              className={[styles.btn, viewStyles.button168, (isStepTwoPending ||
                   !allApisTestedSuccessfully ||
-                  anyApiHasError
-                    ? colors.Background
-                    : `linear-gradient(120deg, ${colors.ButtonGradientOne}, ${colors.ButtonGradientTwo})`,
-                color:
-                  isStepTwoPending ||
+                  anyApiHasError ? viewStyles.button160 : viewStyles.button161), (isStepTwoPending ||
                   !allApisTestedSuccessfully ||
-                  anyApiHasError
-                    ? colors.TextBody
-                    : "#ffffff",
-                border:
-                  isStepTwoPending ||
+                  anyApiHasError ? viewStyles.button162 : viewStyles.button163), (isStepTwoPending ||
                   !allApisTestedSuccessfully ||
-                  anyApiHasError
-                    ? `1px solid ${colors.CardBorder}`
-                    : "none",
-                cursor:
-                  isStepTwoPending ||
+                  anyApiHasError ? viewStyles.button164 : viewStyles.button165), (isStepTwoPending ||
                   !allApisTestedSuccessfully ||
-                  anyApiHasError
-                    ? "not-allowed"
-                    : "pointer",
-                opacity: 1,
-              }}
+                  anyApiHasError ? viewStyles.button166 : viewStyles.button167)].filter(Boolean).join(" ")}
+
               disabled={
                 isStepTwoPending || !allApisTestedSuccessfully || anyApiHasError
               }
@@ -2219,61 +1740,37 @@ const OnboardingStep1: FC = () => {
       {/* Upload Sample Response Modal Dialog */}
       {uploadingSampleApiId && (
         <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 9999,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.ModalBackdrop,
-            backdropFilter: "blur(4px)",
+          className={styles.uploadModalBackdrop}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setUploadingSampleApiId(null);
+            }
           }}
         >
           <div
-            style={{
-              width: "90%",
-              maxWidth: "560px",
-              background: colors.BackgroundSecondary,
-              border: `1px solid ${colors.CardBorder}`,
-              borderRadius: "1rem",
-              padding: "1.5rem",
-              color: colors.TextHeading,
-              boxShadow: colors.OverlayShadow,
-              position: "relative",
-            }}
+            ref={uploadDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sample-upload-title"
+            aria-describedby="sample-upload-description"
+            className={styles.uploadModalCard}
           >
             <button
+              ref={uploadCloseRef}
+              type="button"
               onClick={() => setUploadingSampleApiId(null)}
-              style={{
-                position: "absolute",
-                top: "1rem",
-                right: "1rem",
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                color: colors.TextBody,
-              }}
+              className={styles.uploadModalClose}
+              aria-label="Close sample response dialog"
             >
-              <XMarkIcon size={18} color={colors.TextBody} />
+              <XMarkIcon size={18} color="currentColor" />
             </button>
 
-            <h3
-              style={{
-                fontSize: "1.125rem",
-                fontWeight: 700,
-                marginBottom: "0.5rem",
-              }}
-            >
+            <h3 id="sample-upload-title" className={styles.uploadModalTitle}>
               Upload / Paste Sample Response
             </h3>
             <p
-              style={{
-                fontSize: "0.8125rem",
-                color: colors.TextBody,
-                marginBottom: "1rem",
-                lineHeight: 1.4,
-              }}
+              id="sample-upload-description"
+              className={styles.uploadModalDescription}
             >
               Upload a <code>.json</code> file from your device or paste an
               expected sample JSON response. AI Schema Engine will analyze its
@@ -2282,15 +1779,7 @@ const OnboardingStep1: FC = () => {
 
             {/* File Upload / Drag & Drop Dropzone */}
             <div
-              style={{
-                marginBottom: "1rem",
-                padding: "1rem",
-                border: `2px dashed ${colors.CardBorder}`,
-                borderRadius: "0.5rem",
-                background: colors.Background,
-                textAlign: "center",
-                cursor: "pointer",
-              }}
+              className={styles.uploadDropzone}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
@@ -2311,8 +1800,9 @@ const OnboardingStep1: FC = () => {
               <input
                 type="file"
                 id="json-file-input"
-                accept=".json,text/plain"
-                style={{ display: "none" }}
+                accept=".json,application/json,text/plain"
+                className={styles.visuallyHiddenFileInput}
+                aria-describedby="sample-upload-file-hint"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
@@ -2333,57 +1823,34 @@ const OnboardingStep1: FC = () => {
               />
               <label
                 htmlFor="json-file-input"
-                style={{
-                  cursor: "pointer",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: "0.375rem",
-                }}
+                className={styles.uploadFileLabel}
               >
-                <UploadIcon size={22} color={colors.BrandIndigo} />
-                <span
-                  style={{
-                    fontSize: "0.8125rem",
-                    fontWeight: 600,
-                    color: colors.TextHeading,
-                  }}
-                >
+                <UploadIcon size={22} color="currentColor" />
+                <span className={styles.uploadFileTitle}>
                   Upload .json File from Device or Drag & Drop Here
                 </span>
-                <span style={{ fontSize: "0.75rem", color: colors.TextBody }}>
+                <span
+                  id="sample-upload-file-hint"
+                  className={styles.uploadFileHint}
+                >
                   Supports JSON files up to 5MB
                 </span>
               </label>
             </div>
 
+            <label htmlFor="sample-response-json" className={styles.visuallyHiddenFileInput}>
+              Sample response JSON
+            </label>
             <textarea
+              id="sample-response-json"
               rows={8}
               placeholder='{\n  "success": true,\n  "data": {\n    "id": "123",\n    "name": "Sample Output"\n  }\n}'
               value={sampleInputText}
               onChange={(e) => setSampleInputText(e.target.value)}
-              style={{
-                width: "100%",
-                background: colors.Background,
-                border: `1px solid ${colors.CardBorder}`,
-                borderRadius: "0.5rem",
-                color: colors.SuccessBadgeText,
-                padding: "0.75rem",
-                fontFamily: "monospace",
-                fontSize: "0.8125rem",
-                outline: "none",
-                resize: "vertical",
-              }}
+              className={styles.uploadTextarea}
             />
 
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: "0.75rem",
-                marginTop: "1rem",
-              }}
-            >
+            <div className={styles.uploadModalActions}>
               <button
                 type="button"
                 onClick={() => {
@@ -2398,36 +1865,15 @@ const OnboardingStep1: FC = () => {
                     showToast("Filled realistic mock response template!", "info");
                   }
                 }}
-                style={{
-                  padding: "0.5rem 0.875rem",
-                  borderRadius: "0.375rem",
-                  background: colors.Background,
-                  color: colors.BrandIndigo,
-                  border: `1px solid ${colors.BrandIndigo}`,
-                  cursor: "pointer",
-                  fontSize: "0.8125rem",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.35rem",
-                  fontWeight: 500,
-                  marginRight: "auto",
-                }}
+                className={`${styles.uploadModalButton} ${styles.uploadModalAutofill}`}
               >
-                <SparklesIcon size={13} color={colors.BrandIndigo} />
+                <SparklesIcon size={13} color="currentColor" />
                 <span>Auto-Fill Mock JSON</span>
               </button>
               <button
                 type="button"
                 onClick={() => setUploadingSampleApiId(null)}
-                style={{
-                  padding: "0.5rem 1rem",
-                  borderRadius: "0.375rem",
-                  background: colors.Background,
-                  color: colors.TextBody,
-                  border: `1px solid ${colors.CardBorder}`,
-                  cursor: "pointer",
-                  fontSize: "0.8125rem",
-                }}
+                className={styles.uploadModalButton}
               >
                 Cancel
               </button>
@@ -2448,16 +1894,7 @@ const OnboardingStep1: FC = () => {
                   handleSaveSampleResponse(uploadingSampleApiId, text);
                   setUploadingSampleApiId(null);
                 }}
-                style={{
-                  padding: "0.5rem 1.25rem",
-                  borderRadius: "0.375rem",
-                  background: `linear-gradient(90deg, ${colors.ButtonGradientOne}, ${colors.ButtonGradientTwo})`,
-                  color: colors.TextOverlay,
-                  fontWeight: 600,
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "0.8125rem",
-                }}
+                className={`${styles.uploadModalButton} ${styles.uploadModalSave}`}
               >
                 Save & Analyze Sample
               </button>

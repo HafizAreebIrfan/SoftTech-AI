@@ -1,11 +1,32 @@
 .layout {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: background-color 0.4s ease, color 0.4s ease;
+  min-height: 100vh;
+  background: var(--app-bg);
+}
+
+.scrollWrapper {
+  width: 100%;
+}
+
+.scrollContent {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
 }
 
 .contentWrapper {
-    flex: 1 0 auto;
+  flex: 1 0 auto;
+}
+
+:global(html:has(#public-scroll-wrapper)) {
+  scroll-behavior: smooth;
+}
+
+:global(html:has(#public-scroll-wrapper[data-smooth-scroll="active"])) {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(html:has(#public-scroll-wrapper)) {
+    scroll-behavior: auto;
+  }
 }

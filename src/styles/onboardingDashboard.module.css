@@ -7,12 +7,7 @@
   flex-direction: column;
   position: relative;
   overflow-x: hidden;
-  font-family:
-    "Plus Jakarta Sans",
-    "Inter",
-    -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
 }
 
 /* Header */
@@ -38,17 +33,19 @@
 }
 
 .brandLogo {
-  font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  padding: 0;
+  border: 0;
   background: linear-gradient(
     135deg,
-    var(--app-text-grad-1, #6366f1),
-    var(--app-text-grad-2, #ec4899)
+    var(--app-text-grad-1, rgb(var(--palette-6366f1))),
+    var(--app-text-grad-2, rgb(var(--palette-ec4899)))
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   cursor: pointer;
 }
 
@@ -59,9 +56,9 @@
   letter-spacing: 0.06em;
   padding: 0.2rem 0.6rem;
   border-radius: 9999px;
-  background: var(--app-ui-selection-card-background, rgba(99, 102, 241, 0.12));
-  color: var(--app-text-grad-1, #818cf8);
-  border: 1px solid var(--app-card-active-border, rgba(99, 102, 241, 0.3));
+  background: var(--app-ui-selection-card-background, rgb(var(--palette-6366f1) / 0.12));
+  color: var(--app-text-grad-1, rgb(var(--palette-818cf8)));
+  border: 1px solid var(--app-card-active-border, rgb(var(--palette-6366f1) / 0.3));
 }
 
 .headerActions {
@@ -76,16 +73,16 @@
   gap: 0.6rem;
   padding: 0.35rem 0.85rem;
   border-radius: 9999px;
-  background: var(--app-bg-secondary, rgba(30, 41, 59, 0.6));
-  border: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.08));
+  background: var(--app-bg-secondary, rgb(var(--palette-1e293b) / 0.6));
+  border: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.08));
 }
 
 .userAvatar {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #6366f1, #a855f7);
-  color: #ffffff;
+  background: linear-gradient(135deg, rgb(var(--palette-6366f1)), rgb(var(--palette-a855f7)));
+  color: rgb(var(--palette-ffffff));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -96,7 +93,7 @@
 .userText {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--app-text-heading, #f8fafc);
+  color: var(--app-text-heading, rgb(var(--palette-f8fafc)));
   max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -110,17 +107,17 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  border: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.08));
-  background: var(--app-card, rgba(30, 41, 59, 0.5));
-  color: var(--app-text-body, #94a3b8);
+  border: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.08));
+  background: var(--app-card, rgb(var(--palette-1e293b) / 0.5));
+  color: var(--app-text-body, rgb(var(--palette-94a3b8)));
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .headerIconBtn:hover {
-  background: var(--app-bg-secondary, rgba(51, 65, 85, 0.8));
-  color: var(--app-text-heading, #ffffff);
-  border-color: var(--app-card-active-border, rgba(99, 102, 241, 0.4));
+  background: var(--app-bg-secondary, rgb(var(--palette-334155) / 0.8));
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
+  border-color: var(--app-card-active-border, rgb(var(--palette-6366f1) / 0.4));
   transform: translateY(-1px);
 }
 
@@ -169,7 +166,7 @@
 
 @media (max-width: 1024px) {
   .wizardContainer {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -309,6 +306,10 @@
   color: var(--app-text-body);
 }
 
+.stepConnectorIndent {
+  padding-left: 1.45rem;
+}
+
 .stepConnectingLine {
   width: 2px;
   height: 34px;
@@ -324,11 +325,19 @@
 .stepInfoCol {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding-top: 0.25rem;
   flex: 1;
 }
 
 .stepLabel {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  white-space: normal;
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--app-text-heading);
@@ -510,15 +519,15 @@
 }
 
 .methodGet {
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgb(var(--palette-10b981) / 0.15);
+  color: rgb(var(--palette-10b981));
+  border: 1px solid rgb(var(--palette-10b981) / 0.3);
 }
 
 .methodPost {
-  background: rgba(59, 130, 246, 0.15);
-  color: #3b82f6;
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  background: rgb(var(--palette-3b82f6) / 0.15);
+  color: rgb(var(--palette-3b82f6));
+  border: 1px solid rgb(var(--palette-3b82f6) / 0.3);
 }
 
 .statusPillActive {
@@ -527,19 +536,19 @@
   gap: 0.35rem;
   font-size: 0.725rem;
   font-weight: 600;
-  color: #10b981;
-  background: rgba(16, 185, 129, 0.1);
+  color: rgb(var(--palette-10b981));
+  background: rgb(var(--palette-10b981) / 0.1);
   padding: 0.2rem 0.55rem;
   border-radius: 9999px;
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  border: 1px solid rgb(var(--palette-10b981) / 0.25);
 }
 
 .pulseDot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 6px #10b981;
+  background: rgb(var(--palette-10b981));
+  box-shadow: 0 0 6px rgb(var(--palette-10b981));
 }
 
 /* Prompt simulation input */
@@ -685,27 +694,27 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ef4444;
+  background: rgb(var(--palette-ef4444));
 }
 
 .trafficDotYellow {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #f59e0b;
+  background: rgb(var(--palette-f59e0b));
 }
 
 .trafficDotGreen {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #10b981;
+  background: rgb(var(--palette-10b981));
 }
 
 .chatTitle {
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--app-text-heading, #f8fafc);
+  color: var(--app-text-heading, rgb(var(--palette-f8fafc)));
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -723,16 +732,16 @@
   align-self: flex-end;
   background: linear-gradient(
     135deg,
-    var(--app-btn-grad-1, #6366f1),
-    var(--app-btn-grad-2, #8b5cf6)
+    var(--app-btn-grad-1, rgb(var(--palette-6366f1))),
+    var(--app-btn-grad-2, rgb(var(--palette-8b5cf6)))
   );
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   padding: 0.75rem 1rem;
   border-radius: 14px 14px 2px 14px;
   max-width: 80%;
   font-size: 0.875rem;
   line-height: 1.4;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+  box-shadow: 0 4px 12px rgb(var(--palette-6366f1) / 0.2);
 }
 
 .chatAssistantMessage {
@@ -746,8 +755,8 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: #10a37f;
-  color: #ffffff;
+  background: rgb(var(--palette-10a37f));
+  color: rgb(var(--palette-ffffff));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -765,7 +774,7 @@
 
 .assistantText {
   font-size: 0.875rem;
-  color: var(--app-text-primary, #e2e8f0);
+  color: var(--app-text-primary, rgb(var(--palette-e2e8f0)));
   line-height: 1.5;
   margin: 0;
 }
@@ -777,9 +786,9 @@
   font-size: 0.75rem;
   font-family: monospace;
   padding: 0.25rem 0.6rem;
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  color: #10b981;
+  background: rgb(var(--palette-10b981) / 0.1);
+  border: 1px solid rgb(var(--palette-10b981) / 0.25);
+  color: rgb(var(--palette-10b981));
   border-radius: 6px;
   width: fit-content;
 }
@@ -793,8 +802,8 @@
 }
 
 .hotelCard {
-  background: var(--app-card, rgba(30, 41, 59, 0.5));
-  border: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.08));
+  background: var(--app-card, rgb(var(--palette-1e293b) / 0.5));
+  border: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.08));
   border-radius: 12px;
   overflow: hidden;
   display: flex;
@@ -804,8 +813,8 @@
 
 .hotelCard:hover {
   transform: translateY(-2px);
-  border-color: var(--app-card-active-border, rgba(99, 102, 241, 0.4));
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  border-color: var(--app-card-active-border, rgb(var(--palette-6366f1) / 0.4));
+  box-shadow: 0 8px 20px rgb(var(--palette-000000) / 0.25);
 }
 
 .hotelCardImage {
@@ -822,9 +831,9 @@
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgb(var(--palette-000000) / 0.65);
   backdrop-filter: blur(4px);
-  color: #fbbf24;
+  color: rgb(var(--palette-fbbf24));
   font-size: 0.7rem;
   font-weight: 700;
   padding: 0.15rem 0.45rem;
@@ -846,7 +855,7 @@
 .hotelCardTitle {
   font-size: 0.875rem;
   font-weight: 700;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
   margin: 0;
   line-height: 1.3;
 }
@@ -861,8 +870,8 @@
   font-size: 0.675rem;
   padding: 0.15rem 0.4rem;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--app-text-body, #94a3b8);
+  background: rgb(var(--palette-ffffff) / 0.05);
+  color: var(--app-text-body, rgb(var(--palette-94a3b8)));
 }
 
 .hotelPriceRow {
@@ -875,21 +884,21 @@
 .hotelPriceVal {
   font-size: 0.95rem;
   font-weight: 800;
-  color: var(--app-text-heading, #f8fafc);
+  color: var(--app-text-heading, rgb(var(--palette-f8fafc)));
 }
 
 .hotelPriceNight {
   font-size: 0.75rem;
-  color: var(--app-text-body, #94a3b8);
+  color: var(--app-text-body, rgb(var(--palette-94a3b8)));
 }
 
 .hotelActionBtn {
   width: 100%;
   padding: 0.45rem 0.75rem;
   border-radius: 6px;
-  border: 1px solid var(--app-card-active-border, rgba(99, 102, 241, 0.4));
-  background: var(--app-ui-selection-card-background, rgba(99, 102, 241, 0.15));
-  color: var(--app-text-heading, #ffffff);
+  border: 1px solid var(--app-card-active-border, rgb(var(--palette-6366f1) / 0.4));
+  background: var(--app-ui-selection-card-background, rgb(var(--palette-6366f1) / 0.15));
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
   font-size: 0.775rem;
   font-weight: 700;
   cursor: pointer;
@@ -897,15 +906,15 @@
 }
 
 .hotelActionBtn:hover {
-  background: var(--app-btn-grad-1, #6366f1);
-  border-color: var(--app-btn-grad-1, #6366f1);
+  background: var(--app-btn-grad-1, rgb(var(--palette-6366f1)));
+  border-color: var(--app-btn-grad-1, rgb(var(--palette-6366f1)));
 }
 
 /* Console & Logs View */
 .consoleLogWrapper {
-  background: #050811;
+  background: rgb(var(--palette-050811));
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.08);
   padding: 1rem;
   font-family: "JetBrains Mono", Consolas, Monaco, monospace;
   font-size: 0.8rem;
@@ -923,36 +932,36 @@
 }
 
 .logTimestamp {
-  color: #64748b;
+  color: rgb(var(--palette-64748b));
   flex-shrink: 0;
 }
 
 .logTextSuccess {
-  color: #34d399;
+  color: rgb(var(--palette-34d399));
 }
 
 .logTextInfo {
-  color: #60a5fa;
+  color: rgb(var(--palette-60a5fa));
 }
 
 .logTextWarn {
-  color: #fbbf24;
+  color: rgb(var(--palette-fbbf24));
 }
 
 .logTextPurple {
-  color: #c084fc;
+  color: rgb(var(--palette-c084fc));
 }
 
 /* Raw JSON view */
 .rawJsonWrapper {
-  background: #050811;
+  background: rgb(var(--palette-050811));
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.08);
   padding: 1rem;
   font-family: "JetBrains Mono", Consolas, Monaco, monospace;
   font-size: 0.8rem;
   line-height: 1.5;
-  color: #38bdf8;
+  color: rgb(var(--palette-38bdf8));
   max-height: 380px;
   overflow-y: auto;
   white-space: pre-wrap;
@@ -966,9 +975,9 @@
   gap: 0.75rem;
   padding: 0.85rem 1.25rem;
   border-radius: 10px;
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  color: #34d399;
+  background: rgb(var(--palette-10b981) / 0.1);
+  border: 1px solid rgb(var(--palette-10b981) / 0.25);
+  color: rgb(var(--palette-34d399));
   font-size: 0.85rem;
   font-weight: 600;
   margin-top: 1rem;
@@ -1192,8 +1201,8 @@
 }
 
 .readinessCard {
-  background: var(--app-card, rgba(30, 41, 59, 0.4));
-  border: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.08));
+  background: var(--app-card, rgb(var(--palette-1e293b) / 0.4));
+  border: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.08));
   border-radius: 12px;
   padding: 1.15rem;
   display: flex;
@@ -1205,8 +1214,8 @@
   width: 42px;
   height: 42px;
   border-radius: 10px;
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
+  background: rgb(var(--palette-10b981) / 0.15);
+  color: rgb(var(--palette-10b981));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1221,20 +1230,20 @@
 .readinessLabel {
   font-size: 0.875rem;
   font-weight: 700;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
 }
 
 .readinessStatus {
   font-size: 0.75rem;
-  color: #34d399;
+  color: rgb(var(--palette-34d399));
   font-weight: 600;
   margin-top: 0.15rem;
 }
 
 /* ChatGPT Action Configuration Box */
 .integrationConfigBox {
-  background: var(--app-card, rgba(30, 41, 59, 0.5));
-  border: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.08));
+  background: var(--app-card, rgb(var(--palette-1e293b) / 0.5));
+  border: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.08));
   border-radius: 14px;
   padding: 1.5rem;
   margin-bottom: 1.5rem;
@@ -1246,7 +1255,7 @@
 .configSectionTitle {
   font-size: 0.95rem;
   font-weight: 700;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
   margin: 0;
   display: flex;
   align-items: center;
@@ -1262,7 +1271,7 @@
 .copyInputLabel {
   font-size: 0.75rem;
   font-weight: 700;
-  color: var(--app-text-body, #94a3b8);
+  color: var(--app-text-body, rgb(var(--palette-94a3b8)));
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -1275,12 +1284,12 @@
 .copyInputField {
   flex: 1;
   padding: 0.65rem 0.85rem;
-  background: var(--app-bg, #0b0f19);
-  border: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.1));
+  background: var(--app-bg, rgb(var(--palette-0b0f19)));
+  border: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.1));
   border-radius: 8px;
   font-family: monospace;
   font-size: 0.8125rem;
-  color: #38bdf8;
+  color: rgb(var(--palette-38bdf8));
   outline: none;
 }
 
@@ -1290,9 +1299,9 @@
   gap: 0.4rem;
   padding: 0.65rem 1rem;
   border-radius: 8px;
-  border: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.12));
-  background: var(--app-bg-secondary, rgba(255, 255, 255, 0.05));
-  color: var(--app-text-heading, #ffffff);
+  border: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.12));
+  background: var(--app-bg-secondary, rgb(var(--palette-ffffff) / 0.05));
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -1301,18 +1310,18 @@
 }
 
 .copyBtn:hover {
-  background: var(--app-ui-selection-card-background, rgba(99, 102, 241, 0.2));
-  border-color: var(--app-card-active-border, rgba(99, 102, 241, 0.4));
+  background: var(--app-ui-selection-card-background, rgb(var(--palette-6366f1) / 0.2));
+  border-color: var(--app-card-active-border, rgb(var(--palette-6366f1) / 0.4));
 }
 
 /* Deploy Big Card */
 .deployBannerCard {
   background: linear-gradient(
     135deg,
-    rgba(99, 102, 241, 0.15),
-    rgba(236, 72, 153, 0.1)
+    rgb(var(--palette-6366f1) / 0.15),
+    rgb(var(--palette-ec4899) / 0.1)
   );
-  border: 1px solid var(--app-card-active-border, rgba(99, 102, 241, 0.3));
+  border: 1px solid var(--app-card-active-border, rgb(var(--palette-6366f1) / 0.3));
   border-radius: 14px;
   padding: 1.5rem;
   display: flex;
@@ -1337,13 +1346,13 @@
 .deployBannerTitle {
   font-size: 1.15rem;
   font-weight: 800;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
   margin: 0;
 }
 
 .deployBannerText {
   font-size: 0.85rem;
-  color: var(--app-text-body, #94a3b8);
+  color: var(--app-text-body, rgb(var(--palette-94a3b8)));
   margin: 0;
   line-height: 1.4;
 }
@@ -1357,21 +1366,21 @@
   border: none;
   background: linear-gradient(
     135deg,
-    var(--app-btn-grad-1, #6366f1),
-    var(--app-btn-grad-2, #ec4899)
+    var(--app-btn-grad-1, rgb(var(--palette-6366f1))),
+    var(--app-btn-grad-2, rgb(var(--palette-ec4899)))
   );
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   font-size: 0.95rem;
   font-weight: 800;
   cursor: pointer;
   transition: all 0.25s ease;
   white-space: nowrap;
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 6px 20px rgb(var(--palette-6366f1) / 0.4);
 }
 
 .primaryDeployBtn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(236, 72, 153, 0.5);
+  box-shadow: 0 8px 25px rgb(var(--palette-ec4899) / 0.5);
 }
 
 .primaryDeployBtn:disabled {
@@ -1389,7 +1398,7 @@
   justify-content: space-between;
   padding-top: 1.5rem;
   margin-top: 1.5rem;
-  border-top: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.08));
+  border-top: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.08));
 }
 
 .backBtn {
@@ -1398,9 +1407,9 @@
   gap: 0.5rem;
   padding: 0.65rem 1.25rem;
   border-radius: 10px;
-  border: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.12));
+  border: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.12));
   background: transparent;
-  color: var(--app-text-primary, #cbd5e1);
+  color: var(--app-text-primary, rgb(var(--palette-cbd5e1)));
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
@@ -1408,8 +1417,8 @@
 }
 
 .backBtn:hover:not(:disabled) {
-  background: var(--app-bg-secondary, rgba(255, 255, 255, 0.05));
-  color: var(--app-text-heading, #ffffff);
+  background: var(--app-bg-secondary, rgb(var(--palette-ffffff) / 0.05));
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
 }
 
 .backBtn:disabled {
@@ -1426,25 +1435,25 @@
   border: none;
   background: linear-gradient(
     135deg,
-    var(--app-btn-grad-1, #6366f1),
-    var(--app-btn-grad-2, #8b5cf6)
+    var(--app-btn-grad-1, rgb(var(--palette-6366f1))),
+    var(--app-btn-grad-2, rgb(var(--palette-8b5cf6)))
   );
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   font-size: 0.875rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 14px rgb(var(--palette-6366f1) / 0.3);
 }
 
 .nextBtn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.45);
+  box-shadow: 0 6px 18px rgb(var(--palette-6366f1) / 0.45);
 }
 
 .saveIndicator {
   font-size: 0.75rem;
-  color: var(--app-text-body, #64748b);
+  color: var(--app-text-body, rgb(var(--palette-64748b)));
   display: flex;
   align-items: center;
   gap: 0.35rem;
@@ -1543,20 +1552,23 @@
   padding: 0.65rem 1.25rem;
   border-radius: 8px;
   border: none;
-  background: linear-gradient(135deg, #ef4444, #dc2626);
-  color: #ffffff;
+  background: linear-gradient(135deg, rgb(var(--palette-ef4444)), rgb(var(--palette-dc2626)));
+  color: rgb(var(--palette-ffffff));
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+  box-shadow: 0 4px 12px rgb(var(--palette-ef4444) / 0.35);
 }
 
 .modalConfirmBtn:hover {
-  background: #dc2626;
+  background: rgb(var(--palette-dc2626));
 }
 
 /* Onboarding Hub Layout */
 .hubMainContent {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
   flex: 1;
   padding: 2.5rem;
   display: flex;
@@ -1572,9 +1584,9 @@
   gap: 1.5rem;
   padding: 1.75rem 2rem;
   border-radius: 18px;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(168, 85, 247, 0.08) 100%);
+  background: linear-gradient(135deg, rgb(var(--palette-6366f1) / 0.12) 0%, rgb(var(--palette-a855f7) / 0.08) 100%);
   border: 1px solid var(--app-card-active-border);
-  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.08);
+  box-shadow: 0 4px 20px rgb(var(--palette-6366f1) / 0.08);
 }
 
 .hubBannerLeft {
@@ -1611,13 +1623,13 @@
   padding: 0.85rem 1.5rem;
   border-radius: 12px;
   border: none;
-  background: var(--app-btn-primary-bg, linear-gradient(135deg, #6366f1, #8b5cf6));
-  color: var(--app-btn-primary-text, #ffffff);
+  background: var(--app-btn-primary-bg, linear-gradient(135deg, rgb(var(--palette-6366f1)), rgb(var(--palette-8b5cf6))));
+  color: var(--app-btn-primary-text, rgb(var(--palette-ffffff)));
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 14px rgb(var(--palette-6366f1) / 0.3);
   transition: all 0.2s ease;
 }
 
@@ -1649,13 +1661,13 @@
 .hubStageCard:hover {
   border-color: var(--app-card-active-border);
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 8px 24px rgb(var(--palette-000000) / 0.15);
 }
 
 .hubStageCardActive {
   border-color: var(--app-card-active-border);
-  background: linear-gradient(180deg, rgba(99, 102, 241, 0.08) 0%, var(--app-bg-secondary) 100%);
-  box-shadow: 0 8px 28px rgba(99, 102, 241, 0.12);
+  background: linear-gradient(180deg, rgb(var(--palette-6366f1) / 0.08) 0%, var(--app-bg-secondary) 100%);
+  box-shadow: 0 8px 28px rgb(var(--palette-6366f1) / 0.12);
 }
 
 .hubStageHeader {
@@ -1674,21 +1686,21 @@
 }
 
 .pillActive {
-  background: rgba(99, 102, 241, 0.15);
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  color: #818cf8;
+  background: rgb(var(--palette-6366f1) / 0.15);
+  border: 1px solid rgb(var(--palette-6366f1) / 0.35);
+  color: rgb(var(--palette-818cf8));
 }
 
 .pillCompleted {
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  color: #34d399;
+  background: rgb(var(--palette-10b981) / 0.15);
+  border: 1px solid rgb(var(--palette-10b981) / 0.35);
+  color: rgb(var(--palette-34d399));
 }
 
 .pillPending {
-  background: rgba(148, 163, 184, 0.1);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  color: #94a3b8;
+  background: rgb(var(--palette-94a3b8) / 0.1);
+  border: 1px solid rgb(var(--palette-94a3b8) / 0.2);
+  color: rgb(var(--palette-94a3b8));
 }
 
 .hubStageBody {
@@ -1736,13 +1748,21 @@
 
 .hubStageBtnActive {
   border: none;
-  background: var(--app-btn-primary-bg, linear-gradient(135deg, #6366f1, #8b5cf6));
-  color: var(--app-btn-primary-text, #ffffff);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+  background: var(--app-btn-primary-bg, linear-gradient(135deg, rgb(var(--palette-6366f1)), rgb(var(--palette-8b5cf6))));
+  color: var(--app-btn-primary-text, rgb(var(--palette-ffffff)));
+  box-shadow: 0 4px 12px rgb(var(--palette-6366f1) / 0.25);
 }
 
 .hubStageBtnActive:hover {
   opacity: 0.92;
+}
+
+.hubStageBtnSecondary {
+  border-color: var(--app-border);
+  background: transparent;
+  color: var(--app-text-body);
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .hubStageBtnDisabled {
@@ -1750,8 +1770,213 @@
   cursor: not-allowed;
 }
 
-.hubStageBtnDisabled:hover {
-  background: var(--app-bg-elevated, var(--app-bg));
-  border-color: var(--app-border-secondary);
-  color: var(--app-text-primary);
+.brandLogo:focus-visible,
+.headerIconBtn:focus-visible,
+.exitButton:focus-visible,
+.stepRow:focus-visible,
+.helpCardLink:focus-visible,
+.hubBannerBtn:focus-visible,
+.hubStageBtn:focus-visible,
+.modalCloseBtn:focus-visible,
+.modalCancelBtn:focus-visible,
+.modalConfirmBtn:focus-visible {
+  outline: 3px solid var(--app-card-active-border);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1024px) {
+  .topbar {
+    height: auto;
+    min-height: 4rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .headerActions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .mainWrapper {
+    padding: 1rem;
+  }
+
+  .wizardContainer {
+    min-height: 0;
+  }
+
+  .stepperSidebar {
+    gap: 0.75rem;
+    padding: 1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--app-border-secondary);
+  }
+
+  .stepperHeader,
+  .sidebarHelpCard {
+    display: none;
+  }
+
+  .stepsList {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(9rem, 1fr));
+    gap: 0.5rem;
+    margin-top: 0;
+    overflow-x: auto;
+    padding: 0.125rem 0.125rem 0.5rem;
+    scrollbar-width: thin;
+  }
+
+  .stepRow {
+    box-sizing: border-box;
+    height: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 9rem;
+    padding: 0.65rem;
+    border: 1px solid var(--app-border-secondary);
+    background: var(--app-bg-secondary);
+  }
+
+  .stepRowActive {
+    border-color: var(--app-card-active-border);
+    background: var(--app-cardactive-bg);
+  }
+
+  .stepInfoCol {
+    min-width: 0;
+    overflow: hidden;
+    padding-top: 0;
+  }
+
+  .stepLabel {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    font-size: 0.78rem;
+    line-height: 1.25;
+  }
+
+  .stepDesc,
+  .stepConnectorIndent {
+    display: none;
+  }
+
+  .stepBadgeCircle {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 0.75rem;
+  }
+
+  .hubMainContent {
+    padding: 1.5rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .brandBadge,
+  .userText {
+    display: none;
+  }
+
+  .brandGroup {
+    min-width: 0;
+  }
+
+  .userBadge {
+    padding: 0.25rem;
+  }
+
+  .headerIconBtn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .exitButton {
+    min-height: 2.75rem;
+  }
+
+  .mainWrapper {
+    padding: 0.5rem;
+  }
+
+  .wizardContainer {
+    border-radius: 0.875rem;
+  }
+
+  .stepperSidebar {
+    padding: 0.625rem;
+  }
+
+  .stepsList {
+    grid-template-columns: repeat(3, minmax(7.75rem, 1fr));
+  }
+
+  .stepRow {
+    min-width: 7.75rem;
+    max-width: 7.75rem;
+  }
+
+  .contentArea {
+    min-width: 0;
+    padding: 1rem;
+    overflow-x: hidden;
+  }
+
+  .hubMainContent {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    padding: 1rem;
+    gap: 1rem;
+  }
+
+  .hubHeaderBanner {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 1.25rem;
+  }
+
+  .hubBannerBtn {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .hubCardGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .hubStageCard {
+    padding: 1.25rem;
+  }
+
+  .modalBackdrop {
+    padding: 0.75rem;
+  }
+
+  .modalCard {
+    max-height: calc(100dvh - 1.5rem);
+    overflow-y: auto;
+    padding: 1.25rem;
+  }
+
+  .modalActionsRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .modalCancelBtn,
+  .modalConfirmBtn {
+    min-height: 2.75rem;
+    width: 100%;
+  }
 }

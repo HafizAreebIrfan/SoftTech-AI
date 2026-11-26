@@ -63,8 +63,8 @@
   text-transform: uppercase;
   padding: 0.35rem 0.85rem;
   border-radius: 999px;
-  background: rgba(99, 102, 241, 0.12);
-  border: 1px solid rgba(99, 102, 241, 0.3);
+  background: rgb(var(--palette-6366f1) / 0.12);
+  border: 1px solid rgb(var(--palette-6366f1) / 0.3);
   color: var(--app-text-highlighted-heading);
 }
 
@@ -112,23 +112,23 @@
 
 .planCardFeatured {
   border-color: var(--app-card-active-border);
-  background: linear-gradient(180deg, rgba(99, 102, 241, 0.08) 0%, var(--app-bg-secondary) 100%);
-  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.12);
+  background: linear-gradient(180deg, rgb(var(--palette-6366f1) / 0.08) 0%, var(--app-bg-secondary) 100%);
+  box-shadow: 0 10px 30px rgb(var(--palette-6366f1) / 0.12);
 }
 
 .featuredRibbon {
   position: absolute;
   top: -12px;
   right: 24px;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
-  color: #ffffff;
+  background: linear-gradient(135deg, rgb(var(--palette-6366f1)), rgb(var(--palette-8b5cf6)));
+  color: rgb(var(--palette-ffffff));
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 0.25rem 0.75rem;
   border-radius: 999px;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 4px 12px rgb(var(--palette-6366f1) / 0.35);
 }
 
 .planHeader {
@@ -216,7 +216,7 @@
   background: var(--app-btn-primary-bg);
   border: none;
   color: var(--app-btn-primary-text);
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 14px rgb(var(--palette-6366f1) / 0.3);
 }
 
 .ctaPrimary:hover {

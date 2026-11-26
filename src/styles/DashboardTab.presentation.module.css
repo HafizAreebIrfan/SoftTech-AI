@@ -1,0 +1,82 @@
+.text1.text1 {
+  font-size: 1.25rem;
+  color: var(--app-text-secondary);
+}
+
+.element2.element2 {
+  height: 16rem;
+  position: relative;
+}
+
+.element3.element3 {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+
+.element4.element4 {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+}
+
+.element5.element5 {
+  height: 100%;
+}
+
+.surface6.surface6 {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: rgb(var(--palette-a88cfb) / 0.2);
+}
+
+.surface7.surface7 {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: var(--app-text-highlighted-heading);
+  transition: height 0.3s ease;
+}
+
+.element8.element8 {
+  overflow-x: auto;
+}
+
+.element9.element9 {
+  text-align: center;
+  padding: 2rem;
+}
+
+.text10.text10 {
+  color: var(--app-text-secondary);
+  font-size: 0.85rem;
+}
+
+.layout11.layout11 {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: var(--app-bg-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--app-text-grad-1);
+  flex-shrink: 0;
+}
+
+.text12.text12 {
+  color: var(--app-text-secondary);
+}
+
+.text13.text13 {
+  font-size: 0.75rem;
+  color: var(--app-text-secondary);
+}

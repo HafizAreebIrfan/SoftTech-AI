@@ -1,32 +1,20 @@
-import React, { FC, useEffect, useState } from "react";
+import React, { FC } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { color, motion } from "motion/react";
+import { motion } from "motion/react";
 import { useSignupStore } from "../../../../infrastructure/store/signupStore";
 import { useAuthStore } from "../../../../infrastructure/store/authStore";
 import {
   CheckIcon,
   SparklesIcon,
-  ServerIcon,
-  RightArrowIcon,
 } from "../../../../assets/icons";
 import styles from "../../../../styles/signup.module.css";
-import { useThemeStore } from "../../../../hooks";
 
 export const SignupSuccess: FC = () => {
   const navigate = useNavigate();
-  const { colors } = useThemeStore();
   const { stepOneData } = useSignupStore();
   const { user } = useAuthStore();
 
   const companyName = stepOneData?.companyName || user?.name || "Your Company";
-  const subdomain =
-    stepOneData?.subdomain ||
-    companyName.toLowerCase().replace(/[^a-z0-9]/g, "") ||
-    "workspace";
-  const adminEmail =
-    stepOneData?.adminEmail || user?.email || "admin@company.com";
-  const industry = stepOneData?.primaryIndustry || "Technology";
-  const platform = stepOneData?.targetPlatform || "Web App";
 
   const handleContinue = () => {
     navigate({ to: "/signup/onboarding-step1" });
@@ -43,11 +31,8 @@ export const SignupSuccess: FC = () => {
       {/* Celebration Icon Container */}
       <div className="relative inline-flex items-center justify-center mb-6">
         <div className="absolute inset-0 rounded-full blur-2xl animate-pulse" />
-        <div
-          className="w-20 h-20 rounded-3xl flex items-center justify-center text-emerald-500 shadow-xl shadow-emerald-500/15 relative z-10"
-          style={{ background: colors.SuccessBtnBg }}
-        >
-          <CheckIcon size={40} color={colors.SuccessScreenIconColor} />
+        <div className={`w-20 h-20 rounded-3xl flex items-center justify-center shadow-xl relative z-10 ${styles.signupSuccessIcon}`}>
+          <CheckIcon size={40} color="currentColor" />
         </div>
       </div>
 
@@ -56,18 +41,13 @@ export const SignupSuccess: FC = () => {
         className={`text-3xl font-extrabold tracking-tight mb-2.5 ${styles.signupTitle}`}
       >
         Account Created Successfully
-        <span
-          className="text-emerald-500"
-          style={{ color: colors.SuccessBadgeText }}
-        >
-          !
-        </span>
+        <span className={styles.signupSuccessPunctuation}>!</span>
       </h2>
       <p
         className={`text-sm sm:text-base font-normal max-w-md mx-auto mb-8 ${styles.signupSubtitle}`}
       >
         Welcome aboard,{" "}
-        <strong className={`font-semibold ${colors.TextHighlightedHeading}`}>
+        <strong className={`font-semibold ${styles.highlightedText}`}>
           {companyName}
         </strong>
         . Your tenant workspace and foundational account identity have been
@@ -79,7 +59,7 @@ export const SignupSuccess: FC = () => {
         className={`rounded-2xl p-5 mb-8 text-left border ${styles.roadmapPreviewCard}`}
       >
         <div className="flex items-center gap-2 mb-3">
-          <SparklesIcon size={15} color={colors.SuccessBadgeText} />
+          <SparklesIcon size={15} color="currentColor" />
           <h4
             className={`text-xs font-bold uppercase tracking-wider ${styles.signupTitle}`}
           >
@@ -95,15 +75,10 @@ export const SignupSuccess: FC = () => {
               1
             </div>
             <div>
-              <strong
-                className={`font-semibold ${colors.TextHighlightedHeading}`}
-              >
+              <strong className={`font-semibold ${styles.highlightedText}`}>
                 Onboarding Step 1: Connect Your APIs
               </strong>
-              <p
-                className="text-slate-500 dark:text-slate-400 mt-0.5"
-                style={{ color: colors.TextBody }}
-              >
+              <p className={`mt-0.5 ${styles.signupSuccessDetail}`}>
                 Map your internal endpoints manually or import everything in 1
                 click via OpenAPI / Swagger or Postman.
               </p>
@@ -115,15 +90,10 @@ export const SignupSuccess: FC = () => {
               2
             </div>
             <div>
-              <strong
-                className={`font-semibold ${colors.TextHighlightedHeading}`}
-              >
+              <strong className={`font-semibold ${styles.highlightedText}`}>
                 Onboarding Step 2: Adaptive UI & Branding
               </strong>
-              <p
-                className="text-slate-500 dark:text-slate-400 mt-0.5"
-                style={{ color: colors.TextBody }}
-              >
+              <p className={`mt-0.5 ${styles.signupSuccessDetail}`}>
                 Customize your layout, color tokens, and interactive ChatGPT
                 widget features before deployment.
               </p>

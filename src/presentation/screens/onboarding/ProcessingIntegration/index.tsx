@@ -1,7 +1,9 @@
-import React, { CSSProperties, FC, useEffect } from "react";
+import viewStyles from "../../../../styles/index.presentation.module.css";
+import React, { FC, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { CheckIcon, SparklesIcon } from "../../../../assets/icons";
+import { CheckIcon, HelpIcon, SparklesIcon } from "../../../../assets/icons";
 import { useThemeStore } from "../../../../hooks";
+import { useCssVariables } from "../../../../hooks/useCssVariables";
 import { ThemeColors } from "../../../../utils/theme/colors";
 import styles from "../../../../styles/integrationflow.module.css";
 
@@ -14,8 +16,7 @@ const steps = [
   { label: "Finalizing deployment", status: "pending" },
 ];
 
-type IntegrationThemeStyle = CSSProperties &
-  Record<`--integration-${string}`, string>;
+type IntegrationThemeStyle = Record<`--integration-${string}`, string>;
 
 const withAlpha = (color: string, alpha: number) => {
   const hex = color.replace("#", "");
@@ -86,7 +87,7 @@ export const getIntegrationThemeVars = (
 const ProcessingIntegration: FC = () => {
   const navigate = useNavigate();
   const { colors } = useThemeStore();
-  const themeVars = getIntegrationThemeVars(colors);
+  const themeRef = useCssVariables<HTMLDivElement>(getIntegrationThemeVars(colors));
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -97,7 +98,7 @@ const ProcessingIntegration: FC = () => {
   }, [navigate]);
 
   return (
-    <div className={styles.integrationShell} style={themeVars}>
+    <div className={styles.integrationShell} ref={themeRef}>
       <main className={styles.processingMain}>
         <section className={styles.processingIntro}>
           <div className={styles.spinnerShell}>
@@ -144,7 +145,7 @@ const ProcessingIntegration: FC = () => {
                   )}
                   {isActive && <div className={styles.smallSpin} />}
                   {step.status === "pending" && (
-                    <span style={{ color: colors.FooterText, fontWeight: 800 }}>
+                    <span className={viewStyles.text1} >
                       ...
                     </span>
                   )}
@@ -181,14 +182,8 @@ const ProcessingIntegration: FC = () => {
         <aside className={styles.tipCard}>
           <div className={styles.tipGlow} />
           <div className={styles.tipContent}>
-            <span
-              style={{
-                color: colors.TextGradientOne,
-                fontSize: "1.5rem",
-                lineHeight: 1,
-              }}
-            >
-              ?
+            <span className={viewStyles.text2}>
+              <HelpIcon size={24} color="currentColor" />
             </span>
             <div>
               <h2 className={styles.tipTitle}>Pro Tip</h2>

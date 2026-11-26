@@ -25,7 +25,7 @@ function replacePostmanVariables(text: string, varMap: Record<string, string>): 
   if (!text || typeof text !== "string") return text;
   return text.replace(/\{\{([^{}]+)\}\}/g, (match, varName) => {
     const trimmed = varName.trim();
-    if (trimmed in varMap && varMap[trimmed] !== undefined) {
+    if (trimmed in varMap && varMap[trimmed] !== undefined && varMap[trimmed] !== "") {
       return varMap[trimmed];
     }
     return match;

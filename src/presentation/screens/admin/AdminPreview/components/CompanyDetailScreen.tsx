@@ -1,311 +1,116 @@
-import React, { useState, useEffect } from "react";
-import { useThemeStore } from "../../../../../hooks/usetheme";
-import s from "../../../../../styles/adminlayout.module.css";
-import { getAdminCompanyDetail, updateAdminCompanyRole } from "../../../../../adapters/api/adminApi";
-import { showToast } from "../../../../../utils";
-
-/* ──────────────────────────────────────
-   Types
-────────────────────────────────────── */
-interface ApiEntry {
-  name: string;
-  url: string;
-  method: "POST" | "GET" | "PATCH" | "DELETE" | "PUT";
-  auth: string;
-  status: "active" | "disabled";
-}
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { LeftArrowIcon } from "../../../../../assets/icons";
+import { ADMIN_COMPANY_STATUSES, type AdminCompanyStatus } from "../../../../../adapters/api/adminApi";
+import { formatAdminBillingPeriod, formatAdminDate, formatAdminPlanSelectionStatus, formatAdminPlanStatus, useAdminCompany, useUpdateAdminCompanyStatus } from "../../../../../hooks/useAdminData";
+import { DashboardSkeleton } from "../../../../components/common/DashboardSkeleton";
+import ui from "../../../../../styles/workspace.module.css";
+import styles from "../../../../../styles/adminAnalytics.module.css";
 
 interface CompanyDetailScreenProps {
   companyId?: string;
   onBack?: () => void;
 }
 
-const FALLBACK_APIS: ApiEntry[] = [
-  { name: "User Authentication", url: "/api/v1/auth/login", method: "POST", auth: "Bearer Token", status: "active" },
-  { name: "Data Streamer", url: "/api/v1/stream/realtime", method: "GET", auth: "OAuth 2.0", status: "active" },
-  { name: "Profile Updater", url: "/api/v1/user/update", method: "PATCH", auth: "Bearer Token", status: "disabled" },
-  { name: "Asset Manager", url: "/api/v1/assets/batch", method: "DELETE", auth: "API Key", status: "active" },
-];
-
-function formatDate(raw?: string): string {
-  if (!raw) return "Recent";
-  try {
-    const d = new Date(raw);
-    if (isNaN(d.getTime())) return "Recent";
-    return d.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
-  } catch {
-    return "Recent";
-  }
-}
-
-/* ──────────────────────────────────────
-   Component
-────────────────────────────────────── */
-const CompanyDetailScreen: React.FC<CompanyDetailScreenProps> = ({ companyId, onBack }) => {
-  const { colors } = useThemeStore();
-  const [loading, setLoading] = useState<boolean>(Boolean(companyId));
-  const [company, setCompany] = useState<any>(null);
-  const [apis, setApis] = useState<ApiEntry[]>(FALLBACK_APIS);
-
+function StatusDialog({ companyId, currentStatus, onClose }: { companyId: string; currentStatus: string | null; onClose: (saved: boolean) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const mutation = useUpdateAdminCompanyStatus(companyId);
+  const [status, setStatus] = useState<string>(currentStatus && ADMIN_COMPANY_STATUSES.includes(currentStatus as AdminCompanyStatus) ? currentStatus : "");
   useEffect(() => {
-    if (!companyId) return;
-
-    let isMounted = true;
-    const loadDetail = async () => {
-      try {
-        setLoading(true);
-        const res = await getAdminCompanyDetail(companyId);
-        if (isMounted && res.success && res.data) {
-          const data = res.data;
-          setCompany(data);
-
-          // Map company's registered APIs if present
-          if (Array.isArray(data.apis) && data.apis.length > 0) {
-            const mappedApis: ApiEntry[] = data.apis.map((a: any, idx: number) => {
-              const method = (a.method || "POST").toUpperCase() as ApiEntry["method"];
-              const validMethod = ["POST", "GET", "PATCH", "DELETE", "PUT"].includes(method) ? method : "POST";
-              return {
-                name: a.name || a.title || `API #${idx + 1}`,
-                url: a.endpoint || a.url || `/api/v1/action-${idx + 1}`,
-                method: validMethod,
-                auth: a.authType || a.auth || (a.headers?.Authorization ? "Bearer Token" : "None"),
-                status: a.status === "disabled" ? "disabled" : "active",
-              };
-            });
-            setApis(mappedApis);
-          }
-        }
-      } catch (err) {
-        console.warn("Failed to fetch admin company detail, using fallback preview:", err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    loadDetail();
+    const element = dialog.current;
+    const previousOverflow = document.body.style.overflow;
+    if (element && !element.open) element.showModal();
+    document.body.style.overflow = "hidden";
     return () => {
-      isMounted = false;
+      element?.close();
+      document.body.style.overflow = previousOverflow;
     };
-  }, [companyId]);
-
-  const companyName = company?.companyName || company?.name || "Quantum Leap Technologies";
-  const companyEmail = company?.email || "contact@quantumleap.tech";
-  const initials = companyName
-    .split(" ")
-    .map((w: string) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase() || "QL";
-  const industry = company?.industry || "Artificial Intelligence";
-  const mcpSlug = company?.mcpSlug || "quantum";
-  const subdomain = `${mcpSlug}.softtech.ai`;
-  const joinedDate = formatDate(company?.registrationDate || company?.createdAt);
-  const plan = company?.currentPlan || company?.plan || "Enterprise";
-  const status = company?.status || "Active";
-  // Canonical flags: isDashboardOnboardingDone=true → complete; otherwise
-  // show the current dashboard step (legacy `onboardingStep` as fallback).
-  const onboardingStatus = company?.isDashboardOnboardingDone
-    ? "Complete"
-    : company?.dashboardOnboardingStep
-      ? `Dashboard Step ${company.dashboardOnboardingStep}`
-      : company?.onboardingStep
-        ? `Step ${company.onboardingStep}`
-        : "Complete";
-
-  const handleRoleToggle = async () => {
-    if (!companyId) return;
+  }, []);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (mutation.isPending || status === currentStatus || !ADMIN_COMPANY_STATUSES.includes(status as AdminCompanyStatus)) return;
     try {
-      const newRole = company?.role === "admin" ? "company" : "admin";
-      const res = await updateAdminCompanyRole(companyId, newRole);
-      if (res.success) {
-        setCompany((prev: any) => ({ ...prev, role: newRole }));
-        showToast(`Role changed to ${newRole}`, "success");
-      }
-    } catch (e: any) {
-      showToast(e.message || "Failed to change role", "error");
+      await mutation.mutateAsync(status as AdminCompanyStatus);
+      onClose(true);
+    } catch {
+      // Keep the chosen value and the dialog open so the request can be retried.
     }
   };
+  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="company-status-title" aria-describedby="company-status-help" onCancel={(event) => { event.preventDefault(); if (!mutation.isPending) onClose(false); }}>
+    <form className={ui.form} onSubmit={submit} aria-busy={mutation.isPending}>
+      <h2 id="company-status-title" className={ui.panelTitle}>Manage status</h2>
+      <p id="company-status-help" className={ui.description}>Change the recorded company status only. This does not publish to the directory or revoke tokens. It does not change plan activation or process a payment.</p>
+      <div className={ui.field}><span className={ui.label}>Current recorded company status</span><span className={ui.badge}>{currentStatus ?? "Not recorded"}</span></div>
+      <label className={ui.field}><span className={ui.label}>New recorded company status</span><select className={ui.select} name="status" value={status} required disabled={mutation.isPending} autoFocus onChange={(event) => { setStatus(event.target.value); mutation.reset(); }}><option value="" disabled>Choose a status</option>{ADMIN_COMPANY_STATUSES.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+      {mutation.isError && <p className={ui.error} role="alert">{mutation.error.message || "The status could not be saved. Try again."}</p>}
+      <div className={styles.dialogActions}><button type="button" className={ui.button} disabled={mutation.isPending} onClick={() => onClose(false)}>Cancel</button><button type="submit" className={ui.primary} disabled={mutation.isPending || !status || status === currentStatus}>{mutation.isPending ? "Saving status…" : "Save status"}</button></div>
+    </form>
+  </dialog>;
+}
 
-  const generalInfo = [
-    { label: "Industry", value: industry, type: "text" },
-    { label: "MCP Subdomain", value: subdomain, type: "link" },
-    { label: "Joined Date", value: joinedDate, type: "text" },
-    { label: "API Endpoints", value: `${apis.length} Total`, type: "text" },
-    { label: "Setup Status", value: onboardingStatus, type: "status" },
-  ];
+export default function CompanyDetailScreen({ companyId = "", onBack }: CompanyDetailScreenProps) {
+  const router = useRouter();
+  const backToCompanies = onBack ?? (() => router.history.push("/admin-dashboard?tab=companies"));
+  const query = useAdminCompany(companyId);
+  const [editingStatus, setEditingStatus] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const manageButton = useRef<HTMLButtonElement>(null);
+  const company = query.data;
+  const selection = company?.planSelection;
+  const billingContact = selection?.billingContact;
+  const onboarding = company?.isDashboardOnboardingDone === true ? "Complete" : company?.onboardingStep != null ? `Step ${company.onboardingStep}` : company?.isDashboardOnboardingDone === false ? "Incomplete" : "Not recorded";
+  const closeStatus = (didSave: boolean) => {
+    setEditingStatus(false);
+    setSaved(didSave);
+    window.requestAnimationFrame(() => manageButton.current?.focus());
+  };
 
-  return (
-    <div className={s.companyDetailPage}>
-      {/* ── Top header ── */}
-      <div className={s.companyDetailHeader}>
-        <div>
-          {/* Back button */}
-          <button className={s.backBtn} onClick={onBack}>
-            <span className={`material-symbols-outlined ${s.backBtnIcon}`}>arrow_back</span>
-            <span>Back to Companies</span>
-          </button>
-
-          {/* Company name + email */}
-          <h2 className={s.companyDetailTitle}>
-            {loading ? "Loading Tenant..." : companyName}
-          </h2>
-          <div className={s.companyDetailMeta}>
-            <span>{companyEmail}</span>
-            {company?.phone && <span> • {company.phone}</span>}
-          </div>
-        </div>
-
-        {/* Action buttons */}
-        <div className={s.companyDetailActions}>
-          <button className={s.suspendBtn} onClick={handleRoleToggle}>
-            {company?.role === "admin" ? "Demote to Company" : "Promote to Admin"}
-          </button>
-          <button
-            className={s.deleteBtn}
-            onClick={() => showToast("Tenant action requested", "info")}
-          >
-            Manage Status
-          </button>
-        </div>
+  return <div className={`${ui.page} ${styles.page}`}>
+    <div><button type="button" className={ui.button} onClick={backToCompanies}><LeftArrowIcon size={16} aria-hidden="true" />Back to companies</button></div>
+    {!companyId ? <div className={ui.empty}><h1 className={ui.title}>Choose a company</h1><p>Return to the company list to open a saved record.</p></div> : query.isPending ? <DashboardSkeleton variant="detail" label="Loading company details" /> : query.isError ? <div className={styles.feedback} role="alert"><h1 className={ui.title}>Company details unavailable</h1><p className={ui.error}>This company record could not be loaded. No estimated details are shown.</p><button type="button" className={ui.button} disabled={query.isFetching} onClick={() => void query.refetch()}>Retry company details</button></div> : !company ? <div className={ui.empty}><h1 className={ui.title}>Company not found</h1><p>No company detail was returned for this ID. Return to the list or refresh this record.</p><button type="button" className={ui.button} disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh company</button></div> : <>
+      <header className={ui.pageHeader}><div><h1 className={ui.title}>{company.name ?? "Company name not recorded"}</h1><p className={ui.description}>{company.email ?? "Email not recorded"}</p>{company.phone && <p className={ui.help}>{company.phone}</p>}</div><button ref={manageButton} type="button" className={ui.button} onClick={() => { setSaved(false); setEditingStatus(true); }}>Manage status</button></header>
+      {saved && <p role="status" className={ui.help}>Recorded company status saved.</p>}
+      <div className={styles.detailGrid}>
+        <section className={ui.panel} aria-labelledby="company-info-heading"><div className={ui.panelHeader}><h2 id="company-info-heading" className={ui.panelTitle}>Company information</h2></div><dl className={styles.info}>
+          <div><dt>Company ID</dt><dd className={ui.mono}>{company.id ?? companyId}</dd></div>
+          <div><dt>Recorded company status</dt><dd><span className={ui.badge}>{company.status ?? "Not recorded"}</span></dd></div>
+          <div><dt>MCP slug</dt><dd>{company.mcpSlug ?? "Not recorded"}</dd></div>
+          <div><dt>Joined</dt><dd>{formatAdminDate(company.createdAt)}</dd></div>
+          <div><dt>Recorded APIs</dt><dd>{company.apisCount?.toLocaleString() ?? "Not recorded"}</dd></div>
+          <div><dt>Dashboard onboarding</dt><dd>{onboarding}</dd></div>
+        </dl></section>
+        <section className={ui.panel} aria-labelledby="company-apis-heading"><div className={ui.panelHeader}><h2 id="company-apis-heading" className={ui.panelTitle}>Recorded APIs{company.apis !== null ? ` (${company.apis.length})` : ""}</h2></div>
+          {company.apis === null ? <div className={ui.empty}><h3>API details not returned</h3><p>The company record does not include an API list. Any recorded count is shown separately.</p></div> : company.apis.length === 0 ? <div className={ui.empty}><h3>No recorded APIs</h3><p>This company has no API records in the returned list.</p></div> : <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Company API records table"><table className={styles.table}><caption className={ui.visuallyHidden}>Recorded API configuration, not live availability</caption><thead><tr>{["Name", "Endpoint", "Method", "Authentication type", "Recorded API status"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{company.apis.map((api, index) => <tr key={api.id ?? index}><th scope="row">{api.name ?? "Not recorded"}</th><td className={ui.mono}>{api.endpoint ?? "Not recorded"}</td><td>{api.method ?? "Not recorded"}</td><td>{api.authType ?? "Not recorded"}</td><td>{api.status ?? "Not recorded"}</td></tr>)}</tbody></table></div>}
+          <div className={ui.panelBody}><p className={ui.help}>Saved API configuration does not confirm endpoint health or traffic. Credentials are not displayed.</p></div>
+        </section>
       </div>
-
-      {/* ── Main bento grid ── */}
-      <div className={s.companyDetailGrid}>
-        {/* ── Left column ── */}
-        <div>
-          {/* Profile Card */}
-          <div className={s.profileCard}>
-            <div className={s.profileCardGradient} />
-            <div className={s.profileCardInner}>
-              {/* Avatar */}
-              <div className={s.profileAvatar}>
-                <div className={s.profileAvatarInner}>
-                  <span className={s.profileAvatarInitials}>{initials}</span>
-                </div>
-              </div>
-
-              <h3 className={s.profileName}>{companyName}</h3>
-              <p className={s.profileRole}>{plan} Member</p>
-
-              <div className={s.profileBadges}>
-                <span className={`${s.profileBadge} ${s.active}`}>{status}</span>
-                <span className={`${s.profileBadge} ${s.tier}`}>{plan} Tier</span>
-              </div>
-            </div>
-          </div>
-
-          {/* General Information Card */}
-          <div className={s.infoCard}>
-            <h4 className={s.infoCardTitle}>General Information</h4>
-
-            {generalInfo.map((row) => (
-              <div key={row.label} className={s.infoRow}>
-                <span className={s.infoLabel}>{row.label}</span>
-
-                {row.type === "link" ? (
-                  <span className={s.infoValueLink}>{row.value}</span>
-                ) : row.type === "status" ? (
-                  <div className={s.infoValueStatus}>
-                    <span className={s.infoStatusDot} />
-                    <span className={s.infoValue}>{row.value}</span>
-                  </div>
-                ) : (
-                  <span className={s.infoValue}>{row.value}</span>
-                )}
-              </div>
-            ))}
-          </div>
+      <section className={ui.panel} aria-labelledby="company-plan-heading">
+        <div className={ui.panelHeader}><h2 id="company-plan-heading" className={ui.panelTitle}>Plan and billing records</h2></div>
+        <div className={styles.planGrid}>
+          <section aria-labelledby="company-current-plan-heading">
+            <h3 id="company-current-plan-heading" className={styles.sectionTitle}>Current recorded plan</h3>
+            <dl className={styles.info}>
+              <div><dt>Recorded plan name</dt><dd>{company.plan ?? "Not recorded"}</dd></div>
+              <div><dt>Recorded plan status</dt><dd>{formatAdminPlanStatus(company.planStatus)}</dd></div>
+              <div><dt>Current billing period</dt><dd>{formatAdminBillingPeriod(company.currentBillingPeriod)}</dd></div>
+              <div><dt>Plan activation date</dt><dd>{formatAdminDate(company.planActivatedAt)}</dd></div>
+            </dl>
+          </section>
+          <section aria-labelledby="company-plan-selection-heading">
+            <h3 id="company-plan-selection-heading" className={styles.sectionTitle}>Latest plan selection</h3>
+            {selection ? <dl className={styles.info}>
+              <div><dt>Selected plan</dt><dd>{selection.plan ?? "Not recorded"}</dd></div>
+              <div><dt>Selection status</dt><dd>{formatAdminPlanSelectionStatus(selection.status)}</dd></div>
+              <div><dt>Selected billing period</dt><dd>{formatAdminBillingPeriod(selection.billingPeriod)}</dd></div>
+              <div><dt>Requested on</dt><dd>{formatAdminDate(selection.requestedAt)}</dd></div>
+              <div><dt>Billing contact</dt><dd>{billingContact ? <>{billingContact.name ?? "Name not recorded"}<span className={styles.secondary}>{billingContact.email ?? "Email not recorded"}</span>{billingContact.company && <span className={styles.secondary}>{billingContact.company}</span>}</> : "Not recorded"}</dd></div>
+            </dl> : <div className={ui.panelBody}><p className={ui.help}>No plan selection was returned.</p></div>}
+          </section>
         </div>
-
-        {/* ── Right column ── */}
-        <div>
-          <div className={s.apisCard}>
-            {/* Card header */}
-            <div className={s.apisCardHeader}>
-              <div className={s.apisCardTitle}>
-                <span className={`material-symbols-outlined ${s.apisCardTitleIcon}`}>api</span>
-                Registered APIs ({apis.length})
-              </div>
-            </div>
-
-            {/* Table */}
-            <div style={{ overflowX: "auto" }}>
-              <table className={s.apisTable}>
-                <thead>
-                  <tr>
-                    {["Name", "URL", "Method", "Auth", "Status"].map((h, i) => (
-                      <th key={h} style={{ textAlign: i === 4 ? "center" : "left" }}>
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {apis.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} style={{ padding: "2rem", textAlign: "center", color: "#64748b" }}>
-                        No endpoints registered for this tenant yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    apis.map((api, idx) => (
-                      <tr key={`${api.name}-${idx}`}>
-                        {/* Name */}
-                        <td>
-                          <span className={s.apiName}>{api.name}</span>
-                        </td>
-
-                        {/* URL */}
-                        <td>
-                          <code className={s.apiUrlCode}>{api.url}</code>
-                        </td>
-
-                        {/* Method */}
-                        <td>
-                          <span
-                            className={`${s.methodBadge} ${
-                              s[api.method.toLowerCase() as keyof typeof s] || s.post
-                            }`}
-                          >
-                            {api.method}
-                          </span>
-                        </td>
-
-                        {/* Auth */}
-                        <td>
-                          <span className={s.authLabel}>{api.auth}</span>
-                        </td>
-
-                        {/* Status */}
-                        <td>
-                          <div className={s.apiStatusCell}>
-                            <span className={`${s.apiStatusDot} ${s[api.status] || s.active}`} />
-                            <span className={`${s.apiStatusText} ${s[api.status] || s.active}`}>
-                              {api.status === "active" ? "Active" : "Disabled"}
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Footer */}
-            <div className={s.apisCardFooter}>
-              <button className={s.viewAllBtn}>
-                Total {apis.length} endpoint{apis.length === 1 ? "" : "s"} monitored
-                <span className="material-symbols-outlined" style={{ fontSize: "1rem" }}>
-                  keyboard_arrow_right
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default CompanyDetailScreen;
+        <div className={ui.panelBody}><p className={ui.help}>A saved plan name alone does not verify activation. Plan status and the latest selection are separate records; pending payment, quote, or change requests do not activate a plan or confirm a payment. An active record is not proof of a provider settlement.</p></div>
+      </section>
+      <p className={ui.help}>Recorded company status does not confirm directory publication or token access.</p>
+    </>}
+    {editingStatus && company && <StatusDialog companyId={companyId} currentStatus={company.status} onClose={closeStatus} />}
+  </div>;
+}

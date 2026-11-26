@@ -1,0 +1,44 @@
+.button1.button1 {
+  transform: scale(1.05);
+  box-shadow: 0 0 0 2px var(--app-header-bg), 0 0 0 4px var(--signup-selected-accent);
+}
+
+.button2.button2 {
+  transform: scale(1);
+  box-shadow: none;
+}
+
+.swatch.swatch {
+  --swatch-color: var(--swatch-indigo);
+  background-color: var(--swatch-color);
+}
+
+.swatch[data-swatch="emerald"] {
+  --swatch-color: var(--swatch-emerald);
+}
+
+.swatch[data-swatch="crimson"] {
+  --swatch-color: var(--swatch-crimson);
+}
+
+.swatch[data-swatch="ocean"] {
+  --swatch-color: var(--swatch-ocean);
+}
+
+.swatch[data-swatch="violet"] {
+  --swatch-color: var(--swatch-violet);
+}
+
+.swatch[data-swatch="amber"] {
+  --swatch-color: var(--swatch-amber);
+}
+
+.swatch[data-swatch="slate"] {
+  --swatch-color: var(--swatch-slate);
+}
+
+.inlineIcon.inlineIcon {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}

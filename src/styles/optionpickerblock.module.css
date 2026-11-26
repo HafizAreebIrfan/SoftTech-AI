@@ -3,8 +3,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, rgba(255, 255, 255, 0.08));
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-ffffff) / 0.08));
   border-radius: 16px;
   padding: 20px;
   box-sizing: border-box;
@@ -17,9 +17,9 @@
 }
 
 .backBtn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--app-text-primary, #ffffff);
+  background: rgb(var(--palette-ffffff) / 0.06);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.1);
+  color: var(--app-text-primary, rgb(var(--palette-ffffff)));
   padding: 6px 12px;
   border-radius: 8px;
   font-size: 13px;
@@ -32,14 +32,14 @@
 }
 
 .backBtn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--palette-ffffff) / 0.12);
 }
 
 .title {
   margin: 0;
   font-size: 18px;
   font-weight: 650;
-  color: var(--widget-header-title, #ffffff);
+  color: var(--widget-header-title, rgb(var(--palette-ffffff)));
 }
 
 .grid {
@@ -55,8 +55,8 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 2px solid rgba(255, 255, 255, 0.08);
+  background: rgb(var(--palette-ffffff) / 0.03);
+  border: 2px solid rgb(var(--palette-ffffff) / 0.08);
   border-radius: 14px;
   padding: 16px 12px;
   cursor: pointer;
@@ -66,14 +66,14 @@
 }
 
 .optionCard:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgb(var(--palette-ffffff) / 0.06);
+  border-color: rgb(var(--palette-ffffff) / 0.2);
 }
 
 .optionCardActive {
-  border-color: var(--app-brand-accent, #34d399) !important;
-  background: rgba(52, 211, 153, 0.08) !important;
-  box-shadow: 0 0 12px rgba(52, 211, 153, 0.15);
+  border-color: var(--app-brand-accent, rgb(var(--palette-34d399))) !important;
+  background: rgb(var(--palette-34d399) / 0.08) !important;
+  box-shadow: 0 0 12px rgb(var(--palette-34d399) / 0.15);
 }
 
 .cardIcon {
@@ -81,7 +81,7 @@
   height: 48px;
   border-radius: 10px;
   object-fit: cover;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--palette-ffffff) / 0.05);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -91,7 +91,7 @@
 .cardLabel {
   font-size: 13px;
   font-weight: 600;
-  color: var(--widget-header-title, #ffffff);
+  color: var(--widget-header-title, rgb(var(--palette-ffffff)));
 }
 
 .footer {
@@ -101,8 +101,8 @@
 }
 
 .actionBtn {
-  background: var(--app-brand-accent, #34d399);
-  color: #ffffff;
+  background: var(--app-brand-accent, rgb(var(--palette-34d399)));
+  color: rgb(var(--palette-ffffff));
   border: none;
   padding: 10px 20px;
   border-radius: 10px;

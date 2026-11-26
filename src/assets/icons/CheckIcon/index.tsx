@@ -2,9 +2,9 @@ import React from 'react';
 import { IconProps } from "../../../types/icontypes";
 
 
-const CheckIcon: React.FC<IconProps> = ({ size, color }) => {
+const CheckIcon: React.FC<IconProps> = ({ size = 18, color = "currentColor", focused: _focused, ...svgProps }) => {
     return (
-        <svg
+        <svg aria-hidden={svgProps["aria-label"] ? undefined : true} focusable="false" {...svgProps}
             xmlns="http://www.w3.org/2000/svg"
             width={size}
             height={size}

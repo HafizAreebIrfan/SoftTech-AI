@@ -2,7 +2,8 @@ import React, { useState, useMemo, useEffect } from "react";
 import { TableRow } from "./TableRow";
 import { getFieldValue } from "../../../../utils/schema/getValue";
 import { renderImage } from "../../helper/RenderImage";
-import { callMcpTool } from "../../../../utils/mcp";
+import { callMcpTool, applyReQueryResult } from "../../../../utils/mcp";
+import { readToolOperationReceipt } from "../../../../domain/widgets/recordSemantics";
 import styles from "../../../../styles/tableblock.module.css";
 import type { FieldSchema } from "../../../../domain/entities/GenericWidget";
 import type { TableBlockProps } from "../../../../interfaces/mcp/tableblock.interface";
@@ -11,6 +12,14 @@ import { Modal } from "../Modal";
 import { TableRecordDetail } from "./TableRecordDetail";
 import { getPermissions, capOn } from "../../helper/AudienceHelper";
 import { useRealtimeStream } from "../../hooks/useRealtimeStream";
+import SearchIcon from "../../../../assets/icons/SearchIcon";
+import LeftArrowIcon from "../../../../assets/icons/LeftArrow";
+import RightArrowIcon from "../../../../assets/icons/RightArrow";
+import ChevronUpIcon from "../../../../assets/icons/ChevronUpIcon";
+import ChevronDownIcon from "../../../../assets/icons/ChevronDownIcon";
+import TrashIcon from "../../../../assets/icons/TrashIcon";
+import PlusIcon from "../../../../assets/icons/Plus";
+import { SortIcon } from "../../../../assets/icons/WidgetIcons";
 
 export const TableBlock: React.FC<TableBlockProps> = ({
   block,
@@ -21,6 +30,8 @@ export const TableBlock: React.FC<TableBlockProps> = ({
   title,
   actions = [],
   audience,
+  semanticRecords = false,
+  onViewRecord,
 }) => {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -57,6 +68,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({
 
   // Modals & local state
   const [localRecords, setLocalRecords] = useState<any[]>(() => {
+    if (semanticRecords) return records;
     try {
       const fromWidgetState = (window as any).openai?.widgetState?.records;
       if (Array.isArray(fromWidgetState) && fromWidgetState.length > 0) {
@@ -82,6 +94,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({
   > | null>(null);
 
   useEffect(() => {
+    if (semanticRecords) { setLocalRecords(records); return; }
     try {
       const fromWidgetState = (window as any).openai?.widgetState?.records;
       if (Array.isArray(fromWidgetState) && fromWidgetState.length > 0) {
@@ -100,7 +113,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({
       }
     } catch {}
     setLocalRecords(records);
-  }, [records, storageKey, entityKey]);
+  }, [records, storageKey, entityKey, semanticRecords]);
 
   const commitRecords = (updater: (prev: any[]) => any[]) => {
     setLocalRecords((prev) => {
@@ -169,13 +182,13 @@ export const TableBlock: React.FC<TableBlockProps> = ({
   const [selectedRecord, setSelectedRecord] = useState<Record<
     string,
     any
-  > | null>((window as any).openai?.widgetState?.selectedRecord || null);
+  > | null>(semanticRecords ? null : (window as any).openai?.widgetState?.selectedRecord || null);
   const [editingRecord, setEditingRecord] = useState<Record<
     string,
     any
-  > | null>((window as any).openai?.widgetState?.editingRecord || null);
+  > | null>(semanticRecords ? null : (window as any).openai?.widgetState?.editingRecord || null);
   const [isCreating, setIsCreating] = useState(
-    (window as any).openai?.widgetState?.isCreating || false,
+    semanticRecords ? false : (window as any).openai?.widgetState?.isCreating || false,
   );
 
   const updateModalState = (view: any, edit: any, create: boolean) => {
@@ -204,15 +217,13 @@ export const TableBlock: React.FC<TableBlockProps> = ({
             .includes(v),
       ),
     );
+  const registeredMutation = (...verbs: string[]) => actions.some((action) => action.enabled !== false && Boolean(action.tool) && verbs.some((verb) => action.id === verb || String(action.tool).toLowerCase().includes(verb)));
   const canCreate =
-    permissions.canMutate &&
-    (hasVerb("create", "add") || capOn(capabilities, "create"));
+    permissions.canMutate && (semanticRecords ? registeredMutation("create", "add") : (hasVerb("create", "add") || capOn(capabilities, "create")));
   const canUpdate =
-    permissions.canMutate &&
-    (hasVerb("update", "edit") || capOn(capabilities, "update"));
+    permissions.canMutate && (semanticRecords ? registeredMutation("update", "edit") : (hasVerb("update", "edit") || capOn(capabilities, "update")));
   const canDelete =
-    permissions.canMutate &&
-    (hasVerb("delete", "remove") || capOn(capabilities, "delete"));
+    permissions.canMutate && (semanticRecords ? registeredMutation("delete", "remove") : (hasVerb("delete", "remove") || capOn(capabilities, "delete")));
   const showActions = true;
 
   // Suppress system audit fields (createdAt, updatedAt, __v, _id) from table view
@@ -299,7 +310,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({
       !/\b(all|pending|draft|inactive)\b/i.test(promptContext);
 
     // Defensive customer filtering OR explicit active prompt filter
-    if (audience === "customer" || isExplicitActiveFilter) {
+    if (!semanticRecords && (audience === "customer" || isExplicitActiveFilter)) {
       list = list.filter((rec: any) => {
         if (!rec || typeof rec !== "object") return true;
         const statusVal = String(
@@ -341,13 +352,12 @@ export const TableBlock: React.FC<TableBlockProps> = ({
     const term = searchTerm.toLowerCase().trim();
     return list.filter((rec) => {
       if (!rec || typeof rec !== "object") return false;
-      return Object.values(rec as Record<string, unknown>).some((val) =>
-        String(val ?? "")
-          .toLowerCase()
-          .includes(term),
-      );
+      return activeFields.some((field) => {
+        const value = getFieldValue(rec, field);
+        return String(value && typeof value === "object" ? JSON.stringify(value) : value ?? "").toLowerCase().includes(term);
+      });
     });
-  }, [localRecords, searchTerm, audience]);
+  }, [localRecords, searchTerm, audience, semanticRecords, activeFields]);
 
   // Sorting Logic
   const sortedRecords = useMemo(() => {
@@ -396,10 +406,13 @@ export const TableBlock: React.FC<TableBlockProps> = ({
   };
 
   const getToolName = (actionType: "create" | "update" | "delete") => {
+    const aliases = actionType === "create" ? ["create", "add"] : actionType === "update" ? ["update", "edit"] : ["delete", "remove"];
     const action = actions.find(
-      (a: any) => a.id === actionType || String(a.tool).includes(actionType),
+      (a: any) => semanticRecords
+        ? a.enabled !== false && Boolean(a.tool) && aliases.some((verb) => a.id === verb || String(a.tool).toLowerCase().includes(verb))
+        : a.id === actionType || String(a.tool).includes(actionType),
     );
-    return action?.tool || `${actionType}_item`;
+    return action?.tool || (semanticRecords ? "" : `${actionType}_item`);
   };
 
   const handleDelete = (record: Record<string, any>) => {
@@ -434,6 +447,13 @@ export const TableBlock: React.FC<TableBlockProps> = ({
     console.log(`[TableBlock] → Calling MCP tool "${toolName}" for delete:`, payload);
     try {
       const result = await callMcpTool(toolName, payload);
+      if (semanticRecords) {
+        const receipt = readToolOperationReceipt(result);
+        if (receipt.outcome !== "confirmed" || receipt.action !== "delete") {
+          showToast(receipt.outcome === "pending" ? "Deletion request is pending." : receipt.outcome === "failed" ? "The tool reported an unsuccessful deletion." : "The tool returned without confirming deletion.");
+          return;
+        }
+      }
       console.log(`[TableBlock] ✓ Delete tool "${toolName}" succeeded:`, result);
       // Commit: remove from local state only after success
       commitRecords((prev) =>
@@ -596,6 +616,14 @@ function parseCreatedRecord(
     console.log(`[TableBlock] → Calling MCP tool "${toolName}" for ${actionType}:`, payload);
     try {
       const result = await callMcpTool(toolName, payload);
+      if (semanticRecords) {
+        const receipt = readToolOperationReceipt(result);
+        const expected = isEdit ? "update" : "create";
+        if (receipt.outcome === "failed") { showToast("The tool reported an unsuccessful operation."); return; }
+        if (receipt.outcome === "confirmed" && receipt.action === expected) applyReQueryResult(result);
+        showToast(receipt.outcome === "pending" ? "Request accepted; completion is pending." : receipt.outcome === "confirmed" && receipt.action === expected ? "The tool confirmed this change. Showing returned data only." : "The tool returned without confirming this change.");
+        return;
+      }
       console.log(`[TableBlock] ✓ ${actionType} tool "${toolName}" succeeded:`, result);
       // Commit: update local state only after success
       if (isEdit) {
@@ -729,7 +757,7 @@ function parseCreatedRecord(
         <div className={styles.toolbarLeft}>
           {title && <h3 className={styles.title}>{title}</h3>}
           <div className={styles.searchContainer}>
-            <span className={styles.searchIcon}>🔍</span>
+            <span className={styles.searchIcon}><SearchIcon size={16} /></span>
             <input
               type="text"
               placeholder={`Search ${title ? title.toLowerCase() : "records"}...`}
@@ -746,7 +774,7 @@ function parseCreatedRecord(
             className={styles.addBtn}
             onClick={() => updateModalState(null, null, true)}
           >
-            + Add {title ? title.replace(/s$/i, "") : "Item"}
+            <PlusIcon size={16} /> Add {title ? title.replace(/s$/i, "") : "Item"}
           </button>
         )}
       </div>
@@ -765,6 +793,7 @@ function parseCreatedRecord(
                   <th
                     key={field.key}
                     className={`${styles.th} ${isSortable ? styles.thSortable : ""}`}
+                    aria-sort={isSortable ? (sortKey === field.key ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
                     onClick={() => isSortable && handleHeaderClick(field)}
                   >
                     <div className={styles.headerContent}>
@@ -779,9 +808,9 @@ function parseCreatedRecord(
                         >
                           {sortKey === field.key
                             ? sortDir === "asc"
-                              ? "▲"
-                              : "▼"
-                            : "↕"}
+                              ? <ChevronUpIcon size={12} />
+                              : <ChevronDownIcon size={12} />
+                            : <SortIcon size={12} />}
                         </span>
                       )}
                     </div>
@@ -805,9 +834,10 @@ function parseCreatedRecord(
                   showActions={showActions}
                   canUpdate={canUpdate}
                   canDelete={canDelete}
-                  onView={(rec) =>
-                    updateModalState(rec as Record<string, any>, null, false)
-                  }
+                  onView={(rec) => {
+                    if (onViewRecord) onViewRecord(rec);
+                    else updateModalState(rec as Record<string, any>, null, false);
+                  }}
                   onEdit={(rec) =>
                     updateModalState(null, rec as Record<string, any>, false)
                   }
@@ -867,7 +897,7 @@ function parseCreatedRecord(
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               >
-                &larr; Prev
+                <LeftArrowIcon size={14} /> Prev
               </button>
               <span className={styles.pageIndicator}>
                 Page {currentPage} of {totalPages}
@@ -878,7 +908,7 @@ function parseCreatedRecord(
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               >
-                Next &rarr;
+                Next <RightArrowIcon size={14} />
               </button>
             </div>
           )}
@@ -930,7 +960,7 @@ function parseCreatedRecord(
                 className={styles.deleteConfirmBtn}
                 onClick={handleConfirmDelete}
               >
-                🗑️ Delete Record
+                <TrashIcon size={16} /> Delete Record
               </button>
             </div>
           </div>

@@ -1,0 +1,6 @@
+.help { display:inline-flex; align-items:center; gap:.5rem; flex-wrap:wrap; font-weight:400; }
+.trigger { display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; border:0; padding:.2rem; border-radius:.3rem; background:transparent; color:var(--app-text-secondary); cursor:pointer; }
+.trigger:hover, .trigger[aria-expanded=true] { color:var(--app-text-highlighted-heading); background:var(--app-bg-secondary); }
+.trigger:focus-visible { outline:2px solid var(--app-card-active-border); outline-offset:2px; }
+.content { display:block; flex-basis:100%; padding:.65rem .8rem; border-left:2px solid var(--app-card-active-border); background:var(--app-bg-secondary); color:var(--app-text-secondary); font-size:.78rem; line-height:1.65; white-space:normal; overflow-wrap:anywhere; }
+@media(pointer:coarse) { .trigger { width:2.75rem; height:2.75rem; } }

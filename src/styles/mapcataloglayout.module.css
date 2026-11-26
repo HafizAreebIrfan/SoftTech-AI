@@ -3,8 +3,8 @@
 .layoutContainer {
   width: 100%;
   box-sizing: border-box;
-  color: var(--app-text-primary, #ffffff);
-  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--app-text-primary, rgb(var(--palette-ffffff)));
+  font-family: var(--font-body, 'Poppins', sans-serif);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -28,10 +28,10 @@
 }
 
 .mainTitle {
-  font-family: 'Jost', sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 24px;
   font-weight: 800;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -39,7 +39,7 @@
 
 .subTitle {
   font-size: 13px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
   display: flex;
   align-items: center;
@@ -57,12 +57,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 8px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   padding: 6px 12px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -70,14 +70,14 @@
 }
 
 .viewToggleBtn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
+  background: rgb(var(--palette-ffffff) / 0.06);
+  color: rgb(var(--palette-ffffff));
 }
 
 .viewToggleBtnActive {
-  background: rgba(0, 108, 228, 0.15);
-  border-color: var(--widget-accent, #006ce4);
-  color: #ffffff;
+  background: rgb(var(--palette-006ce4) / 0.15);
+  border-color: var(--widget-accent, rgb(var(--palette-006ce4)));
+  color: rgb(var(--palette-ffffff));
 }
 
 .mapFloatingToggle {
@@ -88,12 +88,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: rgba(18, 19, 22, 0.85);
+  background: rgb(var(--palette-121316) / 0.85);
   backdrop-filter: blur(8px);
   padding: 4px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.12);
+  box-shadow: 0 4px 14px rgb(var(--palette-000000) / 0.4);
 }
 
 /* Full-bleed map stage: reaches widget edges left↔right and full screen height */
@@ -110,7 +110,7 @@
 
 /* Fullscreen map while a detail panel is docked. */
 .mapStageDetailOpen {
-  height: 100vh;
+  height: var(--map-docked-stage-height, 100vh);
   min-height: 560px;
 }
 
@@ -124,10 +124,10 @@
   bottom: 14px;
   width: min(400px, calc(100% - 28px));
   z-index: 1200;
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 16px;
-  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.62);
+  box-shadow: 0 20px 55px rgb(var(--palette-000000) / 0.62);
   overflow-y: auto;
   overflow-x: hidden;
   padding: 16px;
@@ -140,7 +140,7 @@
 }
 
 .mapDetailDock::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgb(var(--palette-ffffff) / 0.14);
   border-radius: 8px;
 }
 
@@ -155,7 +155,7 @@
   }
 
   .mapStageDetailOpen {
-    height: 78vh; /* fallback only (no inline px set) */
+    height: var(--map-docked-stage-height, 78vh); /* Frozen px height wins at every breakpoint. */
     max-height: 900px;
   }
 

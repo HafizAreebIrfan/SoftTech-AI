@@ -30,4 +30,5 @@ export interface WidgetLayoutProps {
   actions?: WidgetAction[];
   audience?: WidgetAudience;
   presentationPlan?: PresentationPlan;
+  onViewRecord?: (record: unknown) => void;
 }

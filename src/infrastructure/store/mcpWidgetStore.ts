@@ -1,6 +1,16 @@
 import { create } from "zustand";
 import { useEffect } from "react";
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
+import {
+  getConnectedMcpApp,
+  setConnectedMcpApp,
+  setMcpToolInput,
+} from "../../utils/mcp/mcpAppBridge";
+
+import { extractSemanticRecords, projectSemanticRecord, readToolOperationReceipt, type SemanticField } from "../../domain/widgets/recordSemantics";
+import { bindRecordIdentifiers, mergeReturnedRecord, readRecordPath } from "../../domain/widgets/workItemEditing";
+import { callMcpTool, canCallMcpTools } from "../../utils/mcp/mcpAppBridge";
+import type { WidgetAction } from "../../domain/entities/GenericWidget";
 
 import {
   McpToolResultPayload,
@@ -53,7 +63,9 @@ const isMcpToolResultPayload = (
  */
 export const hasWidgetPayload = (value: unknown): boolean => {
   if (!value || typeof value !== "object") return false;
-  const payload = value as Record<string, unknown>;
+  const payload = value as Record<string, any>;
+  if (payload.isError || payload.structuredContent?.metadata?.uiEnabled === false ||
+      payload._meta?.widget?.metadata?.uiEnabled === false) return false;
   const meta = payload._meta as Record<string, unknown> | undefined;
   if (meta && typeof meta === "object" && meta.widget) return true;
   const sc = payload.structuredContent as Record<string, unknown> | undefined;
@@ -65,6 +77,15 @@ export const hasWidgetPayload = (value: unknown): boolean => {
     );
   }
   return false;
+};
+
+export const shouldReplaceWidget = (value: unknown): boolean => {
+  if (!hasWidgetPayload(value)) return false;
+  const payload = value as Record<string, any>;
+  const sc = payload.structuredContent || {};
+  if (payload._meta?.widget || sc.collection || sc.blocks) return true;
+  const data = sc.data;
+  return data !== null && data !== undefined && (Array.isArray(data) ? data.length > 0 : typeof data !== "object" || Object.keys(data).length > 0);
 };
 
 export const extractToolResult = (
@@ -268,7 +289,7 @@ export const useMcpWidgetStore = create<McpWidgetState>((set) => ({
   toolResult: getInitialToolResult(),
   subViewHistory: [],
 
-  setToolResult: (payload) => {
+  setToolResult: (payload, subViews = []) => {
     if (!payload) {
       return;
     }
@@ -328,7 +349,7 @@ export const useMcpWidgetStore = create<McpWidgetState>((set) => ({
 
     set({
       toolResult: payload,
-      subViewHistory: [],
+      subViewHistory: subViews,
     });
   },
 
@@ -402,44 +423,117 @@ export const useMcpWidgetStore = create<McpWidgetState>((set) => ({
   },
 }));
 
+export const openDocumentRecord = async (record: unknown, actions: WidgetAction[], fields: SemanticField[]) => {
+  const root = useMcpWidgetStore.getState().toolResult;
+  const title = projectSemanticRecord(record, fields, "document")?.title || "Document";
+  const view = { title, data: record, sourceRecord: record, blockType: "detail" };
+  useMcpWidgetStore.getState().pushSubView(view);
+  const detail = actions.find((action) => action.enabled !== false && action.tool && /^(view|view_details|detail|read|get_item)$/i.test(action.id));
+  if (!detail || !canCallMcpTools()) return;
+  const contract = actions.find((action) => action.documentEdit?.refresh?.tool === detail.tool)?.documentEdit;
+  const args = detail.itemIdentifiers ? bindRecordIdentifiers(record, detail.itemIdentifiers, fields) : contract?.refresh ? bindRecordIdentifiers(record, contract.refresh.identifiers, fields) : null;
+  const id = readRecordPath(record, "id", fields) ?? readRecordPath(record, "_id", fields);
+  if (!args && (detail.itemIdentifiers || contract?.refresh)) return;
+  if (!args && typeof id !== "string" && typeof id !== "number") return;
+  try {
+    const result = await callMcpTool(detail.tool, { ...contract?.refresh?.arguments, ...(args || { id }) });
+    const state = useMcpWidgetStore.getState();
+    if (state.toolResult !== root || state.subViewHistory[state.subViewHistory.length - 1] !== view || readToolOperationReceipt(result).outcome === "failed") return;
+    const raw = result && typeof result === "object" ? result as Record<string, any> : {};
+    const returned = extractSemanticRecords(raw.structuredContent?.data ?? raw.data).find((candidate) => String(readRecordPath(candidate, "id", fields) ?? readRecordPath(candidate, "_id", fields)) === String(id));
+    if (returned) state.updateActiveSubViewData?.(mergeReturnedRecord(record, returned));
+  } catch {
+    return;
+  }
+};
+
+export const updateWidgetRecord = (original: unknown, returned: unknown) => {
+  const state = useMcpWidgetStore.getState();
+  const activeView = state.subViewHistory[state.subViewHistory.length - 1];
+  const source = activeView?.sourceRecord || original;
+  const payload = state.toolResult;
+  const canUpdateRoot = Boolean(payload && extractSemanticRecords(payload.structuredContent.data, payload.structuredContent.collection?.dataPath).includes(source));
+  const replace = (value: unknown, depth = 0): unknown => {
+    if (value === source) return returned;
+    if (depth > 5) return value;
+    if (Array.isArray(value)) return value.map((item) => replace(item, depth + 1));
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, replace(child, depth + 1)]));
+    return value;
+  };
+  if (activeView) {
+    const records = Array.isArray(activeView.data) ? activeView.data : [activeView.data];
+    if (!records.includes(original)) return;
+    const history = state.subViewHistory.map((view) => view === activeView ? { ...view, ...(view.sourceRecord ? { sourceRecord: returned } : {}), data: Array.isArray(view.data) ? view.data.map((record) => record === original ? returned : record) : returned } : view);
+    if (payload && canUpdateRoot) state.setToolResult({ ...payload, structuredContent: { ...payload.structuredContent, data: replace(payload.structuredContent.data) as any } }, history);
+    else useMcpWidgetStore.setState({ subViewHistory: history });
+    return;
+  }
+  if (!payload || !canUpdateRoot) return;
+  state.setToolResult({ ...payload, structuredContent: { ...payload.structuredContent, data: replace(payload.structuredContent.data) as any } });
+};
+
 if (typeof window !== "undefined") {
   (window as any).__MCP_WIDGET_STORE__ = useMcpWidgetStore;
 }
 
+export const receiveWidgetToolResult = (result: unknown): boolean => {
+  const raw = result && typeof result === "object" ? { ...(result as Record<string, any>) } : null;
+  if (raw?.structuredContent?.metadata?.uiEnabled === false || raw?._meta?.widget?.metadata?.uiEnabled === false) {
+    const current = useMcpWidgetStore.getState().toolResult;
+    const incomingName = raw._meta?.widget?.metadata?.apiName || raw.structuredContent?.metadata?.apiName || raw.structuredContent?.title;
+    const currentName = current?._meta?.widget && typeof current._meta.widget === "object" ? (current._meta.widget as any).metadata?.apiName || current.structuredContent.title : current?.structuredContent.metadata?.apiName || current?.structuredContent.title;
+    if (!current || !incomingName || incomingName === currentName) useMcpWidgetStore.getState().resetToolResult();
+    return false;
+  }
+  if (!shouldReplaceWidget(raw)) return false;
+  const current = useMcpWidgetStore.getState().toolResult;
+  const incomingContent = raw?.structuredContent;
+  if (current && !raw?._meta?.widget && !incomingContent?.collection && !incomingContent?.blocks) {
+    if (incomingContent?.title !== current.structuredContent.title || current.structuredContent.collection?.purpose === "analytics") return false;
+    raw!.structuredContent = { ...current.structuredContent, ...incomingContent, collection: current.structuredContent.collection, actions: current.structuredContent.actions, capabilities: current.structuredContent.capabilities, metadata: current.structuredContent.metadata };
+  }
+  const payload = extractToolResult(raw);
+  if (!payload) return false;
+  useMcpWidgetStore.getState().setToolResult(payload);
+  return true;
+};
+
 export const useMcpToolResult = () => {
   const toolResult = useMcpWidgetStore((state) => state.toolResult);
-  const setToolResult = useMcpWidgetStore((state) => state.setToolResult);
-  const resetToolResult = useMcpWidgetStore((state) => state.resetToolResult);
 
-  useApp({
+  const { app, isConnected } = useApp({
     appInfo: {
-      name: toolResult?.structuredContent?.title || "SoftTech AI Widget",
+      name: "SoftTech AI Widget",
       version: "1.0.0",
     },
-
     capabilities: {},
-
     onAppCreated: (app) => {
-      console.log("[MCP Widget] App created");
-
+      app.ontoolinput = ({ arguments: args }) => {
+        setMcpToolInput(args);
+      };
+      app.ontoolcancelled = () => {
+        setMcpToolInput(undefined);
+      };
       app.ontoolresult = (result) => {
-        console.log("[MCP Widget] ontoolresult:", result);
-        // Text-only / error result → drop any widget so the host shows its
-        // text answer instead of a stale or empty UI. (#7)
-        if (!hasWidgetPayload(result)) {
-          resetToolResult();
-          return;
-        }
-        const payload = extractToolResult(result);
-        if (payload) {
-          setToolResult(payload);
-        }
+        receiveWidgetToolResult(result);
       };
     },
   });
 
   useEffect(() => {
+    if (!app || !isConnected) return;
+    setConnectedMcpApp(app);
+    return () => {
+      if (getConnectedMcpApp() === app) {
+        setConnectedMcpApp(null);
+        setMcpToolInput(undefined);
+      }
+    };
+  }, [app, isConnected]);
+
+  useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent || getConnectedMcpApp()) return;
       const message = event.data;
 
       if (!message || typeof message !== "object") {
@@ -455,23 +549,7 @@ export const useMcpToolResult = () => {
 
       console.log("[MCP Widget] JSON-RPC tool result notification:", message);
 
-      if (!hasWidgetPayload(message.params)) {
-        // Text-only / error result → drop any widget so the host shows text. (#7)
-        resetToolResult();
-        return;
-      }
-
-      const payload = extractToolResult(message.params);
-
-      if (!payload) {
-        console.warn(
-          "[MCP Widget] Invalid tool result params:",
-          message.params,
-        );
-        return;
-      }
-
-      setToolResult(payload);
+      receiveWidgetToolResult(message.params);
     };
 
     window.addEventListener("message", handleMessage);
@@ -479,7 +557,7 @@ export const useMcpToolResult = () => {
     return () => {
       window.removeEventListener("message", handleMessage);
     };
-  }, [setToolResult, resetToolResult]);
+  }, []);
 
   return toolResult;
 };

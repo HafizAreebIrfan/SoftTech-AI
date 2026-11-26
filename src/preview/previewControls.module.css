@@ -1,0 +1,15 @@
+.ticketButton { display:inline-flex; align-items:center; gap:.45rem; padding:.6rem .8rem; border:1px solid var(--app-card-border); border-radius:.35rem; background:var(--app-bg-secondary); color:var(--app-text-primary); font:inherit; font-size:.78rem; cursor:pointer; }
+.ticketButton:focus-visible { outline:2px solid var(--app-card-active-border); outline-offset:3px; }
+.ticketNotice { margin:.5rem 1rem; color:var(--app-text-secondary); font-family:"Poppins",sans-serif; font-size:.78rem; line-height:1.7; }
+.themeButton { display:inline-flex; align-items:center; justify-content:center; min-width:2.5rem; min-height:2.5rem; border:1px solid var(--app-card-border); border-radius:.35rem; background:var(--app-bg-secondary); color:var(--app-text-primary); cursor:pointer; }
+.themeButton:focus-visible { outline:2px solid var(--app-card-active-border); outline-offset:3px; }
+.companySelect { border:1px solid var(--preview-company-accent, var(--app-card-active-border)); }
+.audience { border:1px solid var(--app-card-border); }
+.audience[aria-pressed=true] { border-color:var(--app-brand-blue); }
+.stage { padding:0; }
+.stage[data-mobile=true] { padding:32px 16px; }
+.stage[data-mobile=true][data-embedded=true] { padding:16px 8px; }
+.frame { width:100%; height:auto; }
+.frame[data-viewport=mobile] { width:390px; height:812px; }
+.frame[data-viewport=mobile-plus] { width:430px; height:880px; }
+.frame[data-embedded=true] { height:640px; }

@@ -15,6 +15,10 @@ import { enrichRecordViaDetailTool } from "../helper/detailEnrichment";
 import { requestDisplayMode } from "../../../utils/mcp";
 import { env } from "../../../infrastructure/config/env";
 import { useMcpWidgetStore } from "../../../infrastructure/store/mcpWidgetStore";
+import { useCssVariables } from "../../../hooks/useCssVariables";
+import MapMarkerIcon from "../../../assets/icons/MapMarkerIcon";
+import LayoutGridIcon from "../../../assets/icons/LayoutGridIcon";
+import { MapIcon } from "../../../assets/icons/WidgetIcons";
 
 export const MapCatalogLayout: React.FC<WidgetLayoutProps> = ({
   title = "Results based on your search",
@@ -51,6 +55,10 @@ export const MapCatalogLayout: React.FC<WidgetLayoutProps> = ({
   const [dockedStageHeight, setDockedStageHeight] = useState<number | null>(
     null,
   );
+  const mapStageRef = useCssVariables<HTMLDivElement>({
+    "--map-docked-stage-height":
+      detailRecord && dockedStageHeight ? `${dockedStageHeight}px` : undefined,
+  });
   const enrichSeqRef = useRef(0);
 
   const typedRecords = useMemo(
@@ -354,7 +362,7 @@ export const MapCatalogLayout: React.FC<WidgetLayoutProps> = ({
           <div className={styles.headerTitleCol}>
             <h2 className={styles.mainTitle}>{displayTitle}</h2>
             <p className={styles.subTitle}>
-              <span>📍</span>
+              <MapMarkerIcon size={14} />
               <span>{derivedSubtitle}</span>
             </p>
           </div>
@@ -367,7 +375,7 @@ export const MapCatalogLayout: React.FC<WidgetLayoutProps> = ({
                 onClick={() => setViewMode("map")}
                 title="Switch to Map View"
               >
-                <span>🗺️</span>
+                <MapIcon size={16} />
                 <span>Map</span>
               </button>
 
@@ -377,7 +385,7 @@ export const MapCatalogLayout: React.FC<WidgetLayoutProps> = ({
                 onClick={showGrid}
                 title="Switch to Cards Grid View"
               >
-                <span>⊞</span>
+                <LayoutGridIcon size={16} />
                 <span>Grid</span>
               </button>
             </div>
@@ -400,11 +408,7 @@ export const MapCatalogLayout: React.FC<WidgetLayoutProps> = ({
         /* VIEW MODE 2: Pure fullscreen map with floating peek carousel and docked detail */
         <div
           className={`${styles.mapStage} ${detailRecord ? styles.mapStageDetailOpen : ""}`}
-          style={
-            detailRecord && dockedStageHeight
-              ? { height: `${dockedStageHeight}px` }
-              : undefined
-          }
+          ref={mapStageRef}
         >
           {!isMapOnly && (
             <div className={styles.mapFloatingToggle}>
@@ -414,7 +418,7 @@ export const MapCatalogLayout: React.FC<WidgetLayoutProps> = ({
                 onClick={() => setViewMode("map")}
                 title="Switch to Map View"
               >
-                <span>🗺️</span>
+                <MapIcon size={16} />
                 <span>Map</span>
               </button>
 
@@ -424,7 +428,7 @@ export const MapCatalogLayout: React.FC<WidgetLayoutProps> = ({
                 onClick={showGrid}
                 title="Switch to Cards Grid View"
               >
-                <span>⊞</span>
+                <LayoutGridIcon size={16} />
                 <span>Grid</span>
               </button>
             </div>

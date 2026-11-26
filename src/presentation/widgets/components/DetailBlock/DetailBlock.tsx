@@ -1,3 +1,4 @@
+import viewStyles from "../../../../styles/DetailBlock.presentation.module.css";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import styles from "../../../../styles/detailblock.module.css";
 import type { DetailBlockProps } from "../../../../interfaces/mcp/detailblock.interface";
@@ -24,6 +25,21 @@ import {
 import { addToCartAndSync } from "../../../../utils/cart";
 import { getValue } from "../../../../utils";
 import { enrichRecordViaDetailTool } from "../../helper/detailEnrichment";
+import TicketCard from "./TicketCard";
+import type { TicketInfo } from "../../../../interfaces/mcp/ticketCard.interface";
+import { useCssVariables } from "../../../../hooks/useCssVariables";
+import LeftArrowIcon from "../../../../assets/icons/LeftArrow";
+import RightArrowIcon from "../../../../assets/icons/RightArrow";
+import RatingStarIcon from "../../../../assets/icons/RatingStarIcon";
+import CheckIcon from "../../../../assets/icons/CheckIcon";
+import MapMarkerIcon from "../../../../assets/icons/MapMarkerIcon";
+import BuildingIcon from "../../../../assets/icons/BuildingIcon";
+import ShieldLockIcon from "../../../../assets/icons/ShieldLockIcon";
+import CartIcon from "../../../../assets/icons/CartIcon";
+import BoltIcon from "../../../../assets/icons/BoltIcon";
+import PlusIcon from "../../../../assets/icons/Plus";
+import { ArrowUpRightIcon } from "../../../../assets/icons/WorkspaceIcons";
+import { CarIcon, CircleIcon, MinusIcon, TruckIcon, UndoIcon } from "../../../../assets/icons/WidgetIcons";
 
 /* ------------------------------------------------------------------ *
  * Generic field-role detection. Everything below keys off field
@@ -52,6 +68,53 @@ const isScalar = (v: unknown): v is string | number | boolean =>
 
 const looksLikeId = (k: string): boolean =>
   /^(id|_id|__v|uuid|guid|slug)$/i.test(k) || /(^|_)ids?$|Ids?$/.test(k);
+
+/** Hypermedia / transport keys (REST `self`, `expand`, HATEOAS links …)
+ * describe the API plumbing, never the record's business content — they must
+ * never render as detail fields. */
+const INTERNAL_DETAIL_KEY_RE = /^(self|expand|href|etag|raw|rawjson)$/i;
+/** Transport URL keys whose value is a plumbing endpoint, not a business link. */
+const TRANSPORT_URL_KEY_RE =
+  /^(self|selfurl|href|expand|apiurl|resturl|baseurl|endpoint|apibaseurl)$/i;
+
+/**
+ * Nested collections that are NEVER stock or reference chips regardless of
+ * item shape: dedicated sections already exist for bookings/reviews/features,
+ * and the rest are tracker/sidecar data (comments, attachments, worklogs …).
+ */
+const NON_INVENTORY_COLLECTION_KEY_RE =
+  /^(bookings?|reviews?|features?|amenities|images?|photos?|attachments?|comments?|worklogs?|transitions?|changelog|subtasks?|issuelinks|specifications|fields|renderedfields)$/i;
+
+/**
+ * Does one child record look like salable / reservable stock (inventory)?
+ * Shape-only test on the item's OWN keys: pricing keys, counting keys that
+ * BEGIN with an availability/stock word (availabilityStatus, stockQuantity,
+ * quantityAvailable — NOT boolean flags like `isAvailable`), or a picture.
+ * Reference collections (issue types, workflow versions, permission sets,
+ * transitions …) carry none of these and must never be inventory.
+ */
+const INVENTORY_MONEY_KEY_RE = /(price|rate|cost|fee|fare|charge|amount)/i;
+const INVENTORY_COUNTING_KEY_RE =
+  /^(available|availability|avail|stock|inventory|capacity|quantity|vacanc|freedates?|opendates?)/i;
+const isInventoryShapedItem = (item: Record<string, any>): boolean => {
+  if (!item || typeof item !== "object") return false;
+  if (
+    extractFirstImageUrl(item.image) ||
+    extractFirstImageUrl(item.thumbnail) ||
+    extractFirstImageUrl(item.$image) ||
+    extractFirstImageUrl(item.images)
+  ) {
+    return true;
+  }
+  return (
+    Object.keys(item).some(
+      (k) =>
+        INVENTORY_MONEY_KEY_RE.test(k) ||
+        INVENTORY_COUNTING_KEY_RE.test(k) ||
+        /^(sku|model)$/i.test(k),
+    )
+  );
+};
 
 /** camelCase / snake_case / $prefixed → "Title Case". */
 const humanizeKey = (key: string): string =>
@@ -237,36 +300,61 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     return null;
   }, [records]);
 
-  // Child items (e.g. inventory, products, catalog items) available at this location
-  const nestedItems = useMemo(() => {
+  // Nested object-array collections on this record, classified by SHAPE
+  // only: a nested collection counts as "inventory" when its items look
+  // like salable/reservable stock (pricing, availability, stock keys or a
+  // picture). Everything else (issue types, workflow versions, components,
+  // permissions, reviews …) is reference data — it must never turn its
+  // parent into a location or inherit inventory copy.
+  const nestedCollections = useMemo(() => {
     if (!targetRecord) return [];
+    const collections: Array<{
+      key: string;
+      items: Record<string, any>[];
+      isInventory: boolean;
+    }> = [];
     for (const [key, val] of Object.entries(targetRecord)) {
+      if (NON_INVENTORY_COLLECTION_KEY_RE.test(key)) continue;
       if (
         Array.isArray(val) &&
         val.length > 0 &&
         typeof val[0] === "object" &&
-        val[0] !== null &&
-        !["bookings", "reviews", "features", "amenities", "images", "photos", "fields", "specifications"].includes(key)
+        val[0] !== null
       ) {
-        return val.filter((it): it is Record<string, any> =>
-          Boolean(it && typeof it === "object"),
+        const items = val.filter(
+          (it): it is Record<string, any> => Boolean(it && typeof it === "object"),
         );
+        if (items.length === 0) continue;
+        collections.push({ key, items, isInventory: isInventoryShapedItem(items[0]) });
       }
     }
-    return [];
+    return collections;
   }, [targetRecord]);
+
+  // Child inventory items (e.g. cars at a branch, rooms at a property)
+  const nestedItems = useMemo(
+    () => nestedCollections.find((c) => c.isInventory)?.items ?? [],
+    [nestedCollections],
+  );
+
+  // Reference lists (issue types, versions, components, permission sets …)
+  // rendered as neutral non-commercial context, never as bookable stock.
+  const referenceCollections = useMemo(
+    () => nestedCollections.filter((c) => !c.isInventory && c.items[0].name),
+    [nestedCollections],
+  );
 
   // Detect physical location, branch, or facility records (strictly record-based, never forced on child items)
   const isLocationRecord = useMemo(() => {
     if (!targetRecord) return false;
 
-    // 1. If the record contains a list of nested inventory/items, it is a location container
-    if (nestedItems.length > 0) return true;
-
-    // 2. If the record has product/item specific attributes, it is an item/product, NEVER a location
+    // 1. Product/item specific attributes on the record itself → it IS an
+    //    item, and an item is NEVER a location (checked first so a priced
+    //    record that happens to carry child lists — its own options or
+    //    variants — still renders as the item it is).
     if (
       (targetRecord.make && targetRecord.model) ||
-      targetRecord.sku ||
+      targetRecord.sku != null ||
       targetRecord.dailyRate != null ||
       targetRecord.pricePerDay != null ||
       targetRecord.nightlyRate != null ||
@@ -276,6 +364,10 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     ) {
       return false;
     }
+
+    // 2. Inventory-shaped nested collections → container record (branch /
+    //    property / catalog) over reservable stock.
+    if (nestedItems.length > 0) return true;
 
     // 3. Check for physical location indicators on the record itself
     const nameStr = String(
@@ -356,9 +448,12 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
       metadata.themeColor ||
       metadata.accentColor ||
       (window as any).__WIDGET_METADATA__?.themeColor ||
-      "#3b82f6"
+      "var(--app-brand-blue)"
     );
   }, [metadata]);
+  const accentRef = useCssVariables<HTMLDivElement>({
+    "--widget-accent": themeColor,
+  });
 
   const fieldMap = useMemo(() => {
     const m = new Map<string, FieldSchema>();
@@ -924,6 +1019,11 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     for (const [k, v] of Object.entries(targetRecord)) {
       if (k.startsWith("$")) continue;
       if (looksLikeId(k)) continue;
+      // Platform-internal tracker fields (customfield_10000 …) are noise.
+      if (/^customfield/i.test(k)) continue;
+      // Hypermedia / transport keys (REST `self`, `expand`, …) describe the
+      // API plumbing, never the record — never render as detail fields.
+      if (INTERNAL_DETAIL_KEY_RE.test(k)) continue;
       if (optionKeys.has(k)) continue;
       if (priceInfo.key && k === priceInfo.key) continue;
       if (
@@ -967,6 +1067,16 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
         const field = fieldMap.get(k);
         if (field?.hidden) continue;
 
+        // Transport-shaped URL values (self endpoints etc.) are plumbing;
+        // business URLs (website, pageUrl …) stay visible.
+        if (
+          typeof v === "string" &&
+          /^https?:\/\//i.test(v) &&
+          TRANSPORT_URL_KEY_RE.test(k)
+        ) {
+          continue;
+        }
+
         if (field && (field.type === "date" || field.type === "datetime")) {
           const d = new Date(String(v));
           display = isNaN(d.getTime()) ? String(v) : d.toLocaleDateString();
@@ -985,8 +1095,18 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
   }, [targetRecord, fieldMap, optionGroups, priceInfo.key]);
 
   /* ---------------------- Status / availability ------------------------ */
+  const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
+
   const statusBadge = useMemo(() => {
     if (!targetRecord) return "";
+    // Detail normalizers pre-compute $status from nested business content
+    // (e.g. Jira nests status under `fields`) — prefer it, then scan the
+    // record's own keys by SHAPE. Never entity/company names.
+    const precomputed = targetRecord.$status ?? targetRecord.status ?? targetRecord.state;
+    if (isScalar(precomputed) && String(precomputed).trim()) {
+      const str = String(precomputed).trim();
+      return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+    }
     for (const [k, v] of Object.entries(targetRecord)) {
       if (STATUS_KEY_RE.test(k) && isScalar(v) && String(v).trim()) {
         const str = String(v).trim();
@@ -997,9 +1117,247 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     return "";
   }, [targetRecord]);
 
-  /* ----------------------- Rental Calendar & Booking ------------------- */
-  const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
+  /* ---------------------- Ticket / work-item shape ---------------------- *
+   * WORK-ITEM TEMPLATE SELECTOR — fires when the record carries the
+   * administrative descriptor cluster of an issue tracker / task system:
+   * an issue-KEY pattern, status / priority / assignee / issue-type
+   * descriptors (nested objects or scalars), due/created dates — and does
+   * NOT carry commerce or rental shape (no unit price, no hero media).
+   * Detection is purely on field SHAPE and value patterns — never on
+   * entity, company or industry names.
+   * --------------------------------------------------------------------- */
+  const ticketInfo = useMemo<TicketInfo | null>(() => {
+    if (!targetRecord) return null;
+    if (isLocationRecord || isRental) return null;
+    // Priced / media-led shapes have their own commerce & rental templates.
+    if (priceInfo.display || allImages.length > 0) return null;
 
+    const root: Record<string, any> = targetRecord;
+    // Read a nested fields wrapper transparently: the record may be
+    // { key, fields: { summary, status … } } (REST detail style) or flat.
+    const wrapperContent: Record<string, any> =
+      root.fields && typeof root.fields === "object" && !Array.isArray(root.fields)
+        ? { ...root.fields, ...root }
+        : root;
+
+    const readAny = (...keys: string[]): any => {
+      for (const src of [root, wrapperContent]) {
+        for (const k of keys) {
+          const v = src[k];
+          if (v !== undefined && v !== null && v !== "") return v;
+        }
+      }
+      return undefined;
+    };
+    const descriptorName = (v: any): string | null =>
+      v == null
+        ? null
+        : typeof v === "object"
+          ? isScalar(v.name) && String(v.name).trim()
+            ? String(v.name).trim()
+            : isScalar(v.displayName) && String(v.displayName).trim()
+              ? String(v.displayName).trim()
+              : null
+          : isScalar(v) && String(v).trim()
+            ? String(v).trim()
+            : null;
+
+    // (a) Issue-key pattern, e.g. SOFTTECHAI-8
+    const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]+-\d+$/;
+    const keyRaw =
+      isScalar(root.key) && ISSUE_KEY_RE.test(String(root.key).trim())
+        ? String(root.key).trim()
+        : isScalar(root.issueKey) && ISSUE_KEY_RE.test(String(root.issueKey).trim())
+          ? String(root.issueKey).trim()
+          : null;
+
+    // (b) Descriptor cluster
+    const statusVal = readAny("status", "state");
+    const statusName = descriptorName(statusVal);
+    const priorityVal = readAny("priority", "severity");
+    const priorityName = descriptorName(priorityVal);
+    const assigneeObj = readAny(
+      "assignee", "assignedTo", "assigneeName", "owner",
+    );
+    const assigneeName =
+      assigneeObj && typeof assigneeObj === "object"
+        ? descriptorName(assigneeObj.displayName ?? assigneeObj.name ?? assigneeObj.username)
+        : descriptorName(assigneeObj);
+    const typeVal = readAny("issuetype", "issueType", "taskType", "ticketType", "type");
+    const typeName = descriptorName(typeVal);
+    const typeIsDescriptor =
+      typeVal !== undefined &&
+      typeof typeVal === "object" &&
+      !Array.isArray(typeVal);
+
+    // (c) Date cluster (due / created / updated) — ISO-ish strings only.
+    const dueRaw = readAny("duedate", "dueDate", "due_date", "due", "deadline");
+    const dueStr =
+      dueRaw && (isScalar(dueRaw) || dueRaw instanceof Date)
+        ? String(dueRaw)
+        : null;
+    const createdRaw = readAny("created", "createdate", "createdAt", "created_at");
+    const createdStr =
+      createdRaw && isScalar(createdRaw) ? String(createdRaw) : null;
+
+    const hasStatus = Boolean(statusName);
+    const hasAssignee = Boolean(assigneeName) || (assigneeObj && typeof assigneeObj === "object");
+    const hasPriority = Boolean(priorityName);
+    const hasType = typeIsDescriptor || Boolean(typeName);
+    const dueScore = dueStr ? 1 : 0;
+
+    const score =
+      (keyRaw ? 2 : 0) +
+      (hasStatus ? 1 : 0) +
+      (hasAssignee ? 1 : 0) +
+      (hasPriority ? 1 : 0) +
+      (hasType ? 1 : 0) +
+      dueScore;
+
+    // Cluster threshold: a standalone status string alone must NOT turn an
+    // ordinary priced/inventory record into a work item; the descriptor
+    // cluster has to be genuinely tracker-like.
+    if (score < 3 || !hasStatus) return null;
+
+    // ---- Template data -------------------------------------------------
+    const summary = String(
+      root.$title ??
+        wrapperContent.summary ??
+        root.summary ??
+        root.title ??
+        keyRaw ??
+        "",
+    ).trim();
+
+    const sLower = (statusName || "").toLowerCase();
+    const statusTone = /done|complete|resolved|closed|approv|paid|shipped|delivered|finish/.test(sLower)
+      ? "done"
+      : /progress|review|testing|active|working|start/.test(sLower)
+        ? "progress"
+        : /block|fail|cancel|decline|error|reject|overdue/.test(sLower)
+          ? "blocked"
+          : "todo";
+
+    const pLower = (priorityName || "").toLowerCase();
+    const priorityTone = /high|urgent|critical|severe|major|p1|p2|blocker/
+      .test(pLower)
+      ? "high"
+      : /low|minor|trivial|p4|p5|negligible/.test(pLower)
+        ? "low"
+        : "medium";
+
+    // Assignee avatar: descriptor's avatarUrls ({url} objects, prefer 48x48).
+    let assigneeAvatarUrl: string | null = null;
+    const avatarRaw =
+      assigneeObj && typeof assigneeObj === "object"
+        ? assigneeObj.avatarUrls ?? assigneeObj.avatarUrl ?? assigneeObj.avatar
+        : null;
+    if (Array.isArray(avatarRaw)) {
+      const preferred = avatarRaw.find(
+        (a: any) => String(a?.size || a?.name || "").includes("48x48"),
+      );
+      const url = preferred?.url || avatarRaw[0]?.url;
+      if (typeof url === "string") assigneeAvatarUrl = url;
+    } else if (avatarRaw && typeof avatarRaw === "object" && avatarRaw.url) {
+      assigneeAvatarUrl = avatarRaw.url;
+    } else if (typeof avatarRaw === "string") {
+      assigneeAvatarUrl = extractFirstImageUrl(avatarRaw);
+    }
+
+    const reporterName = descriptorName(
+      readAny("reporter", "createdby", "submittedby"),
+    );
+    const typeIconUrl =
+      typeVal && typeof typeVal === "object"
+        ? extractFirstImageUrl(typeVal.iconUrl ?? typeVal.icon ?? typeVal.$image)
+        : null;
+
+    const dueOverdue = Boolean(
+      dueStr && new Date(dueStr) < new Date(todayStr),
+    );
+
+    // Strip light markup from description (tracker bodies are often HTML/ADF).
+    const descRaw = root.$description ?? wrapperContent.description ?? root.description;
+    const description =
+      typeof descRaw === "string" && descRaw.trim()
+        ? descRaw
+            .replace(/<[^>]+>/g, " ")
+            .replace(/&[a-z#0-9]+;/gi, " ")
+            .replace(/\s+/g, " ")
+            .trim()
+        : null;
+
+    const labelsRaw = wrapperContent.labels ?? root.labels;
+    const labels = Array.isArray(labelsRaw)
+      ? labelsRaw.filter(isScalar).map(String).filter(Boolean)
+      : typeof labelsRaw === "string"
+        ? labelsRaw
+            .split(/[,;|]/)
+            .map((s: string) => s.trim())
+            .filter(Boolean)
+        : [];
+
+    // Remaining scalar facets (project name, project key, custom fields …)
+    const handledKeys = new Set([
+      "fields", "status", "state", "priority", "severity",
+      "assignee", "assignedto", "assigneename", "owner",
+      "issuetype", "tasktype", "tickettype", "type",
+      "duedate", "due", "deadline", "summary", "labels",
+      "reporter", "created", "createdate", "createdat", "id", "_id",
+      "key", "issuekey",
+      "avatarurls", "iconurl", "thumbnailurl",
+    ]);
+    const extraSpecs: Array<{ label: string; value: string }> = [];
+    for (const [k, v] of Object.entries(wrapperContent)) {
+      if (!isScalar(v) && !(v instanceof Date)) continue;
+      if (/^customfield/i.test(k)) continue;
+      // Work-tracking telemetry (timespent/workratio/aggregates/lastViewed…)
+      // is tracker plumbing, not a facet a reader needs on the card.
+      if (
+        /(timespent|timeestimate|workratio|lastviewed|aggregatetime|statuscategorychangedate|timetracking|watches|votes|issuerestriction)/i.test(
+          k,
+        )
+      ) {
+        continue;
+      }
+      const norm = k.toLowerCase().replace(/[_-]/g, "");
+      if (handledKeys.has(norm)) continue;
+      if (looksLikeId(k) || k.startsWith("$")) continue;
+      if (INTERNAL_DETAIL_KEY_RE.test(k)) continue;
+      let display =
+        k.toLowerCase().endsWith("date") || /^\d{4}-\d{2}-\d{2}/.test(String(v))
+          ? new Date(String(v)).toLocaleDateString()
+          : String(v);
+      if (display.length > 60) continue;
+      extraSpecs.push({ label: humanizeKey(k), value: display });
+      if (extraSpecs.length >= 10) break;
+    }
+
+    return {
+      key: keyRaw,
+      typeName,
+      typeIconUrl,
+      summary: summary || keyRaw || "Untitled item",
+      status: statusName ? statusName.charAt(0).toUpperCase() + statusName.slice(1).toLowerCase() : null,
+      statusTone,
+      priority: priorityName,
+      priorityTone,
+      assigneeName,
+      assigneeAvatarUrl,
+      reporterName,
+      dueDate: dueStr,
+      dueOverdue,
+      createdLabel: createdStr
+        ? new Date(createdStr.length > 10 ? createdStr.split("T")[0] : createdStr).toLocaleDateString()
+        : null,
+      updatedLabel: null,
+      description,
+      labels,
+      extraSpecs,
+    };
+  }, [targetRecord, isLocationRecord, isRental, priceInfo.display, allImages.length, todayStr]);
+
+  /* ----------------------- Rental Calendar & Booking ------------------- */
   const [dynamicConflictingBookings, setDynamicConflictingBookings] = useState<
     any[]
   >([]);
@@ -1686,7 +2044,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
             className={styles.backBtn}
             onClick={() => setSelectedChildItem(null)}
           >
-            &larr; Back to {parentLocationName}
+            <LeftArrowIcon size={16} /> Back to {parentLocationName}
           </button>
         </div>
         <DetailBlock
@@ -1733,7 +2091,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
       <div className={`${styles.container} ${isMobile ? styles.containerMobile : ""}`}>
         {canGoBack && (
           <button type="button" className={styles.backBtn} onClick={handleBack}>
-            &larr; Back
+            <LeftArrowIcon size={16} /> Back
           </button>
         )}
         <div className={styles.emptyDetailState}>
@@ -1750,7 +2108,17 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     : "Back";
 
   const showReviewsSection = reviews.length > 0 || Boolean(reviewWriteAction);
-  const showSidebar = !isLocationRecord;
+
+  // Commerce/booking affordances (price row, quantity stepper, cart, booking
+  // calendar) only make sense for records that actually carry a price signal.
+  // Informational records — tickets, tasks, contacts, documents — must never
+  // render checkout UI. Decided from the RESOLVED price value alone, so it
+  // works for any company/entity without name lists.
+  const hasCommerceRecord =
+    priceInfo.value !== undefined &&
+    priceInfo.value !== null &&
+    String(priceInfo.value).trim() !== "";
+  const showSidebar = !isLocationRecord && hasCommerceRecord;
 
   // Calendar rendering math
   const firstDayOfMonth = new Date(calYear, calMonth, 1).getDay();
@@ -1791,13 +2159,22 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
   /* ------------------------------- Left Column ------------------------- */
   const mainColumn = (
     <div className={styles.mainCol}>
-      {/* Hero image (100% covered & centered) with Available Badge */}
-      <div className={styles.heroBanner}>
-        {renderImage(activeImageUrl, title, "cover")}
-        {statusBadge && (
-          <span className={styles.availableBadge}>{statusBadge}</span>
-        )}
-      </div>
+      {/* WORK-ITEM TEMPLATE — Atlassian-style ticket/task card. Renders
+          instead of the commerce/rental detail skeleton when the record
+          carries a tracker descriptor cluster (key + status + assignee …). */}
+      {ticketInfo && <TicketCard info={ticketInfo} />}
+
+      {/* Hero image (100% covered & centered) with Available Badge — only
+          when the record actually HAS media. An imageless record (ticket,
+          contact, document) must not render a giant empty placeholder. */}
+      {allImages.length > 0 && (
+        <div className={styles.heroBanner}>
+          {renderImage(activeImageUrl, title, "cover")}
+          {statusBadge && (
+            <span className={styles.availableBadge}>{statusBadge}</span>
+          )}
+        </div>
+      )}
 
       {/* Gallery thumbnails directly beneath hero image */}
       {allImages.length > 1 && (
@@ -1818,39 +2195,49 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
         </div>
       )}
 
-      {/* Title / Subtitle / Rating directly beneath gallery */}
-      <div className={styles.headerInfo}>
-        <div className={styles.titleRow}>
-          <h1 className={styles.carTitle}>{title}</h1>
-          {subtitle && (
-            <span
-              className={
-                isRental && targetRecord?.make && targetRecord?.model
-                  ? styles.carVariant
-                  : styles.categorySubtitle
-              }
-            >
-              {subtitle}
-            </span>
-          )}
-        </div>
-        {ratingValue !== null && (
-          <div className={styles.ratingRow}>
-            <span className={styles.ratingStar}>★</span>
-            <span className={styles.ratingNumber}>
-              {ratingValue.toFixed(1)}
-            </span>
-            {reviews.length > 0 && (
-              <span className={styles.reviewsCountText}>
-                ({reviews.length} {reviews.length === 1 ? "review" : "reviews"})
+      {/* Title / Subtitle / Rating directly beneath gallery — suppressed for
+          work-item records, whose key/summary/status already render in the
+          ticket card above. */}
+      {!ticketInfo && (
+        <div className={styles.headerInfo}>
+          <div className={styles.titleRow}>
+            <h1 className={styles.carTitle}>{title}</h1>
+            {/* When there is no hero banner (imageless record), carry the
+                          status badge into the title row so informational records
+                          (tickets, tasks…) still read with their state. */}
+            {allImages.length === 0 && statusBadge && (
+              <span className={styles.availableBadge}>{statusBadge}</span>
+            )}
+            {subtitle && (
+              <span
+                className={
+                  isRental && targetRecord?.make && targetRecord?.model
+                    ? styles.carVariant
+                    : styles.categorySubtitle
+                }
+              >
+                {subtitle}
               </span>
             )}
           </div>
-        )}
-      </div>
+          {ratingValue !== null && (
+            <div className={styles.ratingRow}>
+              <RatingStarIcon size={14} color="currentColor" className={styles.ratingStar} />
+              <span className={styles.ratingNumber}>
+                {ratingValue.toFixed(1)}
+              </span>
+              {reviews.length > 0 && (
+                <span className={styles.reviewsCountText}>
+                  ({reviews.length} {reviews.length === 1 ? "review" : "reviews"})
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Specifications Grid */}
-      {specs.length > 0 && (
+      {!ticketInfo && specs.length > 0 && (
         <div className={styles.section}>
           <h3 className={styles.sectionTitle}>Details</h3>
           <div className={styles.specsGrid}>
@@ -1867,13 +2254,13 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
       )}
 
       {/* Features / Tags / Amenities Pills */}
-      {features.length > 0 && (
+      {!ticketInfo && features.length > 0 && (
         <div className={styles.section}>
           <h3 className={styles.sectionTitle}>Features</h3>
           <div className={styles.featuresGrid}>
             {features.map((f, idx) => (
               <span key={`feat-${idx}`} className={styles.featurePill}>
-                <span className={styles.checkIcon}>✓</span>
+                <CheckIcon size={13} className={styles.checkIcon} />
                 <span>{f}</span>
               </span>
             ))}
@@ -1882,7 +2269,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
       )}
 
       {/* Description / About */}
-      {description && (
+      {!ticketInfo && description && (
         <div className={styles.section}>
           <h3 className={styles.sectionTitle}>About</h3>
           <p className={styles.aboutText}>{description}</p>
@@ -1913,9 +2300,12 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                       <div className={styles.reviewHeaderLeft}>
                         <span className={styles.reviewerName}>{name}</span>
                         {isFinite(stars) && stars > 0 && (
-                          <span className={styles.reviewStars}>
-                            {"★".repeat(
-                              Math.min(5, Math.max(1, Math.round(stars))),
+                          <span className={styles.reviewStars} role="img" aria-label={`${stars} out of 5 stars`}>
+                            {Array.from(
+                              { length: Math.min(5, Math.max(1, Math.round(stars))) },
+                              (_, starIndex) => (
+                                <RatingStarIcon key={starIndex} size={12} color="currentColor" />
+                              ),
                             )}
                           </span>
                         )}
@@ -1969,13 +2359,11 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                         onClick={() => setReviewRating(n)}
                         aria-label={`${n} star${n === 1 ? "" : "s"}`}
                       >
-                        <span
-                          style={{
-                            color: n <= reviewRating ? "#f59e0b" : "#475569",
-                          }}
-                        >
-                          ★
-                        </span>
+                        <RatingStarIcon
+                          size={22}
+                          color="currentColor"
+                          className={n <= reviewRating ? viewStyles.text1 : viewStyles.text2}
+                        />
                       </button>
                     ))}
                   </div>
@@ -2006,12 +2394,18 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
         <div className={styles.locationInventorySection}>
           <div className={styles.locationInventoryHeader}>
             <h3 className={styles.locationInventoryTitle}>
-              <span>{bookingCategory.isVehicle ? "🚗" : bookingCategory.isLodging ? "🏨" : "📍"}</span>
-              <span>Available at this Location ({nestedItems.length})</span>
+              {bookingCategory.isVehicle ? <CarIcon size={18} /> : bookingCategory.isLodging ? <BuildingIcon size={18} /> : <MapMarkerIcon size={18} />}
+              <span>
+                {`Available ${(
+                  collection?.itemLabel ||
+                  collection?.entity ||
+                  "options"
+                )
+                  .toLowerCase()} at this location (${nestedItems.length})`}
+              </span>
             </h3>
             <p className={styles.locationInventorySubtitle}>
-              Select an option below to view its full details, availability, and
-              booking options.
+              {"Select one below to view its full details, availability, and booking options."}
             </p>
           </div>
 
@@ -2044,6 +2438,24 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
               const periodStr = item.dailyRate
                 ? (bookingCategory.isLodging ? "/ night" : "/ day")
                 : item.pricePeriod || "";
+
+              // Availability state taken VERBATIM from the item's own
+              // status-shaped data only — an item with no status and no price
+              // shows no state at all rather than a fake "Available".
+              let itemState = "";
+              for (const [ik, iv] of Object.entries(item)) {
+                if (
+                  (ik === "availabilityStatus" ||
+                    ik === "availability" ||
+                    ik === "status" ||
+                    ik === "state") &&
+                  isScalar(iv) &&
+                  String(iv).trim()
+                ) {
+                  itemState = String(iv).trim();
+                  break;
+                }
+              }
 
               const specs: string[] = [];
               if (item.category) specs.push(String(item.category));
@@ -2084,26 +2496,24 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                         <div className={styles.locationItemPrice}>
                           {priceStr}{" "}
                           <span
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 400,
-                              color: "#94a3b8",
-                            }}
+                            className={viewStyles.text3}
                           >
                             {periodStr}
                           </span>
                         </div>
-                      ) : (
+                      ) : itemState ? (
                         <span
-                          style={{
-                            fontSize: 11,
-                            color: "#22c55e",
-                            fontWeight: 600,
-                          }}
+                          className={styles.locationItemStateChip}
+                          data-state={itemState.toLowerCase()}
                         >
-                          Available
+                          {itemState.charAt(0).toUpperCase() +
+                            itemState.slice(1).toLowerCase()}
                         </span>
-                      )}
+                      ) : specs[0] ? (
+                        <span className={styles.locationItemStateChip}>
+                          {specs[0]}
+                        </span>
+                      ) : null}
                       <button
                         type="button"
                         className={styles.locationItemCtaBtn}
@@ -2112,7 +2522,13 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                           handleSelectChildItem(item);
                         }}
                       >
-                        View Option &rarr;
+                        {`View ${(
+                          collection?.itemLabel ||
+                          collection?.entity ||
+                          "details"
+                        )
+                          .toLowerCase()}`}
+                        <RightArrowIcon size={12} />
                       </button>
                     </div>
                   </div>
@@ -2122,6 +2538,36 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
           </div>
         </div>
       )}
+
+      {/* Reference lists (issue types, versions, components, permissions …)
+          — neutral named-context chips. Never commercial: no prices, no
+          availability copy, no booking CTA. */}
+      {referenceCollections.map((rc) => (
+        <div className={styles.section} key={`ref-${rc.key}`}>
+          <h3 className={styles.sectionTitle}>
+            {humanizeKey(rc.key)} ({rc.items.length})
+          </h3>
+          <div className={styles.featuresGrid}>
+            {rc.items.map((it, idx) => {
+              const label = String(
+                it.name || it.title || it.$title || it.label || "",
+              ).trim();
+              if (!label) return null;
+              const hint = it.description || it.summary || "";
+              return (
+                <span
+                  key={`${rc.key}-${idx}`}
+                  className={styles.featurePill}
+                  title={typeof hint === "string" ? hint.slice(0, 160) : undefined}
+                >
+                  <span className={viewStyles.element4}><CircleIcon size={8} /></span>
+                  <span>{label}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 
@@ -2133,12 +2579,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
         {priceInfo.display && (
           <div className={styles.bookingRateRow}>
             <div
-              style={{
-                display: "flex",
-                alignItems: "baseline",
-                gap: 8,
-                flexWrap: "wrap",
-              }}
+              className={viewStyles.layout5}
             >
               <h2 className={styles.bookingRatePrice}>{priceInfo.display}</h2>
               {priceInfo.originalDisplay && (
@@ -2171,7 +2612,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                     onClick={handlePrevMonth}
                     aria-label="Previous month"
                   >
-                    &lt;
+                    <LeftArrowIcon size={14} />
                   </button>
                   <span>
                     {MONTH_NAMES[calMonth]} {calYear}
@@ -2182,7 +2623,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                     onClick={handleNextMonth}
                     aria-label="Next month"
                   >
-                    &gt;
+                    <RightArrowIcon size={14} />
                   </button>
                 </div>
 
@@ -2271,8 +2712,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
               <>
                 {allVisibleDatesBlocked && (
                   <p
-                    className={styles.calStatusNote}
-                    style={{ marginBottom: 8 }}
+                    className={[styles.calStatusNote, viewStyles.paragraph6].filter(Boolean).join(" ")}
                   >
                     All dates in this period are booked. Select dates manually
                     below — we'll check for the next available slot.
@@ -2345,7 +2785,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
               <div className={styles.bookingField}>
                 <label className={styles.fieldLabel}>{bookingCategory.locationLabel}</label>
                 <div className={styles.staticLocationInfo}>
-                  <span className={styles.staticLocationIcon}>📍</span>
+                  <MapMarkerIcon size={14} className={styles.staticLocationIcon} />
                   <span className={styles.staticLocationText}>{staticLocationName}</span>
                 </div>
               </div>
@@ -2354,7 +2794,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
             {/* Optional Protection / Insurance Plans - only rendered if returned by API */}
             {insuranceOptions.length > 0 && (
               <div className={styles.insuranceSection}>
-                <label className={styles.fieldLabel}>🛡️ Protection & Coverage</label>
+                <label className={styles.fieldLabel}><ShieldLockIcon size={14} /> Protection & Coverage</label>
                 {insuranceOptions.map((opt) => {
                   const isSelected = selectedInsurance === opt.id;
                   return (
@@ -2428,7 +2868,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                 className={styles.continueBookingBtn}
                 onClick={handleBuyNowOrBook}
               >
-                Continue to booking &rarr;
+                Continue to booking <RightArrowIcon size={16} />
               </button>
             ) : productItemUrl ? (
               <button
@@ -2436,7 +2876,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                 className={styles.continueBookingBtn}
                 onClick={handleViewOnCompany}
               >
-                View on {companyName} &rarr;
+                View on {companyName} <RightArrowIcon size={16} />
               </button>
             ) : (
               <button
@@ -2444,7 +2884,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                 className={styles.continueBookingBtn}
                 onClick={handleBuyNowWithCart}
               >
-                Reserve now &rarr;
+                Reserve now <RightArrowIcon size={16} />
               </button>
             )}
 
@@ -2456,7 +2896,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
           /* ----------------- E-COMMERCE PRODUCT CARD ------------------ */
           <>
             {/* Status & Discount */}
-            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <div className={viewStyles.layout7} >
               {statusBadge && (
                 <span className={styles.stockBadgeInStock}>{statusBadge}</span>
               )}
@@ -2511,7 +2951,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                     disabled={quantity <= 1}
                     aria-label="Decrease quantity"
                   >
-                    −
+                    <MinusIcon size={16} />
                   </button>
                   <span className={styles.qtyDisplay}>{quantity}</span>
                   <button
@@ -2520,7 +2960,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                     onClick={() => setQuantity((q) => q + 1)}
                     aria-label="Increase quantity"
                   >
-                    +
+                    <PlusIcon size={16} />
                   </button>
                 </div>
               </div>
@@ -2533,19 +2973,19 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
               <div className={styles.trustBadgesRow}>
                 {targetRecord.shippingInformation && (
                   <div className={styles.trustBadge}>
-                    <span className={styles.trustIcon}>🚚</span>
+                    <TruckIcon size={14} className={styles.trustIcon} />
                     <span>{targetRecord.shippingInformation}</span>
                   </div>
                 )}
                 {targetRecord.warrantyInformation && (
                   <div className={styles.trustBadge}>
-                    <span className={styles.trustIcon}>🛡️</span>
+                    <ShieldLockIcon size={14} className={styles.trustIcon} />
                     <span>{targetRecord.warrantyInformation}</span>
                   </div>
                 )}
                 {targetRecord.returnPolicy && (
                   <div className={styles.trustBadge}>
-                    <span className={styles.trustIcon}>↩️</span>
+                    <UndoIcon size={14} className={styles.trustIcon} />
                     <span>{targetRecord.returnPolicy}</span>
                   </div>
                 )}
@@ -2554,13 +2994,13 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
 
             {toast && (
               <div className={styles.toastNotice}>
-                <span>✓ Added to cart ({quantity}×)</span>
+                <span><CheckIcon size={14} /> Added to cart ({quantity}×)</span>
                 <button
                   type="button"
                   className={styles.toastViewCartBtn}
                   onClick={openCart}
                 >
-                  View cart &rarr;
+                  View cart <RightArrowIcon size={16} />
                 </button>
               </div>
             )}
@@ -2576,7 +3016,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                     className={styles.addToCartBtn}
                     onClick={handleAddToCart}
                   >
-                    <span>🛒</span>
+                    <CartIcon size={18} />
                     <span>Add to cart</span>
                   </button>
 
@@ -2587,7 +3027,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                       checkoutUrl ? handleBuyNowOrBook : handleBuyNowWithCart
                     }
                   >
-                    <span>⚡</span>
+                    <BoltIcon size={18} />
                     <span>Buy now</span>
                   </button>
 
@@ -2597,7 +3037,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                       className={styles.viewOnCompanyBtn}
                       onClick={handleViewOnCompany}
                     >
-                      <span>↗</span>
+                      <ArrowUpRightIcon size={16} />
                       <span>View on {companyName}</span>
                     </button>
                   )}
@@ -2618,7 +3058,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
   return (
     <div
       className={`${styles.container} ${isDocked ? styles.containerDocked : ""} ${isMobile ? styles.containerMobile : ""}`}
-      style={{ ["--widget-accent" as any]: themeColor }}
+      ref={accentRef}
     >
       {canGoBack && (
         <button
@@ -2627,7 +3067,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
           onClick={handleBack}
           aria-label={backText}
         >
-          &larr; {backText}
+          <LeftArrowIcon size={16} /> {backText}
         </button>
       )}
 

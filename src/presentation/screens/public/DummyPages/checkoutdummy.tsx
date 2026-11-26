@@ -1,5 +1,7 @@
+import viewStyles from "../../../../styles/checkoutdummy.presentation.module.css";
 import React, { useState, useEffect, useMemo } from "react";
 import styles from "./checkout.module.css";
+import { BoxIcon, CheckIcon, LockIcon } from "../../../../assets/icons";
 
 interface LineItem {
   id: string | number;
@@ -11,6 +13,7 @@ interface LineItem {
 }
 
 const Checkout: React.FC = () => {
+  const [failedImages, setFailedImages] = useState<Set<string | number>>(() => new Set());
   const [items, setItems] = useState<LineItem[]>([]);
   const [sessionId, setSessionId] = useState<string>("REQ-0000");
   const [chatUrl, setChatUrl] = useState<string | null>(null);
@@ -191,18 +194,7 @@ const Checkout: React.FC = () => {
       <div className={styles.pageWrapper}>
         <div className={styles.successCard}>
           <div className={styles.successIcon}>
-            <svg
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#10B981"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
+            <CheckIcon size={32} />
           </div>
           <span className={styles.badgeSuccess}>Sandbox Authorized</span>
           <h1 className={styles.successTitle}>Payment Successful</h1>
@@ -263,40 +255,15 @@ const Checkout: React.FC = () => {
               <div key={item.id} className={styles.orderItem}>
                 <div className={styles.itemMain}>
                   <div className={styles.itemAvatar}>
-                    {item.image ? (
+                    {item.image && !failedImages.has(item.id) ? (
                       <img
                         src={item.image}
                         alt={item.title}
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                          borderRadius: "6px",
-                        }}
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          target.style.display = "none";
-                          const parent = target.parentElement;
-                          if (parent) {
-                            const fallback = document.createElement("div");
-                            fallback.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="4" y="4" width="16" height="16" rx="2" ry="2" /><path d="M4 8h16" /><path d="M4 16h16" /></svg>`;
-                            parent.appendChild(fallback);
-                          }
-                        }}
+                        className={viewStyles.element1}
+                        onError={() => setFailedImages((current) => new Set(current).add(item.id))}
                       />
                     ) : (
-                      <svg
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                      >
-                        <rect x="4" y="4" width="16" height="16" rx="2" ry="2" />
-                        <path d="M4 8h16" />
-                        <path d="M4 16h16" />
-                      </svg>
+                      <BoxIcon size={20} />
                     )}
                   </div>
                   <div>
@@ -355,7 +322,7 @@ const Checkout: React.FC = () => {
                 className={styles.walletButton}
                 onClick={() => setPaymentMethod("wallet")}
               >
-                <span style={{ fontWeight: 700 }}>Pay</span>
+                <span className={viewStyles.element2} >Pay</span>
               </button>
             </div>
 
@@ -480,17 +447,7 @@ const Checkout: React.FC = () => {
             </button>
 
             <div className={styles.securityFooter}>
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
+              <LockIcon size={14} />
               <span>Encrypted 256-bit checkout session</span>
             </div>
           </form>

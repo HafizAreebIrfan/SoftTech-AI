@@ -1,5 +1,7 @@
 import React, { useEffect } from "react";
 import styles from "../../../../styles/modal.module.css";
+import { useCssVariables } from "../../../../hooks/useCssVariables";
+import CloseIcon from "../../../../assets/icons/CloseIcon";
 
 export interface ModalProps {
   isOpen: boolean;
@@ -16,6 +18,10 @@ export const Modal: React.FC<ModalProps> = ({
   children,
   maxWidth,
 }) => {
+  const modalRef = useCssVariables<HTMLDivElement>({
+    "--widget-modal-max-width": maxWidth || undefined,
+  });
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
@@ -39,7 +45,7 @@ export const Modal: React.FC<ModalProps> = ({
     >
       <div
         className={`${styles.modal} ${isOpen ? styles.modalOpen : ""}`}
-        style={maxWidth ? { maxWidth } : undefined}
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
       >
@@ -52,7 +58,7 @@ export const Modal: React.FC<ModalProps> = ({
               onClick={onClose}
               aria-label="Close dialog"
             >
-              ✕
+              <CloseIcon size={16} />
             </button>
           </div>
         )}

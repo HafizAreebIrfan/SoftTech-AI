@@ -1,7 +1,7 @@
 import React, { FC, useState, useEffect, createContext, useContext } from "react";
 import { Outlet, useNavigate, useLocation } from "@tanstack/react-router";
 import { useThemeStore, useAuthStore, useSignupStore } from "../../../../hooks";
-import { LeftArrowIcon, SunIcon, MoonIcon } from "../../../../assets/icons";
+import { LeftArrowIcon, SunIcon, MoonIcon, BoltIcon } from "../../../../assets/icons";
 import { AnimatePresence } from "motion/react";
 import styles from "../../../../styles/signup.module.css";
 import { SignupHeroCard } from "../../../components/auth/SignupHeroCard";
@@ -113,23 +113,26 @@ const Signup: FC = () => {
       className={`min-h-screen w-full flex font-sans overflow-x-hidden relative transition-colors duration-200 ${styles.signupPageWrapper}`}
     >
       {/* Left Column: Header & Dynamic Step Content */}
-      <main className="w-full flex-1 min-w-0 flex flex-col min-h-screen overflow-y-auto relative transition-all z-10">
+      <main className={`w-full flex-1 min-w-0 flex flex-col min-h-screen overflow-y-auto relative transition-all z-10 ${signupStep === 1 ? styles.initialFormColumn : ""}`}>
         {/* Header - Logo, Back Button & Theme Switcher */}
-        <header className="w-full px-6 py-7 sm:px-10 lg:px-12 flex items-center justify-between shrink-0">
-          <div
+        <header className={styles.signupHeader}>
+          <button
+            type="button"
             onClick={handleLogoClick}
-            className="flex items-center gap-2.5 cursor-pointer group select-none"
+            className={styles.signupBrandButton}
+            aria-label={
+              isOnboardingFlow
+                ? "Save progress and leave onboarding"
+                : "Go to SoftTech AI home"
+            }
           >
-            <div className="w-8 h-8 rounded bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-md shadow-indigo-500/20">
-              {/* Placeholder for Logo mark */}
-              <div className="w-4 h-4 border-2 border-white rounded-sm transform rotate-45"></div>
-            </div>
+            <span className={styles.brandMark} aria-hidden="true"><BoltIcon size={21} /></span>
             <span
               className={`text-xl font-bold tracking-tight ${styles.brandLogoText}`}
             >
               SoftTech AI
             </span>
-          </div>
+          </button>
 
           <div className="flex items-center gap-3">
             {signupStep === 1 && (
@@ -159,14 +162,14 @@ const Signup: FC = () => {
             <button
               type="button"
               onClick={toggleTheme}
-              className={`p-2 rounded-full transition-all duration-300 cursor-pointer`}
-              style={{ background: colors.BackgroundSecondary }}
-              aria-label="Toggle Theme"
+              className={styles.signupThemeButton}
+              aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+              aria-pressed={isDark}
             >
               {isDark ? (
-                <SunIcon size={18} color={colors.HeaderIconColor} />
+                <SunIcon size={18} color="currentColor" />
               ) : (
-                <MoonIcon size={18} color="#475569" />
+                <MoonIcon size={18} color="currentColor" />
               )}
             </button>
           </div>
@@ -178,7 +181,7 @@ const Signup: FC = () => {
             signupStep === 4
               ? "px-4 sm:px-6 lg:px-8 py-4 max-w-5xl w-full mx-auto flex flex-col justify-start"
               : signupStep === 1
-                ? "px-6 sm:px-12 lg:px-16 flex flex-col justify-center pb-12  mx-auto lg:mx-0"
+                ? styles.initialFormContent
                 : signupStep === 0
                   ? "px-4 sm:px-8 py-8 max-w-2xl w-full mx-auto flex flex-col justify-center items-center"
                   : "px-4 sm:px-6 lg:px-8 xl:px-10 py-4 max-w-5xl w-full mx-auto flex flex-col justify-start"

@@ -2,6 +2,9 @@ import React, { useEffect, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { getProxiedImageUrl, getRawImageUrl } from "../../helper/RenderImage/getproxiedimageurl";
 import styles from "../../../../styles/imagelightbox.module.css";
+import CloseIcon from "../../../../assets/icons/CloseIcon";
+import LeftArrowIcon from "../../../../assets/icons/LeftArrow";
+import RightArrowIcon from "../../../../assets/icons/RightArrow";
 
 export interface ImageLightboxProps {
   src: string | null;
@@ -49,13 +52,14 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
     // Scroll to top and lock body scroll so the fixed backdrop covers
     // the current viewport (avoids issues when iframe is scrolled).
-    const prevOverflow = document.body.style.overflow;
+    const body = document.body;
+    const wasScrollLocked = body.classList.contains(styles.scrollLocked);
     window.scrollTo(0, 0);
-    document.body.style.overflow = "hidden";
+    body.classList.add(styles.scrollLocked);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = prevOverflow;
+      if (!wasScrollLocked) body.classList.remove(styles.scrollLocked);
     };
   }, [isOpen, onClose, goToPrev, goToNext]);
 
@@ -96,7 +100,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
           onClick={onClose}
           aria-label="Close image preview"
         >
-          ✕
+          <CloseIcon size={22} />
         </button>
 
         {hasMultiple && (
@@ -106,7 +110,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             onClick={goToPrev}
             aria-label="Previous image"
           >
-            ‹
+            <LeftArrowIcon size={24} />
           </button>
         )}
 
@@ -119,7 +123,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             onClick={goToNext}
             aria-label="Next image"
           >
-            ›
+            <RightArrowIcon size={24} />
           </button>
         )}
 

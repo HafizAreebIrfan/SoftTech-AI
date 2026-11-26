@@ -1,59 +1,18 @@
+import viewStyles from "../../../../styles/Step3.presentation.module.css";
 import React, { FC, useEffect, useState, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useThemeStore, useAuthStore, useSignupStore } from "../../../../hooks";
+import { useCssVariables } from "../../../../hooks/useCssVariables";
 import {
   CheckIcon,
   LeftArrowIcon,
+  RightArrowIcon,
   SlidersIcon,
 } from "../../../../assets/icons";
 import { showToast } from "../../../../utils/toast";
 import { SimulatedWidgetPreview } from "../../../components/common/SimulatedWidgetPreview";
 import styles from "../../../../styles/signup.module.css";
-
-const getMethodBadgeStyle = (
-  method: string,
-  colors: Record<string, string>,
-) => {
-  switch (method) {
-    case "GET":
-      return {
-        bg: colors.MethodGetBg,
-        text: colors.MethodGetText,
-        border: colors.MethodGetBorder,
-      };
-    case "POST":
-      return {
-        bg: colors.MethodPostBg,
-        text: colors.MethodPostText,
-        border: colors.MethodPostBorder,
-      };
-    case "PUT":
-      return {
-        bg: colors.MethodPutBg,
-        text: colors.MethodPutText,
-        border: colors.MethodPutBorder,
-      };
-    case "PATCH":
-      return {
-        bg: colors.MethodPatchBg,
-        text: colors.MethodPatchText,
-        border: colors.MethodPatchBorder,
-      };
-    case "DELETE":
-      return {
-        bg: colors.MethodDeleteBg,
-        text: colors.MethodDeleteText,
-        border: colors.MethodDeleteBorder,
-      };
-    default:
-      return {
-        bg: colors.MethodGetBg,
-        text: colors.MethodGetText,
-        border: colors.MethodGetBorder,
-      };
-  }
-};
 
 const SignupStep3: FC = () => {
   const navigate = useNavigate();
@@ -71,16 +30,19 @@ const SignupStep3: FC = () => {
     clearSignupProgress,
   } = useSignupStore();
   const { setAuth, isAuthenticated } = useAuthStore();
+  const themeRef = useCssVariables<HTMLDivElement>({
+    "--signup-selected-accent": selectedThemeColor,
+  });
 
   const PRESET_COLOR_SWATCHES = useMemo(
     () => [
-      { name: "Indigo Neon", hex: colors.SwatchIndigo },
-      { name: "Emerald Mint", hex: colors.SwatchEmerald },
-      { name: "Crimson Coral", hex: colors.SwatchCrimson },
-      { name: "Ocean Blue", hex: colors.SwatchOcean },
-      { name: "Cyber Violet", hex: colors.SwatchViolet },
-      { name: "Sunset Amber", hex: colors.SwatchAmber },
-      { name: "Slate Stealth", hex: colors.SwatchSlate },
+      { name: "Indigo Neon", token: "indigo", hex: colors.SwatchIndigo },
+      { name: "Emerald Mint", token: "emerald", hex: colors.SwatchEmerald },
+      { name: "Crimson Coral", token: "crimson", hex: colors.SwatchCrimson },
+      { name: "Ocean Blue", token: "ocean", hex: colors.SwatchOcean },
+      { name: "Cyber Violet", token: "violet", hex: colors.SwatchViolet },
+      { name: "Sunset Amber", token: "amber", hex: colors.SwatchAmber },
+      { name: "Slate Stealth", token: "slate", hex: colors.SwatchSlate },
     ],
     [colors],
   );
@@ -166,13 +128,8 @@ const SignupStep3: FC = () => {
       className={styles.step3Wrapper}
     >
       <div
-        className={styles.signupcard}
-        style={{
-          background: colors.Headerbackground,
-          border: `1px solid ${colors.CardBorder}`,
-          borderRadius: "16px",
-          boxShadow: `0 10px 40px ${colors.HeaderBoxShadow}`,
-        }}
+        className={[styles.signupcard, viewStyles.surface1].filter(Boolean).join(" ")}
+        ref={themeRef}
       >
         <div className={styles.step3Grid}>
           {/* Left Pane (~30%): Theme Swatches & Brand Styling */}
@@ -184,14 +141,14 @@ const SignupStep3: FC = () => {
                 </span>
               </div>
               <h2
-                className={styles.step3Title}
-                style={{ color: colors.TextHeading }}
+                className={[styles.step3Title, viewStyles.heading2].filter(Boolean).join(" ")}
+
               >
                 Brand Theme & Styling
               </h2>
               <p
-                className={styles.step3Desc}
-                style={{ color: colors.TextBody }}
+                className={[styles.step3Desc, viewStyles.paragraph3].filter(Boolean).join(" ")}
+
               >
                 Choose your primary brand accent color. SoftTech AI's MCP engine
                 dynamically themes your ChatGPT widgets to match your brand
@@ -202,8 +159,8 @@ const SignupStep3: FC = () => {
             {/* Color Swatches Grid */}
             <div>
               <label
-                className={styles.step3Label}
-                style={{ color: colors.TextSecondary }}
+                className={[styles.step3Label, viewStyles.text4].filter(Boolean).join(" ")}
+
               >
                 Brand Color Palette
               </label>
@@ -218,14 +175,9 @@ const SignupStep3: FC = () => {
                       type="button"
                       onClick={() => handleColorChange(swatch.hex)}
                       title={swatch.name}
-                      className={styles.swatchBtn}
-                      style={{
-                        backgroundColor: swatch.hex,
-                        boxShadow: isSelected
-                          ? `0 0 0 2px ${colors.Headerbackground}, 0 0 0 4px ${swatch.hex}`
-                          : "none",
-                        transform: isSelected ? "scale(1.05)" : "scale(1)",
-                      }}
+                      className={[styles.swatchBtn, viewStyles.swatch, (isSelected ? viewStyles.button5 : viewStyles.button6)].filter(Boolean).join(" ")}
+                      data-swatch={swatch.token}
+                      aria-pressed={isSelected}
                     >
                       {isSelected && (
                         <CheckIcon size={14} color={colors.TextOverlay} />
@@ -239,18 +191,14 @@ const SignupStep3: FC = () => {
             {/* Custom Hex Color Picker Input */}
             <div>
               <label
-                className={styles.step3Label}
-                style={{ color: colors.TextSecondary }}
+                className={[styles.step3Label, viewStyles.text7].filter(Boolean).join(" ")}
+
               >
                 Custom HEX Accent Color
               </label>
               <div
-                className={styles.hexInputRow}
-                style={{
-                  background: colors.Headerbackground,
-                  border: `1px solid ${colors.CardBorderSecondary}`,
-                  boxShadow: `0 10px 40px ${colors.OverlayShadow}`,
-                }}
+                className={[styles.hexInputRow, viewStyles.surface8].filter(Boolean).join(" ")}
+
               >
                 <input
                   type="color"
@@ -263,33 +211,29 @@ const SignupStep3: FC = () => {
                   value={selectedThemeColor}
                   onChange={(e) => handleColorChange(e.target.value)}
                   placeholder={colors.SwatchIndigo}
-                  className={styles.hexTextInput}
-                  style={{ color: colors.TextHeading }}
+                  className={[styles.hexTextInput, viewStyles.text9].filter(Boolean).join(" ")}
+
                 />
               </div>
             </div>
 
             {/* AI Auto-Prediction Summary Card */}
             <div
-              className={styles.aiSummaryCard}
-              style={{
-                background: colors.Headerbackground,
-                border: `1px solid ${colors.CardBorderSecondary}`,
-                boxShadow: `0 10px 40px ${colors.OverlayShadow}`,
-              }}
+              className={[styles.aiSummaryCard, viewStyles.surface10].filter(Boolean).join(" ")}
+
             >
               <div className={styles.aiSummaryHeader}>
                 <SlidersIcon size={14} color={colors.BrandIndigo} />
                 <span
-                  className={styles.aiSummaryTitle}
-                  style={{ color: colors.TextHeading }}
+                  className={[styles.aiSummaryTitle, viewStyles.text11].filter(Boolean).join(" ")}
+
                 >
                   AI Layout Prediction Active
                 </span>
               </div>
               <p
-                className={styles.aiSummaryText}
-                style={{ color: colors.TextBody }}
+                className={[styles.aiSummaryText, viewStyles.paragraph12].filter(Boolean).join(" ")}
+
               >
                 SoftTech AI automatically formats your {apisList.length || 1}{" "}
                 API(s) into responsive multi-block views (Metrics + Cards + Data
@@ -303,51 +247,20 @@ const SignupStep3: FC = () => {
             {/* Audience Tabs (Rendered ONLY if hasAudienceTabs is true) */}
             {hasAudienceTabs && (
               <div
-                className={styles.audienceTabsContainer}
-                style={{
-                  background: colors.Background,
-                  border: `1px solid ${colors.CardBorder}`,
-                }}
+                className={[styles.audienceTabsContainer, viewStyles.surface13].filter(Boolean).join(" ")}
+
               >
                 <button
                   type="button"
                   onClick={() => handleAudienceChange("customer")}
-                  className={styles.audienceTabBtn}
-                  style={{
-                    background:
-                      activeAudienceTab === "customer"
-                        ? selectedThemeColor
-                        : "transparent",
-                    color:
-                      activeAudienceTab === "customer"
-                        ? colors.TextOverlay
-                        : colors.TextBody,
-                    boxShadow:
-                      activeAudienceTab === "customer"
-                        ? `0 4px 12px ${colors.OverlayShadow}`
-                        : "none",
-                  }}
+                  className={[styles.audienceTabBtn, (activeAudienceTab === "customer" ? viewStyles.button14 : viewStyles.button15), (activeAudienceTab === "customer" ? viewStyles.button16 : viewStyles.button17)].filter(Boolean).join(" ")}
                 >
                   Customer View
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAudienceChange("admin")}
-                  className={styles.audienceTabBtn}
-                  style={{
-                    background:
-                      activeAudienceTab === "admin"
-                        ? selectedThemeColor
-                        : "transparent",
-                    color:
-                      activeAudienceTab === "admin"
-                        ? colors.TextOverlay
-                        : colors.TextBody,
-                    boxShadow:
-                      activeAudienceTab === "admin"
-                        ? `0 4px 12px ${colors.OverlayShadow}`
-                        : "none",
-                  }}
+                  className={[styles.audienceTabBtn, (activeAudienceTab === "admin" ? viewStyles.button18 : viewStyles.button19), (activeAudienceTab === "admin" ? viewStyles.button20 : viewStyles.button21)].filter(Boolean).join(" ")}
                 >
                   Admin View
                 </button>
@@ -358,8 +271,6 @@ const SignupStep3: FC = () => {
             <SimulatedWidgetPreview
               activeAudience={activeAudienceTab}
               accentColor={selectedThemeColor}
-              industry={stepOneData?.primaryIndustry}
-              apisList={apisList}
             />
           </div>
         </div>
@@ -367,33 +278,30 @@ const SignupStep3: FC = () => {
         {/* Full-Width Configured MCP Tools & Widgets Section */}
         {apisList.length > 0 && (
           <div
-            className={styles.apiConfigSection}
-            style={{ marginTop: "24px" }}
+            className={[styles.apiConfigSection, viewStyles.element22].filter(Boolean).join(" ")}
+
           >
             <div className={styles.apiConfigHeader}>
               <div className={styles.apiConfigTitleCol}>
                 <h3
-                  className={styles.apiConfigHeading}
-                  style={{ color: colors.TextHeading }}
+                  className={[styles.apiConfigHeading, viewStyles.heading23].filter(Boolean).join(" ")}
+
                 >
                   MCP Tools & Widgets
                 </h3>
                 <p
-                  className={styles.apiConfigSubheading}
-                  style={{ color: colors.TextBody }}
+                  className={[styles.apiConfigSubheading, viewStyles.paragraph24].filter(Boolean).join(" ")}
+
                 >
                   Manage per-tool ChatGPT interactive widget UI and Map View
                   toggles.
                 </p>
               </div>
               <div
-                className={styles.apiConfigStats}
-                style={{
-                  background: colors.BackgroundSecondary,
-                  border: `1px solid ${colors.CardBorder}`,
-                }}
+                className={[styles.apiConfigStats, viewStyles.surface25].filter(Boolean).join(" ")}
+
               >
-                <span style={{ color: colors.TextSecondary }}>
+                <span className={viewStyles.text26} >
                   {apisList.filter((a) => a.isWidgetEnabled !== false).length} /{" "}
                   {apisList.length} Active
                 </span>
@@ -404,43 +312,32 @@ const SignupStep3: FC = () => {
               {apisList.map((api, idx) => {
                 const isWidgetOn = api.isWidgetEnabled !== false;
                 const isMapOn = Boolean(api.isMapViewEnabled);
-                const methodStyle = getMethodBadgeStyle(
-                  api.apiMethod || "GET",
-                  colors,
-                );
 
                 return (
                   <div
                     key={api.id || idx}
-                    className={styles.apiConfigRow}
-                    style={{
-                      background: colors.BackgroundSecondary,
-                      border: `1px solid ${colors.CardBorderSecondary}`,
-                    }}
+                    className={[styles.apiConfigRow, viewStyles.surface27].filter(Boolean).join(" ")}
+
                   >
                     {/* Left: Method + Name + Endpoint */}
                     <div className={styles.apiConfigRowLeft}>
                       <span
-                        className={styles.apiMethodBadge}
-                        style={{
-                          backgroundColor: methodStyle.bg,
-                          color: methodStyle.text,
-                          border: `1px solid ${methodStyle.border}`,
-                        }}
+                        className={`${styles.apiMethodBadge} ${viewStyles.methodBadge}`}
+                        data-method={api.apiMethod || "GET"}
                       >
                         {api.apiMethod || "GET"}
                       </span>
                       <div className={styles.apiConfigInfo}>
                         <span
-                          className={styles.apiConfigName}
-                          style={{ color: colors.TextHeading }}
+                          className={[styles.apiConfigName, viewStyles.text28].filter(Boolean).join(" ")}
+
                           title={api.apiName || `API Endpoint #${idx + 1}`}
                         >
                           {api.apiName || `API Endpoint #${idx + 1}`}
                         </span>
                         <span
-                          className={styles.apiConfigEndpoint}
-                          style={{ color: colors.TextSecondary }}
+                          className={[styles.apiConfigEndpoint, viewStyles.text29].filter(Boolean).join(" ")}
+
                           title={api.apiEndpoint}
                         >
                           {api.apiEndpoint}
@@ -453,12 +350,8 @@ const SignupStep3: FC = () => {
                       {/* Widget Toggle */}
                       <div className={styles.toggleGroup}>
                         <span
-                          className={styles.toggleLabel}
-                          style={{
-                            color: isWidgetOn
-                              ? colors.TextHeading
-                              : colors.TextSecondary,
-                          }}
+                          className={[styles.toggleLabel, (isWidgetOn ? viewStyles.text30 : viewStyles.text31)].filter(Boolean).join(" ")}
+
                         >
                           Widget
                         </span>
@@ -474,16 +367,8 @@ const SignupStep3: FC = () => {
                           onClick={() => {
                             const nextVal = !isWidgetOn;
                             updateApiField(api.id, "isWidgetEnabled", nextVal);
-                            if (!nextVal) {
-                              updateApiField(api.id, "isMapViewEnabled", false);
-                            }
                           }}
-                          className={`${styles.toggleSwitch} ${isWidgetOn ? styles.toggleSwitchActive : ""}`}
-                          style={{
-                            backgroundColor: isWidgetOn
-                              ? selectedThemeColor
-                              : colors.CardBorderSecondary,
-                          }}
+                          className={`${styles.toggleSwitch} ${isWidgetOn ? `${styles.toggleSwitchActive} ${viewStyles.toggleOn}` : viewStyles.toggleOff}`}
                         >
                           <span className={styles.toggleThumb} />
                         </button>
@@ -492,14 +377,8 @@ const SignupStep3: FC = () => {
                       {/* Map Toggle */}
                       <div className={styles.toggleGroup}>
                         <span
-                          className={styles.toggleLabel}
-                          style={{
-                            color:
-                              isWidgetOn && isMapOn
-                                ? colors.TextHeading
-                                : colors.TextSecondary,
-                            opacity: isWidgetOn ? 1 : 0.4,
-                          }}
+                          className={[styles.toggleLabel, (isWidgetOn && isMapOn ? viewStyles.text32 : viewStyles.text33), (isWidgetOn ? viewStyles.element34 : viewStyles.element35)].filter(Boolean).join(" ")}
+
                         >
                           Map
                         </span>
@@ -524,15 +403,7 @@ const SignupStep3: FC = () => {
                               );
                             }
                           }}
-                          className={`${styles.toggleSwitch} ${isMapOn && isWidgetOn ? styles.toggleSwitchActive : ""}`}
-                          style={{
-                            backgroundColor:
-                              isMapOn && isWidgetOn
-                                ? selectedThemeColor
-                                : colors.CardBorderSecondary,
-                            opacity: isWidgetOn ? 1 : 0.4,
-                            cursor: isWidgetOn ? "pointer" : "not-allowed",
-                          }}
+                          className={[`${styles.toggleSwitch} ${isMapOn && isWidgetOn ? styles.toggleSwitchActive : ""}`, (isWidgetOn ? viewStyles.button36 : viewStyles.button37), (isWidgetOn ? viewStyles.button38 : viewStyles.button39), (isMapOn && isWidgetOn ? viewStyles.toggleOn : viewStyles.toggleOff)].filter(Boolean).join(" ")}
                         >
                           <span className={styles.toggleThumb} />
                         </button>
@@ -547,13 +418,13 @@ const SignupStep3: FC = () => {
 
         {/* FOOTER ACTION BAR FOR STEP 3 */}
         <div
-          className={styles.step3Footer}
-          style={{ borderTop: `1px solid ${colors.Border}` }}
+          className={[styles.step3Footer, viewStyles.element40].filter(Boolean).join(" ")}
+
         >
           <button
             onClick={() => navigate({ to: "/signup/onboarding-step1" })}
-            className={styles.step3BackBtn}
-            style={{ color: colors.TextBody }}
+            className={[styles.step3BackBtn, viewStyles.button41].filter(Boolean).join(" ")}
+
           >
             <LeftArrowIcon size={16} color={colors.IconColor} /> Back to
             Onboarding Step 1
@@ -561,20 +432,18 @@ const SignupStep3: FC = () => {
 
           <div className={styles.step3RightFooter}>
             <span
-              className={styles.step3Indicator}
-              style={{ color: colors.TextBody }}
+              className={[styles.step3Indicator, viewStyles.text42].filter(Boolean).join(" ")}
+
             >
               Onboarding Step 2 of 2
             </span>
             <button
               onClick={handleStepThreeSubmit}
-              className={`${styles.btn}`}
-              style={{
-                background: `linear-gradient(120deg, ${colors.ButtonGradientOne}, ${colors.ButtonGradientTwo})`,
-                color: colors.TextOverlay,
-              }}
+              className={[`${styles.btn}`, viewStyles.button43].filter(Boolean).join(" ")}
+
             >
-              Finalize & Provision AI →
+              Finalize & Provision AI{" "}
+              <RightArrowIcon size={14} color="currentColor" className={viewStyles.inlineIcon} />
             </button>
           </div>
         </div>

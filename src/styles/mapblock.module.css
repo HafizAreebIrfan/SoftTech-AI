@@ -3,11 +3,11 @@
 .mapWrapper {
   position: relative;
   width: 100%;
-  height: 100%;
+  height: var(--map-height, 100%);
   min-height: 440px;
   border-radius: 0;
   overflow: hidden;
-  background: #09090b;
+  background: rgb(var(--palette-09090b));
   border: 0;
   box-sizing: border-box;
 }
@@ -16,8 +16,8 @@
   width: 100%;
   height: 100%;
   min-height: 440px;
-  background: #09090b !important;
-  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  background: rgb(var(--palette-09090b)) !important;
+  font-family: var(--font-body, 'Poppins', sans-serif) !important;
 }
 
 /* Fix Leaflet tile disappearance & black canvas on zoom/drag */
@@ -45,40 +45,45 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: #ffffff;
-  color: #0f172a;
+  background: rgb(var(--palette-ffffff));
+  color: rgb(var(--palette-0f172a));
   border-radius: 20px;
   padding: 4px 10px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 12px;
   font-weight: 700;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 14px rgb(var(--palette-000000) / 0.45);
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
   position: relative;
   transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgb(var(--palette-000000) / 0.08);
 }
 
 :global(.price-pin:hover) {
   transform: scale(1.08) translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 6px 18px rgb(var(--palette-000000) / 0.6);
   z-index: 9999;
 }
 
 /* Selected Active Pin (Bright Accent Blue with white text) */
 :global(.price-pin.active) {
-  background: var(--widget-accent, #006ce4);
-  color: #ffffff;
+  background: var(--widget-accent, rgb(var(--palette-006ce4)));
+  color: rgb(var(--palette-ffffff));
   transform: scale(1.12) translateY(-3px);
-  box-shadow: 0 6px 22px rgba(0, 108, 228, 0.7);
+  box-shadow: 0 6px 22px rgb(var(--palette-006ce4) / 0.7);
   z-index: 10000 !important;
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: rgb(var(--palette-ffffff) / 0.3);
 }
 
 :global(.price-pin .pin-icon) {
-  font-size: 11px;
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask: url("../assets/icons/MapMarkerIcon/mapmarkericon.svg?inline") center / contain no-repeat;
   opacity: 0.9;
 }
 
@@ -95,11 +100,11 @@
   height: 0;
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
-  border-top: 5px solid #ffffff;
+  border-top: 5px solid rgb(var(--palette-ffffff));
 }
 
 :global(.price-pin.active .pin-arrow) {
-  border-top-color: var(--widget-accent, #006ce4);
+  border-top-color: var(--widget-accent, rgb(var(--palette-006ce4)));
 }
 
 /* Compact horizontal card (map peek carousel): small image left, details right
@@ -107,8 +112,8 @@
 .carCard {
   display: flex;
   flex-direction: row;
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 12px;
   overflow: hidden;
   cursor: pointer;
@@ -119,14 +124,14 @@
 }
 
 .carCard:hover {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgb(var(--palette-ffffff) / 0.18);
   transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 28px rgb(var(--palette-000000) / 0.45);
 }
 
 .carCardActive {
-  border-color: var(--widget-accent, #006ce4) !important;
-  box-shadow: 0 0 0 1px var(--widget-accent, #006ce4), 0 10px 28px rgba(0, 108, 228, 0.28) !important;
+  border-color: var(--widget-accent, rgb(var(--palette-006ce4))) !important;
+  box-shadow: 0 0 0 1px var(--widget-accent, rgb(var(--palette-006ce4))), 0 10px 28px rgb(var(--palette-006ce4) / 0.28) !important;
 }
 
 .carCardImageWrap {
@@ -134,7 +139,7 @@
   width: 118px;
   flex: 0 0 118px;
   height: 100%;
-  background: #09090b;
+  background: rgb(var(--palette-09090b));
   overflow: hidden;
 }
 
@@ -142,7 +147,7 @@
   position: absolute;
   top: 6px;
   left: 6px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 9.5px;
   font-weight: 700;
   padding: 2px 6px;
@@ -150,37 +155,37 @@
   letter-spacing: 0.01em;
   text-transform: capitalize;
   backdrop-filter: blur(4px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 8px rgb(var(--palette-000000) / 0.35);
 }
 
 .statusBadgePositive {
-  background: rgba(16, 185, 129, 0.9);
-  color: #ffffff;
+  background: rgb(var(--palette-10b981) / 0.9);
+  color: rgb(var(--palette-ffffff));
 }
 
 .statusBadgeNegative {
-  background: rgba(239, 68, 68, 0.9);
-  color: #ffffff;
+  background: rgb(var(--palette-ef4444) / 0.9);
+  color: rgb(var(--palette-ffffff));
 }
 
 .statusBadgeNeutral {
-  background: rgba(15, 23, 42, 0.82);
-  color: #e2e8f0;
+  background: rgb(var(--palette-0f172a) / 0.82);
+  color: rgb(var(--palette-e2e8f0));
 }
 
 .scoreBadge {
   position: absolute;
   bottom: 10px;
   left: 10px;
-  background: var(--widget-accent, #006ce4);
-  color: #ffffff;
-  font-family: 'Poppins', sans-serif;
+  background: var(--widget-accent, rgb(var(--palette-006ce4)));
+  color: rgb(var(--palette-ffffff));
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 11px;
   font-weight: 800;
   padding: 2px 7px;
   border-radius: 5px;
   letter-spacing: 0.02em;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 6px rgb(var(--palette-000000) / 0.4);
 }
 
 .favBtn {
@@ -190,10 +195,10 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: rgba(9, 9, 11, 0.6);
+  background: rgb(var(--palette-09090b) / 0.6);
   backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  border: 1px solid rgb(var(--palette-ffffff) / 0.18);
+  color: rgb(var(--palette-ffffff));
   font-size: 13px;
   line-height: 1;
   display: flex;
@@ -204,12 +209,22 @@
 }
 
 .favBtn:hover {
-  color: #ef4444;
+  color: rgb(var(--palette-ef4444));
   transform: scale(1.1);
 }
 
+.favouriteIcon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.favBtnActive .favouriteIcon {
+  fill: currentColor;
+}
+
 .favBtnActive {
-  color: #ef4444;
+  color: var(--app-error-badge-text);
 }
 
 .carCardBody {
@@ -231,9 +246,9 @@
 
 .scorePill {
   flex-shrink: 0;
-  background: var(--widget-accent, #006ce4);
-  color: #ffffff;
-  font-family: 'Poppins', sans-serif;
+  background: var(--widget-accent, rgb(var(--palette-006ce4)));
+  color: rgb(var(--palette-ffffff));
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 10.5px;
   font-weight: 800;
   padding: 2px 6px;
@@ -242,10 +257,10 @@
 }
 
 .carCardTitle {
-  font-family: 'Jost', sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 13.5px;
   font-weight: 700;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
   line-height: 1.25;
   white-space: nowrap;
@@ -259,7 +274,7 @@
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   min-width: 0;
 }
 
@@ -274,11 +289,11 @@
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: #f59e0b;
+  color: rgb(var(--palette-f59e0b));
 }
 
 .reviewsCountText {
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   font-weight: 500;
 }
 
@@ -291,12 +306,12 @@
 }
 
 .specChip {
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 10px;
   font-weight: 500;
-  color: #cbd5e1;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgb(var(--palette-cbd5e1));
+  background: rgb(var(--palette-ffffff) / 0.06);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.08);
   border-radius: 6px;
   padding: 1px 7px;
   white-space: nowrap;
@@ -320,32 +335,35 @@
 }
 
 .originalPrice {
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 10.5px;
   font-weight: 500;
-  color: #ef4444;
+  color: rgb(var(--palette-ef4444));
   text-decoration: line-through;
   opacity: 0.9;
 }
 
 .salePrice {
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 14.5px;
   font-weight: 800;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
 }
 
 .periodSuffix {
   font-size: 10px;
   font-weight: 500;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
 }
 
 .carCardCta {
-  font-family: 'Poppins', sans-serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--widget-accent, #3b82f6);
+  color: var(--widget-accent, rgb(var(--palette-3b82f6)));
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -404,23 +422,23 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgba(18, 19, 22, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  background: rgb(var(--palette-121316) / 0.92);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.15);
+  color: rgb(var(--palette-ffffff));
   font-size: 18px;
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 12px rgb(var(--palette-000000) / 0.5);
   transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
   z-index: 20;
 }
 
 .carouselNavBtn:hover {
-  background: var(--widget-accent, #006ce4);
-  border-color: var(--widget-accent, #006ce4);
+  background: var(--widget-accent, rgb(var(--palette-006ce4)));
+  border-color: var(--widget-accent, rgb(var(--palette-006ce4)));
 }
 
 .carouselNavBtn:disabled {
@@ -465,31 +483,31 @@
 
 /* Leaflet Attribution & Controls Dark Theme */
 :global(.leaflet-control-zoom) {
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgb(var(--palette-ffffff) / 0.12) !important;
   border-radius: 8px !important;
   overflow: hidden;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6) !important;
+  box-shadow: 0 4px 14px rgb(var(--palette-000000) / 0.6) !important;
 }
 
 :global(.leaflet-control-zoom a) {
-  background: #121316 !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  background: rgb(var(--palette-121316)) !important;
+  color: rgb(var(--palette-ffffff)) !important;
+  border-color: rgb(var(--palette-ffffff) / 0.08) !important;
 }
 
 :global(.leaflet-control-zoom a:hover) {
-  background: #1f2127 !important;
-  color: var(--widget-accent, #3b82f6) !important;
+  background: rgb(var(--palette-1f2127)) !important;
+  color: var(--widget-accent, rgb(var(--palette-3b82f6))) !important;
 }
 
 :global(.leaflet-control-attribution) {
-  background: rgba(9, 9, 11, 0.75) !important;
-  color: #64748b !important;
+  background: rgb(var(--palette-09090b) / 0.75) !important;
+  color: rgb(var(--palette-64748b)) !important;
   font-size: 10px !important;
   border-top-left-radius: 6px;
   backdrop-filter: blur(4px);
 }
 
 :global(.leaflet-control-attribution a) {
-  color: #94a3b8 !important;
+  color: rgb(var(--palette-94a3b8)) !important;
 }

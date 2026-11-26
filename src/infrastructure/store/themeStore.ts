@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import { darkColors, lightColors, ThemeColors } from "../../utils/theme/colors";
+import { darkColors, lightColors, palettePrimitives, ThemeColors } from "../../utils/theme/colors";
 
 const THEME_KEY = "usertheme";
 
@@ -81,6 +81,9 @@ export const useApplyGlobalThemeVars = (accent?: string) => {
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
+    for (const [name, rgb] of Object.entries(palettePrimitives)) {
+      root.style.setProperty(`--palette-${name}`, rgb);
+    }
 
     // Header & Navigation
     root.style.setProperty("--app-header-bg", colors.Headerbackground);
@@ -104,6 +107,10 @@ export const useApplyGlobalThemeVars = (accent?: string) => {
     root.style.setProperty("--app-bg", colors.Background);
     root.style.setProperty("--app-bg-secondary", colors.BackgroundSecondary);
     root.style.setProperty("--app-bg-elevated", colors.SurfaceElevated);
+    root.style.setProperty("--app-brand-panel-bg", colors.BrandPanelBackground);
+    root.style.setProperty("--app-brand-panel-text", colors.BrandPanelText);
+    root.style.setProperty("--app-brand-panel-muted", colors.BrandPanelMuted);
+    root.style.setProperty("--app-brand-panel-border", colors.BrandPanelBorder);
     root.style.setProperty("--app-border-secondary", colors.BorderSecondary);
     root.style.setProperty("--app-overlay-shadow", colors.OverlayShadow);
     root.style.setProperty("--app-box-shadow", colors.OverlayShadow);
@@ -314,6 +321,10 @@ export const useApplyGlobalThemeVars = (accent?: string) => {
 
     // Other System Styles
     root.style.setProperty("--app-border", colors.Border);
+    root.style.setProperty("--app-border-primary", colors.CardBorder);
+    root.style.setProperty("--app-border-hover", colors.CardActiveBorder);
+    root.style.setProperty("--app-card-hover-bg", colors.CardHoverBg);
+    root.style.setProperty("--app-highlight-glow", colors.GlassBorder);
     root.style.setProperty("--app-bg-grad-1", colors.BackgroundGradientOne);
     root.style.setProperty("--app-bg-grad-2", colors.BackgroundGradientTwo);
     root.style.setProperty("--app-rating-icon", colors.RatingIconColor);
@@ -394,6 +405,11 @@ export const useApplyGlobalThemeVars = (accent?: string) => {
     root.style.setProperty("--app-error-badge-text", colors.ErrorBadgeText);
     root.style.setProperty("--app-error-badge-border", colors.ErrorBadgeBorder);
     root.style.setProperty("--app-table-divider", colors.TableDivider);
+    root.style.setProperty("--app-auth-icon", colors.AuthIconColor);
+    root.style.setProperty("--app-test-api-btn-text", colors.TestApiBtnText);
+    root.style.setProperty("--app-upload-sample-btn-bg", colors.UploadSampleBtnBg);
+    root.style.setProperty("--app-upload-sample-btn-border", colors.UploadSampleBtnBorder);
+    root.style.setProperty("--app-upload-sample-btn-text", colors.UploadSampleBtnText);
 
     /*--*/
     /* Widget Theme Variables */

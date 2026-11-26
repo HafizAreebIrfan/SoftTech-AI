@@ -1,601 +1,154 @@
-import React, { FC, useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useThemeStore } from "../../../../infrastructure/store/themeStore";
-import { useAuthStore } from "../../../../infrastructure/store/authStore";
-import { showToast } from "../../../../utils/toast";
-import {
-  RocketIcon,
-  DatabaseIcon,
-  LayoutGridIcon,
-  TerminalIcon,
-  SlidersIcon,
-  SunIcon,
-  MoonIcon,
-  UserIcon,
-  ClipboardIcon,
-  SparklesIcon,
-  TrendingUpIcon,
-} from "../../../../assets/icons";
+import { ActivityIcon as Activity, ArrowUpRightIcon as ArrowUpRight, BarChartIcon as BarChart3, BoxIcon as Box, BracesIcon as Braces, ChevronDownIcon as ChevronDown, CodeIcon as Code2, CreditCardIcon as CreditCard, LogOutIcon as LogOut, MenuIcon as Menu, MoonIcon as Moon, Plus, RefreshIcon as RefreshCw, SlidersIcon as Settings2, SunIcon as Sun, CloseIcon as X } from "../../../../assets/icons";
 import { logout } from "../../../../adapters/api/authApi";
-import styles from "../../../../styles/dashboard.module.css";
-
+import { useAuthStore } from "../../../../infrastructure/store/authStore";
+import { useThemeStore } from "../../../../infrastructure/store/themeStore";
+import { useCompanySnapshot } from "../../../../hooks/useCompanySnapshot";
+import { summarizeCompany } from "../../../../domain/company/companySnapshot";
+import { resolveApiUiPreferences } from "../../../../utils/mcp/apiUiPreferences";
+import { showToast } from "../../../../utils/toast";
+import { CompanyDataState } from "../../../components/company/CompanyDataState";
 import ApiManagement from "../ApiManagement";
-import Profile from "../Profile";
 import CompanyAnalytics from "../CompanyAnalytics";
+import Profile from "../Profile";
 import McpSimulation from "../../onboarding/McpSimulation";
 import Upgrade from "../../onboarding/Upgrade";
+import { McpConnections } from "../../../components/integrations/McpConnections";
+import ui from "../../../../styles/workspace.module.css";
+import styles from "../../../../styles/companyDashboard.module.css";
 
-type ActiveTabType =
-  | "dashboard"
-  | "apis"
-  | "simulation"
-  | "analytics"
-  | "settings"
-  | "upgrade";
-
-const CompanyDashboard: FC = () => {
-  const navigate = useNavigate();
-  const { colors, isDark, toggleTheme } = useThemeStore();
-  const { user, apisList, clearAuth } = useAuthStore();
-
-  const getTabFromUrl = (): ActiveTabType => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const tab = params.get("tab") as ActiveTabType;
-      if (
-        tab &&
-        [
-          "dashboard",
-          "apis",
-          "simulation",
-          "analytics",
-          "settings",
-          "upgrade",
-        ].includes(tab)
-      ) {
-        return tab;
-      }
-    }
-    return "dashboard";
-  };
-
-  const [activeTab, setActiveTabState] = useState<ActiveTabType>(getTabFromUrl);
-
-  const setActiveTab = (tab: ActiveTabType) => {
-    setActiveTabState(tab);
-    if (typeof window !== "undefined") {
-      const newUrl =
-        tab === "dashboard"
-          ? window.location.pathname
-          : `${window.location.pathname}?tab=${tab}`;
-      window.history.pushState({ tab }, "", newUrl);
-    }
-  };
-
-  useEffect(() => {
-    const handlePopState = () => {
-      setActiveTabState(getTabFromUrl());
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
-  const copyToClipboard = (text: string, key: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    showToast("Copied to clipboard!", "info");
-    setTimeout(() => setCopiedKey(null), 2000);
-  };
-
-  const handleLogout = () => {
-    logout()
-      .then(() => {
-        clearAuth();
-        showToast("Signed out successfully.", "success");
-        navigate({ to: "/login" });
-      })
-      .catch((err: any) => {
-        showToast(
-          err.message || "Failed to sign out. Please try again.",
-          "error",
-        );
-      });
-  };
-
-  const companyId = user?.id || "softtech-tenant";
-  const openApiUrl = `https://mcp.softtech.ai/gateway/${companyId}/openapi.json`;
-  const sseGatewayUrl = `https://mcp.softtech.ai/gateway/${companyId}/sse`;
-
-  const enabledCount = apisList.filter(
-    (a) => a.uiConfig?.uiEnabled !== false,
-  ).length;
-
-  const selectedThemeColor =
-    (user as any)?.uiPreference?.themeColor ||
-    colors.SwatchIndigo ||
-    "#6366f1";
-
-  const getMethodClass = (method: string) => {
-    switch (method?.toUpperCase()) {
-      case "GET":
-        return styles.methodGet;
-      case "POST":
-        return styles.methodPost;
-      case "PUT":
-        return styles.methodPut;
-      case "PATCH":
-        return styles.methodPatch;
-      case "DELETE":
-        return styles.methodDelete;
-      default:
-        return styles.methodGet;
-    }
-  };
-
-  return (
-    <div className={styles.dashboardWrapper}>
-      {/* Sidebar Panel */}
-      <aside className={styles.sidebar}>
-        <div className="flex flex-col gap-6">
-          <div className={styles.logoArea}>
-            <RocketIcon size={24} color={colors.TextHighlightedHeading} />
-            <span className={styles.logoText}>SoftTech AI</span>
-          </div>
-
-          <nav className={styles.navLinks}>
-            <a
-              href="/company-dashboard"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab("dashboard");
-              }}
-              className={`${styles.navLink} ${
-                activeTab === "dashboard" ? styles.navLinkActive : ""
-              }`}
-            >
-              <LayoutGridIcon
-                size={18}
-                color={
-                  activeTab === "dashboard"
-                    ? colors.TextHighlightedHeading
-                    : colors.IconColor
-                }
-              />
-              <span>Dashboard</span>
-            </a>
-
-            <a
-              href="/company-dashboard?tab=apis"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab("apis");
-              }}
-              className={`${styles.navLink} ${
-                activeTab === "apis" ? styles.navLinkActive : ""
-              }`}
-            >
-              <DatabaseIcon
-                size={18}
-                color={
-                  activeTab === "apis"
-                    ? colors.TextHighlightedHeading
-                    : colors.IconColor
-                }
-              />
-              <span>API Management</span>
-            </a>
-
-            <a
-              href="/company-dashboard?tab=simulation"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab("simulation");
-              }}
-              className={`${styles.navLink} ${
-                activeTab === "simulation" ? styles.navLinkActive : ""
-              }`}
-            >
-              <TerminalIcon
-                size={18}
-                color={
-                  activeTab === "simulation"
-                    ? colors.TextHighlightedHeading
-                    : colors.IconColor
-                }
-              />
-              <span>MCP Simulation</span>
-            </a>
-
-            <a
-              href="/company-dashboard?tab=analytics"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab("analytics");
-              }}
-              className={`${styles.navLink} ${
-                activeTab === "analytics" ? styles.navLinkActive : ""
-              }`}
-            >
-              <TrendingUpIcon
-                size={18}
-                color={
-                  activeTab === "analytics"
-                    ? colors.TextHighlightedHeading
-                    : colors.IconColor
-                }
-              />
-              <span>Analytics</span>
-            </a>
-
-            <a
-              href="/company-dashboard?tab=settings"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab("settings");
-              }}
-              className={`${styles.navLink} ${
-                activeTab === "settings" ? styles.navLinkActive : ""
-              }`}
-            >
-              <SlidersIcon
-                size={18}
-                color={
-                  activeTab === "settings"
-                    ? colors.TextHighlightedHeading
-                    : colors.IconColor
-                }
-              />
-              <span>Settings &amp; Profile</span>
-            </a>
-
-            <a
-              href="/company-dashboard?tab=upgrade"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab("upgrade");
-              }}
-              className={`${styles.navLink} ${
-                activeTab === "upgrade" ? styles.navLinkActive : ""
-              }`}
-            >
-              <SparklesIcon
-                size={18}
-                color={
-                  activeTab === "upgrade"
-                    ? colors.TextHighlightedHeading
-                    : colors.IconColor
-                }
-              />
-              <span>Upgrade Plan</span>
-            </a>
-          </nav>
-        </div>
-
-        <div className={styles.sidebarBottom}>
-          <div className={styles.userCard}>
-            <div className={styles.userAvatar}>
-              <UserIcon size={18} color="currentColor" />
-            </div>
-            <div className={styles.userInfo}>
-              <span className={styles.companyName}>
-                {user?.name || "Nexus Corp"}
-              </span>
-              <span className={styles.userEmail}>
-                {user?.email || "admin@company.com"}
-              </span>
-            </div>
-          </div>
-
-          <button onClick={handleLogout} className={styles.logoutBtn}>
-            Sign Out
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <main className={styles.mainContent}>
-        {/* Top Header */}
-        <header className={styles.dashboardHeader}>
-          <div>
-            <h1 className={styles.welcomeTitle}>
-              {user?.name || "Company"} Console
-            </h1>
-            <p className={styles.subtitle}>
-              Manage API connections, telemetry, and ChatGPT interactive widget
-              configurations.
-            </p>
-          </div>
-
-          <div className={styles.headerActions}>
-            <button
-              onClick={toggleTheme}
-              className={styles.themeBtn}
-              aria-label="Toggle theme"
-            >
-              {isDark ? (
-                <SunIcon size={18} color="currentColor" />
-              ) : (
-                <MoonIcon size={18} color="currentColor" />
-              )}
-            </button>
-          </div>
-        </header>
-
-        {/* Tab 1: Dashboard Overview */}
-        {activeTab === "dashboard" && (
-          <div className="flex flex-col gap-6">
-            {/* Executive Stat Cards */}
-            <div className={styles.statsGrid}>
-              <div className={styles.statCard}>
-                <div className={styles.statHeader}>
-                  <span className={styles.statTitle}>Connected MCP Tools</span>
-                  <div className={styles.statIcon}>
-                    <DatabaseIcon size={18} color="currentColor" />
-                  </div>
-                </div>
-                <div className={styles.statValue}>{apisList.length}</div>
-                <div className={styles.statSubtextActive}>
-                  <span>✓ {enabledCount} active in ChatGPT widget</span>
-                </div>
-              </div>
-
-              <div className={styles.statCard}>
-                <div className={styles.statHeader}>
-                  <span className={styles.statTitle}>Gateway Protocol</span>
-                  <div className={styles.statIcon}>
-                    <TerminalIcon size={18} color="currentColor" />
-                  </div>
-                </div>
-                <div className={styles.statValue}>
-                  <span className="flex items-center gap-2">
-                    <span className={styles.pulseDot} />
-                    SSE Active
-                  </span>
-                </div>
-                <div className={styles.statSubtext}>
-                  <span>Latency: &lt;24ms • OpenAPI 3.1</span>
-                </div>
-              </div>
-
-              <div className={styles.statCard}>
-                <div className={styles.statHeader}>
-                  <span className={styles.statTitle}>Platform Plan</span>
-                  <div className={styles.statIcon}>
-                    <RocketIcon size={18} color="currentColor" />
-                  </div>
-                </div>
-                <div className={styles.statValue}>
-                  {(user as any)?.plan || "Neural Pro"}
-                </div>
-                <div className={styles.statSubtext}>
-                  <span>100,000 requests / month</span>
-                </div>
-              </div>
-
-              <div className={styles.statCard}>
-                <div className={styles.statHeader}>
-                  <span className={styles.statTitle}>Brand Accent Theme</span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("settings")}
-                    className={styles.tableLink}
-                  >
-                    Edit ↗
-                  </button>
-                </div>
-                <div className="flex items-center gap-2.5 mt-1">
-                  <div
-                    className="w-6 h-6 rounded-md shadow-sm border border-white/20"
-                    style={{ backgroundColor: selectedThemeColor }}
-                  />
-                  <span className="text-base font-mono font-bold text-slate-100">
-                    {selectedThemeColor}
-                  </span>
-                </div>
-                <div className="text-xs text-slate-400 mt-1 capitalize">
-                  {((user as any)?.uiPreference?.audienceDefault as any) ||
-                    "Customer"}{" "}
-                  Audience Active
-                </div>
-              </div>
-            </div>
-
-            {/* Protocol Gateway Integration Card */}
-            <div className={styles.gatewayCard}>
-              <div className={styles.gatewayHeader}>
-                <div>
-                  <h3 className={styles.gatewayTitle}>
-                    <SparklesIcon size={18} color="var(--app-card-active-border)" />
-                    <span>ChatGPT Model Context Protocol Gateway</span>
-                  </h3>
-                  <p className={styles.gatewayDesc}>
-                    Connect these live endpoints into your Custom GPT actions or
-                    OpenAI Enterprise manifests.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("simulation")}
-                  className={styles.simulateBtn}
-                >
-                  <RocketIcon size={14} color="currentColor" />
-                  <span>Test in Simulation</span>
-                </button>
-              </div>
-
-              <div className={styles.gatewayGrid}>
-                {/* OpenAPI URL */}
-                <div className={styles.gatewayBox}>
-                  <div className={styles.gatewayBoxHeader}>
-                    <span className={styles.gatewayBoxTitle}>
-                      OpenAPI 3.1 Specification URL
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(openApiUrl, "openapi")}
-                      className={styles.copyBtn}
-                    >
-                      <ClipboardIcon size={13} color="currentColor" />
-                      <span>
-                        {copiedKey === "openapi" ? "Copied!" : "Copy URL"}
-                      </span>
-                    </button>
-                  </div>
-                  <div className={styles.codeBox}>{openApiUrl}</div>
-                </div>
-
-                {/* SSE Gateway URL */}
-                <div className={styles.gatewayBox}>
-                  <div className={styles.gatewayBoxHeader}>
-                    <span className={styles.gatewayBoxTitle}>
-                      MCP SSE Real-time Tunnel
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(sseGatewayUrl, "sse")}
-                      className={styles.copyBtn}
-                    >
-                      <ClipboardIcon size={13} color="currentColor" />
-                      <span>
-                        {copiedKey === "sse" ? "Copied!" : "Copy URL"}
-                      </span>
-                    </button>
-                  </div>
-                  <div className={styles.codeBox}>{sseGatewayUrl}</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Tools Summary Table */}
-            <div className={styles.tableCard}>
-              <div className={styles.tableCardHeader}>
-                <div>
-                  <h3 className={styles.tableCardTitle}>
-                    Registered Tools &amp; Actions
-                  </h3>
-                  <p className={styles.subtitle}>
-                    Live endpoints bridged by SoftTech AI Model Context Protocol.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("apis")}
-                  className={styles.tableLink}
-                >
-                  Manage All Tools ↗
-                </button>
-              </div>
-
-              {apisList.length === 0 ? (
-                <div className="text-center py-8 text-slate-400 text-xs">
-                  No API tools connected yet. Connect your first API in the API
-                  Management tab.
-                </div>
-              ) : (
-                <div className={styles.tableWrapper}>
-                  <table className={styles.summaryTable}>
-                    <thead>
-                      <tr>
-                        <th className={styles.summaryTh}>Tool Name</th>
-                        <th className={styles.summaryTh}>MCP Identifier</th>
-                        <th className={styles.summaryTh}>Method</th>
-                        <th className={styles.summaryTh}>Endpoint</th>
-                        <th className={styles.summaryTh}>Widget UI</th>
-                        <th className={`${styles.summaryTh} text-right`}>
-                          Actions
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {apisList.map((api, idx) => {
-                        const isWidgetOn = api.uiConfig?.uiEnabled !== false;
-
-                        return (
-                          <tr key={api.id || idx} className={styles.summaryTr}>
-                            <td className={`${styles.summaryTd} ${styles.toolNameCol}`}>
-                              {api.apiName || `Tool #${idx + 1}`}
-                            </td>
-                            <td className={`${styles.summaryTd} ${styles.toolMcpCol}`}>
-                              {api.mcpToolName ||
-                                api.apiName?.toLowerCase().replace(/\s+/g, "_")}
-                            </td>
-                            <td className={styles.summaryTd}>
-                              <span
-                                className={`${styles.methodBadge} ${getMethodClass(
-                                  api.apiMethod,
-                                )}`}
-                              >
-                                {api.apiMethod || "GET"}
-                              </span>
-                            </td>
-                            <td className={`${styles.summaryTd} ${styles.endpointCol}`}>
-                              {api.apiEndpoint}
-                            </td>
-                            <td className={styles.summaryTd}>
-                              <span
-                                className={
-                                  isWidgetOn
-                                    ? styles.widgetPillOn
-                                    : styles.widgetPillOff
-                                }
-                              >
-                                {isWidgetOn
-                                  ? "Interactive Widget"
-                                  : "Text Only"}
-                              </span>
-                            </td>
-                            <td className={`${styles.summaryTd} text-right`}>
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab("simulation")}
-                                className={styles.simulateSmallBtn}
-                              >
-                                Simulate
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Tab 2: API Management Screen */}
-        {activeTab === "apis" && (
-          <ApiManagement
-            embedMode={true}
-            onNavigateToUpgrade={() => setActiveTab("upgrade")}
-            onNavigateToSimulation={() => setActiveTab("simulation")}
-          />
-        )}
-
-        {/* Tab 3: MCP Simulation Screen (Loaded in right side of dashboard) */}
-        {activeTab === "simulation" && (
-          <McpSimulation isEmbeddedInDashboard={true} />
-        )}
-
-        {/* Tab 4: Upgrade Screen (Loaded in right side of dashboard) */}
-        {activeTab === "upgrade" && (
-          <Upgrade
-            isEmbeddedInDashboard={true}
-            onGoBack={() => setActiveTab("dashboard")}
-          />
-        )}
-
-        {/* Tab 5: Company Analytics Screen */}
-        {activeTab === "analytics" && <CompanyAnalytics embedMode={true} />}
-
-        {/* Tab 6: Settings & Profile Screen */}
-        {activeTab === "settings" && <Profile embedMode={true} />}
-      </main>
-    </div>
-  );
+const sections = {
+  dashboard: { title: "Overview", description: "Your saved APIs and workspace configuration.", icon: Box },
+  apis: { title: "API management", description: "Configure the APIs behind your MCP tools.", icon: Braces },
+  simulation: { title: "MCP simulation", description: "Try a registered tool and inspect its answer.", icon: Code2 },
+  analytics: { title: "Analytics", description: "A breakdown of your saved API configuration.", icon: BarChart3 },
+  settings: { title: "Profile", description: "Organization details and widget appearance.", icon: Settings2 },
+  integrations: { title: "MCP & Integrations", description: "Connect a client or prepare an OpenAI plugin package.", icon: Box },
+  upgrade: { title: "Plans", description: "Compare plans and view your recorded subscription details.", icon: CreditCard },
+} as const;
+type Tab = keyof typeof sections;
+const readTab = (): Tab => {
+  const value = new URLSearchParams(window.location.search).get("tab");
+  return value && Object.hasOwn(sections, value) ? value as Tab : "dashboard";
 };
 
-export default CompanyDashboard;
+export default function CompanyDashboard() {
+  const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
+  const setAuth = useAuthStore((state) => state.setAuth);
+  const { isDark, toggleTheme } = useThemeStore();
+  const snapshot = useCompanySnapshot();
+  const company = snapshot.data;
+  const [tab, setTab] = useState<Tab>(readTab);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const [settingsOpen, setSettingsOpen] = useState(tab === "settings" || tab === "integrations");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const sidebar = useRef<HTMLElement>(null);
+  const mobileButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const metrics = company ? summarizeCompany(company.apis) : null;
+
+  useEffect(() => {
+    if (company && useAuthStore.getState().user?.id === company._id) setAuth(company);
+  }, [company, setAuth]);
+
+  useEffect(() => {
+    const pop = () => {
+      if (!window.dispatchEvent(new Event("company-before-navigate", { cancelable: true }))) {
+        const currentTab = tabRef.current;
+        window.history.pushState({ tab: currentTab }, "", `${window.location.pathname}${currentTab === "dashboard" ? "" : `?tab=${currentTab}`}`);
+        showToast("Save or discard the API edits before leaving this page.", "warning");
+        return;
+      }
+      const next = readTab(); setTab(next); if (next === "settings" || next === "integrations") setSettingsOpen(true);
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setMobileOpen(false); mobileButton.current?.focus(); }
+      if (event.key !== "Tab") return;
+      const nodes = sidebar.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled])');
+      const visible = Array.from(nodes || []).filter((node) => node.getClientRects().length);
+      const first = visible[0]; const last = visible[visible.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.body.classList.add(styles.scrollLocked);
+    closeButton.current?.focus();
+    window.addEventListener("keydown", keydown);
+    return () => { document.body.classList.remove(styles.scrollLocked); window.removeEventListener("keydown", keydown); };
+  }, [mobileOpen]);
+
+  const changeTab = (next: Tab) => {
+    if (tab === "apis" && !window.dispatchEvent(new Event("company-before-navigate", { cancelable: true }))) { showToast("Save or discard the API edits before leaving this page.", "warning"); return; }
+    setTab(next);
+    if (next === "settings" || next === "integrations") setSettingsOpen(true);
+    if (mobileOpen) { setMobileOpen(false); mobileButton.current?.focus(); }
+    const url = new URL(window.location.href);
+    if (next === "dashboard") url.searchParams.delete("tab"); else url.searchParams.set("tab", next);
+    window.history.pushState({ tab: next }, "", `${url.pathname}${url.search}${url.hash}`);
+  };
+  const signOut = async () => {
+    if (!window.dispatchEvent(new Event("company-before-navigate", { cancelable: true }))) { showToast("Save or discard the API edits before signing out.", "warning"); return; }
+    setSigningOut(true);
+    try { await logout(); useAuthStore.getState().clearAuth(); navigate({ to: "/login" }); }
+    catch (error) { showToast(error instanceof Error ? error.message : "Could not sign out.", "error"); }
+    finally { setSigningOut(false); }
+  };
+  const navItem = (key: Tab) => {
+    const item = sections[key]; const Icon = item.icon;
+    return <a key={key} href={`/company-dashboard${key === "dashboard" ? "" : `?tab=${key}`}`} className={`${styles.navItem} ${tab === key ? styles.selected : ""}`} aria-current={tab === key ? "page" : undefined} onClick={(event) => { if (event.ctrlKey || event.metaKey || event.shiftKey) return; event.preventDefault(); changeTab(key); }}><Icon size={17} aria-hidden="true" /><span>{item.title}</span></a>;
+  };
+
+  return <div className={styles.workspace}>
+    <a href="#company-content" className={styles.skip}>Skip to content</a>
+    {mobileOpen && <button className={styles.overlay} type="button" aria-label="Close navigation" onClick={() => { setMobileOpen(false); mobileButton.current?.focus(); }} />}
+    <aside ref={sidebar} className={`${styles.sidebar} ${mobileOpen ? styles.open : ""}`} id="company-navigation" aria-label="Company navigation">
+      <div className={styles.brand}><div className={styles.brandMark}><Braces size={21} /></div><span>SoftTech AI</span><button ref={closeButton} type="button" aria-label="Close navigation" className={`${ui.iconButton} ${styles.mobileControl}`} onClick={() => { setMobileOpen(false); mobileButton.current?.focus(); }}><X size={18} /></button></div>
+      <div className={styles.workspaceIdentity}><span className={styles.avatar}>{(company?.companyName || user?.name || "W").slice(0, 1).toUpperCase()}</span><div><strong>{company?.companyName || user?.name || "Workspace"}</strong><span>Company workspace</span></div></div>
+      <nav className={styles.navigation} aria-label="Workspace sections">
+        {(["dashboard", "apis", "simulation", "analytics"] as Tab[]).map(navItem)}
+        <div className={styles.navSeparator} />
+        {navItem("upgrade")}
+        <button className={`${styles.navItem} ${tab === "settings" || tab === "integrations" ? styles.parentSelected : ""}`} type="button" aria-expanded={settingsOpen} aria-controls="company-settings-menu" onClick={() => setSettingsOpen((open) => !open)}><Settings2 size={17} /><span>Settings</span><ChevronDown size={15} className={settingsOpen ? styles.chevronOpen : styles.chevron} /></button>
+        {settingsOpen && <div id="company-settings-menu" className={styles.submenu}>{navItem("settings")}{navItem("integrations")}</div>}
+      </nav>
+      <div className={styles.sidebarBottom}><span className={styles.accountEmail}>{company?.email || user?.email || ""}</span><button type="button" className={styles.navItem} onClick={signOut} disabled={signingOut}><LogOut size={17} /><span>{signingOut ? "Signing out…" : "Sign out"}</span></button></div>
+    </aside>
+    <div className={styles.mainArea}>
+      <header className={styles.topbar}><div className={styles.breadcrumb}><button ref={mobileButton} type="button" className={`${ui.iconButton} ${styles.mobileControl}`} onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen} aria-controls="company-navigation"><Menu size={19} /></button><span>Workspace</span><span className={styles.breadcrumbDivider}>/</span><strong>{sections[tab].title}</strong></div><div className={ui.actions}><button className={ui.iconButton} type="button" onClick={() => snapshot.refetch()} disabled={snapshot.isFetching} aria-label="Refresh saved company data"><RefreshCw size={16} className={snapshot.isFetching ? styles.spinning : ""} /></button><button type="button" className={ui.iconButton} onClick={toggleTheme} aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}>{isDark ? <Sun size={17} /> : <Moon size={17} />}</button></div></header>
+      <main id="company-content" className={styles.content}>
+        {snapshot.isError && company && <div role="alert" className={ui.error}>Refresh failed. Displaying the last saved response, which may be out of date.</div>}
+        {!company ? <CompanyDataState loading={snapshot.isPending} error={snapshot.error} onRetry={() => snapshot.refetch()} /> : <>
+          {tab === "dashboard" && metrics && <div className={ui.page}>
+            <div className={ui.pageHeader}><div><h1 className={ui.title}>Your integration workspace</h1><p className={ui.description}>Configure your APIs, test their tools, and connect your clients.</p></div><button className={ui.primary} type="button" onClick={() => changeTab("apis")}><Plus size={16} />Manage APIs</button></div>
+            <dl className={styles.metrics}>
+              <div><dt>Registered APIs</dt><dd>{metrics.total}</dd><span>Saved in this workspace</span></div>
+              <div><dt>Widget-enabled APIs</dt><dd>{metrics.widgets}</dd><span>{metrics.maps} with maps enabled</span></div>
+              <div><dt>Authentication configured</dt><dd>{metrics.authConfigured}<small> / {metrics.total}</small></dd><span>Configuration, not a security test</span></div>
+              <div><dt>Current plan</dt><dd className={styles.planValue}>{company.currentPlan || "Not recorded"}</dd><span>{company.planStatus === "active" ? "Active" : company.planStatus === "inactive" ? "Inactive" : "Activation not confirmed"}{company.planSelection && company.planSelection.status !== "active" ? ` · ${company.planSelection.plan} ${company.planSelection.status.replaceAll("_", " ")}` : ""}</span><button type="button" onClick={() => changeTab("upgrade")}>View plans <ArrowUpRight size={13} /></button></div>
+            </dl>
+            <section className={styles.nextAction}><div className={styles.nextIcon}><Box size={24} /></div><div><h2>Connect your MCP server</h2><p>One URL for your clients. An OpenAI package when you are ready to prepare a listing.</p></div><button className={ui.button} type="button" onClick={() => changeTab("integrations")}>MCP & Integrations <ArrowUpRight size={15} /></button></section>
+            <section className={ui.panel}><div className={ui.panelHeader}><div><h2 className={ui.panelTitle}>Registered tools</h2><p className={ui.description}>Saved configuration, not live execution status.</p></div><button className={ui.button} onClick={() => changeTab("apis")} type="button">Manage APIs</button></div>
+              {!company.apis.length ? <div className={ui.empty}><Braces size={26} /><h3>No APIs registered</h3><p>Add an API to start building your MCP tools.</p></div> : <div className={styles.tableWrap}><table className={styles.table}><caption className={ui.visuallyHidden}>Saved API tools and widget configuration</caption><thead><tr><th>API</th><th>Tool identifier</th><th>Method</th><th>Response</th></tr></thead><tbody>{company.apis.map((api, index) => <tr key={api.id || api.mcpToolName || index}><td><strong>{api.name || "Unnamed API"}</strong><span>{String(api.endpoint || "")}</span></td><td className={ui.mono}>{api.mcpToolName || "Not assigned"}</td><td><span className={ui.badge}>{api.method || "Unknown"}</span></td><td>{resolveApiUiPreferences(api).isWidgetEnabled ? "Widget enabled" : "Text only"}</td></tr>)}</tbody></table></div>}
+            </section>
+            <div className={styles.dataNote}><Activity size={16} /><p>Historical request counts and latency are not collected by the current company API. Analytics shows your saved configuration instead.</p></div>
+          </div>}
+          {tab === "apis" && <ApiManagement embedMode onNavigateToUpgrade={() => changeTab("upgrade")} onNavigateToSimulation={() => changeTab("simulation")} />}
+          {tab === "simulation" && <McpSimulation context="company" isEmbeddedInDashboard />}
+          {tab === "analytics" && <CompanyAnalytics embedMode />}
+          {tab === "settings" && <Profile embedMode />}
+          {tab === "integrations" && <McpConnections />}
+          {tab === "upgrade" && <Upgrade isEmbeddedInDashboard onGoBack={() => changeTab("dashboard")} />}
+        </>}
+      </main>
+    </div>
+  </div>;
+}

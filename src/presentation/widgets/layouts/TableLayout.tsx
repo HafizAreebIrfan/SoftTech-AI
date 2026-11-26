@@ -15,6 +15,7 @@ export const TableLayout: React.FC<WidgetLayoutProps> = ({
   actions,
   audience,
   presentationPlan,
+  onViewRecord,
 }) => {
   const { colors } = useThemeStore();
   const blocks = presentationPlan?.blocks ?? [];
@@ -31,6 +32,8 @@ export const TableLayout: React.FC<WidgetLayoutProps> = ({
         capabilities={capabilities}
         actions={actions}
         audience={audience}
+        onViewRecord={onViewRecord}
+        semanticRecords={collection?.purpose === "work-item" || collection?.purpose === "document"}
       />
     </section>
   );

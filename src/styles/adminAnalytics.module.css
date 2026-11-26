@@ -1,0 +1,44 @@
+.page { padding: clamp(1.1rem, 3vw, 2.25rem); font-family: var(--font-body, 'Poppins', sans-serif); overflow-wrap: anywhere; }
+.page > *, .page header > *, .dialog form > * { min-width: 0; }
+.page h1, .page h2, .page h3, .dialog h2 { font-family: var(--font-heading, 'Jost', sans-serif); text-wrap: balance; }
+.page button, .dialog button, .page input, .page select, .dialog select { min-height: 2.75rem; scroll-margin-block: 5rem 1rem; }
+.page button, .dialog button { touch-action: manipulation; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1.5rem; border-top: 1px solid var(--app-card-border); border-bottom: 1px solid var(--app-card-border); padding: 1.5rem 0; margin: 0; }
+.metrics > div { display: grid; gap: .7rem; align-content: start; min-width: 0; }
+.metrics dt { display: flex; gap: .4rem; align-items: center; color: var(--app-text-secondary); font-size: .8125rem; line-height: 1.6; }
+.metrics dt svg { flex: 0 0 auto; }
+.metrics dd { margin: 0; font-family: var(--font-heading, 'Jost', sans-serif); font-size: 1.7rem; font-weight: 600; color: var(--app-text-primary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.metrics span { color: var(--app-text-secondary); font-size: .75rem; line-height: 1.6; }
+.filters { display: grid; grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(10rem, 1fr)) auto; gap: 1rem; align-items: end; }
+.tableScroll { overflow: auto; min-width: 0; max-width: 100%; border-radius: inherit; overscroll-behavior-x: contain; scroll-margin-block: 5rem 1rem; }
+.tableScroll:focus-visible { outline: 2px solid var(--app-card-active-border); outline-offset: 3px; }
+.table { width: 100%; border-collapse: collapse; text-align: left; font-size: .8125rem; line-height: 1.6; }
+.table th, .table td { padding: 1rem 1.25rem; vertical-align: middle; border-bottom: 1px solid var(--app-card-border); overflow-wrap: anywhere; min-width: 7rem; max-width: 24rem; }
+.table thead th { color: var(--app-text-secondary); background: var(--app-bg-secondary); font-weight: 500; }
+.table tbody th { color: var(--app-text-primary); font-weight: 500; }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table td { color: var(--app-text-primary); font-variant-numeric: tabular-nums; }
+.companyName { display: block; color: var(--app-text-heading); font-weight: 600; min-width: 10rem; }
+.secondary { display: block; color: var(--app-text-secondary); font-size: .75rem; margin-top: .2rem; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-top: 1px solid var(--app-card-border); }
+.feedback { display: grid; gap: .8rem; justify-items: start; }
+.detailGrid { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); gap: 1.25rem; align-items: start; }
+.planGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.planGrid > section { min-width: 0; }
+.planGrid > section + section { border-left: 1px solid var(--app-card-border); }
+.sectionTitle { margin: 0; padding: 1.25rem 1.25rem 0; color: var(--app-text-heading); font-size: .95rem; font-weight: 600; }
+.info { display: grid; gap: 0; margin: 0; padding: .25rem 1.25rem; }
+.info > div { display: grid; gap: .5rem; padding: 1rem 0; border-bottom: 1px solid var(--app-card-border); }
+.info > div:last-child { border-bottom: 0; }
+.info dt { color: var(--app-text-secondary); font-size: .8125rem; font-weight: 500; }
+.info dd { margin: 0; color: var(--app-text-primary); font-size: .875rem; overflow-wrap: anywhere; }
+.dialog { box-sizing: border-box; width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.5rem; border: 1px solid var(--app-card-border); border-radius: .7rem; background: var(--app-card); color: var(--app-text-primary); font-family: var(--font-body, 'Poppins', sans-serif); overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.dialog::backdrop { background: var(--app-backdrop-bg); }
+.dialogActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; }
+.series { display: grid; gap: 1rem; min-width: 0; min-height: 12rem; align-content: start; }
+.seriesRow { display: grid; grid-template-columns: 3.75rem minmax(2rem, 1fr) minmax(4rem, auto); gap: .8rem; align-items: center; font-size: .8125rem; color: var(--app-text-primary); }
+.seriesRow > * { min-width: 0; }
+.seriesRow strong { text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.seriesRow meter { width: 100%; height: .75rem; accent-color: var(--app-btn-primary-bg); }
+@media (max-width: 1100px) { .detailGrid { grid-template-columns: minmax(0, 1fr); } .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .filters, .planGrid { grid-template-columns: minmax(0, 1fr); } .planGrid > section + section { border-left: 0; border-top: 1px solid var(--app-card-border); } .page { padding: 1rem; } .dialog { padding: 1.1rem; } .pagination { padding: 1rem; } .table th, .table td { padding: .85rem 1rem; } .seriesRow { grid-template-columns: 3.25rem minmax(0, 1fr) minmax(3rem, .8fr); gap: .5rem; } }

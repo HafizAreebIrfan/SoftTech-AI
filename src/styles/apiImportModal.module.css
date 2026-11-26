@@ -1,3 +1,7 @@
+.importError { margin:0; padding:.85rem 1rem; border:1px solid var(--app-error-badge-border); border-radius:.5rem; color:var(--app-error-badge-text); background:var(--app-error-badge-bg); font-size:.85rem; line-height:1.6; }
+.modalContainer:focus { outline:none; }
+.overlay :where(button,input,textarea):focus-visible { outline:2px solid var(--app-card-active-border); outline-offset:3px; }
+
 .overlay {
   position: fixed;
   inset: 0;
@@ -6,6 +10,8 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  background: var(--app-backdrop-bg);
+  box-sizing: border-box;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -26,9 +32,11 @@
   max-height: 92vh;
   display: flex;
   flex-direction: column;
+  font-family: var(--font-body, "Poppins", sans-serif);
+  box-sizing: border-box;
   border-radius: 1.25rem;
   box-shadow:
-    0 25px 60px -15px rgba(0, 0, 0, 0.25),
+    0 25px 60px -15px rgb(var(--palette-000000) / 0.25),
     0 0 0 1px var(--app-overlay-shadow);
   overflow: hidden;
   animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -74,6 +82,7 @@
 }
 
 .headerTitle {
+  font-family: var(--font-heading, "Jost", sans-serif);
   font-size: 1.25rem;
   font-weight: 800;
   margin: 0;
@@ -134,7 +143,7 @@
 
 .tabBtn:hover:not(.tabBtnActive) {
   color: var(--app-text-primary);
-  background: rgba(0, 0, 0, 0.04);
+  background: rgb(var(--palette-000000) / 0.04);
 }
 
 .tabBtnActive {
@@ -278,6 +287,7 @@
 /* Textarea for Paste */
 .rawTextarea {
   width: 100%;
+  box-sizing: border-box;
   min-height: 180px;
   max-height: 280px;
   padding: 0.875rem 1rem;
@@ -310,9 +320,9 @@
   gap: 0.75rem;
   padding: 0.875rem 1.125rem;
   border-radius: 10px;
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.25);
-  color: #d97706;
+  background: rgb(var(--palette-f59e0b) / 0.1);
+  border: 1px solid rgb(var(--palette-f59e0b) / 0.25);
+  color: rgb(var(--palette-d97706));
   font-size: 0.8125rem;
   align-items: flex-start;
   line-height: 1.4;
@@ -349,7 +359,7 @@
   font-weight: 600;
   cursor: pointer;
   background: transparent;
-  color: var(--modal-text-body, #64748b);
+  color: var(--modal-text-body, rgb(var(--palette-64748b)));
   transition: all 0.15s ease;
 }
 
@@ -358,8 +368,8 @@
 }
 
 .scopeFilterBtnActive {
-  background: #2563eb;
-  color: #ffffff !important;
+  background: rgb(var(--palette-2563eb));
+  color: rgb(var(--palette-ffffff)) !important;
 }
 
 .excludeAuthToggleRow {
@@ -372,14 +382,14 @@
 
 .excludeAuthCheckbox {
   cursor: pointer;
-  accent-color: #2563eb;
+  accent-color: rgb(var(--palette-2563eb));
   width: 1rem;
   height: 1rem;
 }
 
 .excludeAuthLabel {
   font-size: 0.78125rem;
-  color: var(--modal-text-body, #64748b);
+  color: var(--modal-text-body, rgb(var(--palette-64748b)));
   cursor: pointer;
 }
 
@@ -409,23 +419,23 @@
 .docTitle {
   font-weight: 700;
   font-size: 0.9375rem;
-  color: var(--modal-text-heading, #0f172a);
+  color: var(--modal-text-heading, rgb(var(--palette-0f172a)));
 }
 
 .metaTag {
   padding: 0.25rem 0.6rem;
   border-radius: 6px;
-  background: var(--modal-toolbar-bg, #f1f5f9);
-  border: 1px solid var(--modal-border, #e2e8f0);
-  color: var(--modal-text-heading, #0f172a);
+  background: var(--modal-toolbar-bg, rgb(var(--palette-f1f5f9)));
+  border: 1px solid var(--modal-border, rgb(var(--palette-e2e8f0)));
+  color: var(--modal-text-heading, rgb(var(--palette-0f172a)));
   font-size: 0.75rem;
   font-weight: 600;
 }
 
 .metaSelectedCount {
-  background: rgba(37, 99, 235, 0.1) !important;
-  color: #2563eb !important;
-  border-color: rgba(37, 99, 235, 0.25) !important;
+  background: rgb(var(--palette-2563eb) / 0.1) !important;
+  color: rgb(var(--palette-2563eb)) !important;
+  border-color: rgb(var(--palette-2563eb) / 0.25) !important;
   font-weight: 700;
 }
 
@@ -488,7 +498,7 @@
 
 .endpointCheckbox {
   cursor: pointer;
-  accent-color: #2563eb;
+  accent-color: rgb(var(--palette-2563eb));
   width: 1.05rem;
   height: 1.05rem;
 }
@@ -504,28 +514,28 @@
 }
 
 .methodGet {
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
+  background: rgb(var(--palette-10b981) / 0.15);
+  color: rgb(var(--palette-10b981));
 }
 
 .methodPost {
-  background: rgba(37, 99, 235, 0.15);
-  color: #2563eb;
+  background: rgb(var(--palette-2563eb) / 0.15);
+  color: rgb(var(--palette-2563eb));
 }
 
 .methodPut {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
+  background: rgb(var(--palette-f59e0b) / 0.15);
+  color: rgb(var(--palette-f59e0b));
 }
 
 .methodPatch {
-  background: rgba(168, 85, 247, 0.15);
-  color: #a855f7;
+  background: rgb(var(--palette-a855f7) / 0.15);
+  color: rgb(var(--palette-a855f7));
 }
 
 .methodDelete {
-  background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
+  background: rgb(var(--palette-ef4444) / 0.15);
+  color: rgb(var(--palette-ef4444));
 }
 
 .endpointDetails {
@@ -564,30 +574,30 @@
   font-size: 0.6875rem;
   padding: 0.2rem 0.5rem;
   border-radius: 6px;
-  background: var(--modal-toolbar-bg, #f1f5f9);
-  color: var(--modal-text-body, #64748b);
+  background: var(--modal-toolbar-bg, rgb(var(--palette-f1f5f9)));
+  color: var(--modal-text-body, rgb(var(--palette-64748b)));
   text-transform: capitalize;
   font-weight: 600;
 }
 
 .authBadge {
-  background: rgba(245, 158, 11, 0.12) !important;
-  color: #d97706 !important;
+  background: rgb(var(--palette-f59e0b) / 0.12) !important;
+  color: rgb(var(--palette-d97706)) !important;
 }
 
 .streamBadge {
-  background: rgba(168, 85, 247, 0.12) !important;
-  color: #9333ea !important;
+  background: rgb(var(--palette-a855f7) / 0.12) !important;
+  color: rgb(var(--palette-9333ea)) !important;
 }
 
 .sampleBadge {
-  background: rgba(16, 185, 129, 0.12) !important;
-  color: #059669 !important;
+  background: rgb(var(--palette-10b981) / 0.12) !important;
+  color: rgb(var(--palette-059669)) !important;
 }
 
 .internalAuthBadge {
-  background: rgba(239, 68, 68, 0.12) !important;
-  color: #dc2626 !important;
+  background: rgb(var(--palette-ef4444) / 0.12) !important;
+  color: rgb(var(--palette-dc2626)) !important;
 }
 
 /* Modal Footer */
@@ -620,7 +630,7 @@
 }
 
 .radioInput {
-  accent-color: #2563eb;
+  accent-color: rgb(var(--palette-2563eb));
   cursor: pointer;
 }
 
@@ -644,4 +654,28 @@
 
 .secondaryBtn:hover {
   background: var(--app-bg-secondary);
+}
+
+@media(max-width:600px) {
+  .overlay { padding:.5rem; }
+  .modalContainer { max-height:calc(100dvh - 1rem); border-radius:.8rem; }
+  .modalHeader,.modalBody,.modalFooter { padding:1rem; }
+  .headerInfo { gap:.6rem; min-width:0; }
+  .headerIconWrapper { display:none; }
+  .tabNav { padding:.5rem 1rem; flex-wrap:wrap; gap:.25rem; }
+  .tabBtn { flex:1; font-size:.75rem; padding:.6rem; }
+  .subModeRow { flex-wrap:wrap; width:auto; }
+  .urlInputRow,.endpointItem,.filterToolbar { flex-wrap:wrap; }
+  .inputField { min-width:0; width:100%; }
+  .endpointItemLeft { flex-basis:100%; }
+  .endpointBadges,.scopeFilterRow,.modeToggleGroup { flex-wrap:wrap; }
+  .headerControlsRight { width:100%; }
+  .searchBox { min-width:0; width:100%; }
+  .footerActions { width:100%; flex-wrap:wrap; }
+  .footerActions > button { flex:1; min-height:44px; white-space:normal; }
+  .closeButton,.subModeBtn,.tabBtn { min-height:44px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .overlay,.modalContainer { animation:none; }
+  .overlay * { transition:none; }
 }

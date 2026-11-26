@@ -16,7 +16,7 @@
 }
 
 .logoText {
-  font-family: "JOST", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.05em;
@@ -43,17 +43,17 @@
 }
 
 .themeButton:hover {
-  background-color: rgba(255, 255, 255, 0.05) !important;
-  color: #ffffff;
+  background-color: rgb(var(--palette-ffffff) / 0.05) !important;
+  color: rgb(var(--palette-ffffff));
 }
 
 .themeButtonLight:hover {
-  background-color: rgba(0, 0, 0, 0.05) !important;
-  color: #0f172a;
+  background-color: rgb(var(--palette-000000) / 0.05) !important;
+  color: rgb(var(--palette-0f172a));
 }
 
 .loginheading {
-  font-family: "JOST", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.05em;
@@ -61,7 +61,7 @@
 }
 
 .signuptext {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.05em;
@@ -84,7 +84,7 @@
   border-radius: 8px;
   padding: 12px 16px 12px 48px;
   font-size: 14px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   transition: all 0.25s ease;
   background-color: var(--app-bg);
   color: var(--app-text-body);
@@ -101,7 +101,7 @@
   border-radius: 8px;
   padding: 12px 16px 12px 48px;
   font-size: 14px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   transition: all 0.25s ease;
   border: 1px solid var(--app-border);
 }
@@ -126,14 +126,14 @@
   border-radius: 8px;
   padding: 12px 16px 12px 48px;
   font-size: 14px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   transition: all 0.25s ease;
   resize: none;
 }
 
 .formField label {
   margin-bottom: 12px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 14px;
   font-weight: 600;
 }
@@ -150,8 +150,8 @@
 .formField input:-webkit-autofill:hover,
 .formField input:-webkit-autofill:focus,
 .formField input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px var(--app-bg, #1a1a24) inset !important;
-  -webkit-text-fill-color: var(--app-text-body, #ffffff) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--app-bg, rgb(var(--palette-1a1a24))) inset !important;
+  -webkit-text-fill-color: var(--app-text-body, rgb(var(--palette-ffffff))) !important;
   transition: background-color 5000s ease-in-out 0s;
 }
 
@@ -159,8 +159,8 @@
 .apiBlock input:-webkit-autofill:hover,
 .apiBlock input:-webkit-autofill:focus,
 .apiBlock input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px var(--app-bg-secondary, #1f1f2a) inset !important;
-  -webkit-text-fill-color: var(--app-text-body, #ffffff) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--app-bg-secondary, rgb(var(--palette-1f1f2a))) inset !important;
+  -webkit-text-fill-color: var(--app-text-body, rgb(var(--palette-ffffff))) !important;
 }
 
 .inputicon {
@@ -198,7 +198,7 @@
 }
 
 .apiBlockTitle {
-  font-family: "JOST", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 18px;
   font-weight: 700;
   text-transform: uppercase;
@@ -206,7 +206,7 @@
 }
 
 .apiBlockTitleLight {
-  font-family: "JOST", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 18px;
   font-weight: 700;
   text-transform: uppercase;
@@ -220,7 +220,7 @@
   color: var(--app-delete-api-button-text);
   border-radius: 8px;
   font-size: 13px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -230,23 +230,23 @@
 }
 
 .deleteBtn:hover {
-  background-color: #ef4444 !important;
-  color: #ffffff !important;
-  border-color: #ef4444 !important;
+  background-color: rgb(var(--palette-ef4444)) !important;
+  color: rgb(var(--palette-ffffff)) !important;
+  border-color: rgb(var(--palette-ef4444)) !important;
   transform: translateY(-1px);
 }
 
 .deleteBtn:hover svg,
 .deleteBtn:hover svg path {
-  color: #ffffff !important;
-  stroke: #ffffff !important;
-  fill: #ffffff !important;
+  color: rgb(var(--palette-ffffff)) !important;
+  stroke: rgb(var(--palette-ffffff)) !important;
+  fill: rgb(var(--palette-ffffff)) !important;
 }
 
 .btn {
   padding: 12px 24px;
   border: none;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 700;
   font-size: 14px;
   border-radius: 8px;
@@ -294,16 +294,16 @@
   padding: 4px 10px;
   border-radius: 9999px;
   font-size: 12px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 700;
-  background: rgba(99, 102, 241, 0.1);
-  color: #818cf8;
-  border: 1px solid rgba(99, 102, 241, 0.2);
+  background: rgb(var(--palette-6366f1) / 0.1);
+  color: rgb(var(--palette-818cf8));
+  border: 1px solid rgb(var(--palette-6366f1) / 0.2);
   width: fit-content;
 }
 
 .headerTitle {
-  font-family: "JOST", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 28px;
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -316,7 +316,7 @@
 }
 
 .headerDesc {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 500;
   font-size: 14px;
   line-height: 1.6;
@@ -354,7 +354,7 @@
 }
 
 .apiBlockTitle {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 700;
   font-size: 13px;
   letter-spacing: 0.03em;
@@ -371,7 +371,7 @@
 }
 
 .fieldLabel {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 4px;
@@ -400,7 +400,7 @@
   outline: none;
   transition: all 0.2s ease;
   font-size: 14px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 500;
 }
 
@@ -420,7 +420,7 @@
 
 .endpointHint {
   font-size: 12px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   opacity: 0.75;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -461,7 +461,7 @@
 
 .methodSelect {
   appearance: none;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 700;
   font-size: 14px;
   letter-spacing: 0.05em;
@@ -489,7 +489,7 @@
   display: none;
   align-items: center;
   gap: 4px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 14px;
   opacity: 0.6;
 }
@@ -511,7 +511,7 @@
   width: 100%;
   padding: 6px 12px;
   font-size: 14px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   outline: none;
   background: transparent;
   border: none;
@@ -535,7 +535,7 @@
   width: 100%;
   padding: 11px 16px;
   border-radius: 8px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 700;
   font-size: 14px;
   letter-spacing: 0.05em;
@@ -592,7 +592,7 @@
   border-bottom: 1px solid var(--app-card-border);
   font-size: 14px;
   font-weight: 700;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -620,22 +620,22 @@
 
 .tabActive {
   opacity: 1 !important;
-  border-bottom-color: var(--app-card-active-border, #6366f1) !important;
+  border-bottom-color: var(--app-card-active-border, rgb(var(--palette-6366f1))) !important;
 }
 
 .tabBadge {
   padding: 2px 6px;
   border-radius: 9999px;
   font-size: 11px;
-  font-family: "Poppins", sans-serif;
-  background: var(--app-bg-secondary, #1f1f2a);
+  font-family: var(--font-body, 'Poppins', sans-serif);
+  background: var(--app-bg-secondary, rgb(var(--palette-1f1f2a)));
 }
 
 .authEnabledDot {
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background-color: #10b981;
+  background-color: rgb(var(--palette-10b981));
   display: inline-block;
 }
 
@@ -643,9 +643,9 @@
   padding: 2px 4px;
   border-radius: 4px;
   font-size: 10px;
-  font-family: "Poppins", sans-serif;
-  background-color: rgba(59, 130, 246, 0.1);
-  color: #60a5fa;
+  font-family: var(--font-body, 'Poppins', sans-serif);
+  background-color: rgb(var(--palette-3b82f6) / 0.1);
+  color: rgb(var(--palette-60a5fa));
 }
 
 .authContainer {
@@ -655,7 +655,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: var(--app-bg, #13121c);
+  background: var(--app-bg, rgb(var(--palette-13121c)));
 }
 
 .authGrid {
@@ -680,7 +680,7 @@
   padding: 8px 10px;
   border-radius: 8px;
   font-size: 14px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   transition: all 0.2s ease;
   border: 1px solid;
@@ -696,11 +696,11 @@
   border-radius: 8px;
   border: 1px dashed var(--app-card-border);
   font-size: 14px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background-color: rgba(255, 255, 255, 0.01);
+  background-color: rgb(var(--palette-ffffff) / 0.01);
 }
 
 .authInputGrid {
@@ -737,12 +737,12 @@
   border-radius: 8px;
   border: 1px solid var(--app-card-border);
   font-size: 13px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   display: flex;
   align-items: center;
   gap: 8px;
   opacity: 0.8;
-  background: var(--app-bg-secondary, #1f1f2a);
+  background: var(--app-bg-secondary, rgb(var(--palette-1f1f2a)));
 }
 
 .responseHeader {
@@ -756,7 +756,7 @@
 }
 
 .responseTitle {
-  font-family: "JOST", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-weight: 700;
   font-size: 14px;
   text-transform: uppercase;
@@ -768,7 +768,7 @@
   padding: 2px 8px;
   border-radius: 9999px;
   font-size: 12px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   border: 1px solid;
   display: inline-flex;
@@ -781,7 +781,7 @@
   border: 1px solid var(--app-card-border);
   overflow: hidden;
   transition: all 0.2s ease;
-  background: var(--app-bg-secondary, #1f1f2a);
+  background: var(--app-bg-secondary, rgb(var(--palette-1f1f2a)));
 }
 
 .terminalBar {
@@ -791,8 +791,8 @@
   justify-content: space-between;
   border-bottom: 1px solid var(--app-card-border);
   font-size: 12px;
-  font-family: "Poppins", sans-serif;
-  background: var(--app-bg, #13121c);
+  font-family: var(--font-body, 'Poppins', sans-serif);
+  background: var(--app-bg, rgb(var(--palette-13121c)));
 }
 
 .terminalDots {
@@ -805,7 +805,7 @@
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background-color: rgba(239, 68, 68, 0.8);
+  background-color: rgb(var(--palette-ef4444) / 0.8);
   display: inline-block;
 }
 
@@ -813,7 +813,7 @@
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background-color: rgba(234, 179, 8, 0.8);
+  background-color: rgb(var(--palette-eab308) / 0.8);
   display: inline-block;
 }
 
@@ -821,7 +821,7 @@
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background-color: rgba(16, 185, 129, 0.8);
+  background-color: rgb(var(--palette-10b981) / 0.8);
   display: inline-block;
 }
 
@@ -833,9 +833,9 @@
 
 .aiAnalyzerTag {
   font-size: 12px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 700;
-  color: #818cf8;
+  color: rgb(var(--palette-818cf8));
   display: flex;
   align-items: center;
   gap: 4px;
@@ -851,32 +851,32 @@
   font-weight: 600;
   cursor: pointer;
   background: transparent;
-  border: 1px solid var(--app-border-secondary, rgba(255, 255, 255, 0.12));
-  color: var(--app-text-secondary, #94a3b8);
+  border: 1px solid var(--app-border-secondary, rgb(var(--palette-ffffff) / 0.12));
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   transition: all 0.15s ease;
   line-height: 1;
 }
 
 .terminalActionBtn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--app-text-primary, #ffffff);
-  border-color: var(--app-border-primary, rgba(255, 255, 255, 0.25));
+  background: rgb(var(--palette-ffffff) / 0.08);
+  color: var(--app-text-primary, rgb(var(--palette-ffffff)));
+  border-color: var(--app-border-primary, rgb(var(--palette-ffffff) / 0.25));
 }
 
 .terminalActionBtnDanger {
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.3);
+  color: rgb(var(--palette-f87171));
+  border-color: rgb(var(--palette-ef4444) / 0.3);
 }
 
 .terminalActionBtnDanger:hover {
-  background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
-  border-color: rgba(239, 68, 68, 0.5);
+  background: rgb(var(--palette-ef4444) / 0.15);
+  color: rgb(var(--palette-ef4444));
+  border-color: rgb(var(--palette-ef4444) / 0.5);
 }
 
 .terminalBody {
   padding: 12px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 14px;
   line-height: 1.6;
   max-height: 280px;
@@ -901,19 +901,19 @@
 .emptyIconBg {
   padding: 10px;
   border-radius: 9999px;
-  background-color: rgba(99, 102, 241, 0.1);
+  background-color: rgb(var(--palette-6366f1) / 0.1);
   display: inline-block;
 }
 
 .emptyTitle {
-  font-family: "JOST", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-weight: 700;
   font-size: 18px;
 }
 
 .emptyDesc {
   font-size: 14px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   max-width: 256px;
   margin-inline: auto;
   line-height: 1.5;
@@ -924,8 +924,8 @@
   width: 100%;
   padding: 14px 16px;
   border-radius: 12px;
-  border: 1px dashed rgba(72, 71, 81, 0.4);
-  color: #76747f;
+  border: 1px dashed rgb(var(--palette-484751) / 0.4);
+  color: rgb(var(--palette-76747f));
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
@@ -936,14 +936,14 @@
 }
 
 .btnAddApi:hover {
-  border-color: rgba(99, 102, 241, 0.5);
-  color: #9fa7ff;
+  border-color: rgb(var(--palette-6366f1) / 0.5);
+  color: rgb(var(--palette-9fa7ff));
 }
 
 .addIconBg {
   padding: 6px;
   border-radius: 9999px;
-  background-color: rgba(99, 102, 241, 0.1);
+  background-color: rgb(var(--palette-6366f1) / 0.1);
   transition: transform 0.2s ease;
 }
 
@@ -952,7 +952,7 @@
 }
 
 .addApiText {
-  font-family: "JOST", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-weight: 700;
   font-size: 15px;
   letter-spacing: -0.01em;
@@ -966,7 +966,7 @@
   align-items: center;
   gap: 12px;
   padding-top: 16px;
-  border-top: 1px solid var(--app-border, #d9d9e6);
+  border-top: 1px solid var(--app-border, rgb(var(--palette-d9d9e6)));
 }
 
 @media (min-width: 640px) {
@@ -978,7 +978,7 @@
 .backBtn {
   width: 100%;
   padding: 8px 16px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   font-size: 14px;
   color: var(--app-text-body);
@@ -1014,7 +1014,7 @@
 
 .stepText {
   font-size: 13px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1067,7 +1067,7 @@
 }
 
 .step3Title {
-  font-family: "JOST", sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 24px;
   font-weight: 800;
   margin-bottom: 4px;
@@ -1075,7 +1075,7 @@
 }
 
 .step3Desc {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 12px;
   line-height: 1.6;
   color: var(--app-text-body);
@@ -1084,7 +1084,7 @@
 .step3Label {
   display: block;
   font-size: 12px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1149,7 +1149,7 @@
   align-items: center;
   gap: 16px;
   padding-top: 16px;
-  border-top: 1px solid var(--app-border, rgba(255, 255, 255, 0.1));
+  border-top: 1px solid var(--app-border, rgb(var(--palette-ffffff) / 0.1));
 }
 
 @media (min-width: 640px) {
@@ -1161,7 +1161,7 @@
 .step3BackBtn {
   width: 100%;
   padding: 12px 24px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   transition: all 0.2s ease;
   display: flex;
@@ -1197,10 +1197,10 @@
 
 .step3Indicator {
   font-size: 12px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   text-transform: uppercase;
-  color: var(--app-text-body, #94a3b8);
+  color: var(--app-text-body, rgb(var(--palette-94a3b8)));
 }
 
 /* Step 2 1-Click Import & Realtime Classes */
@@ -1228,17 +1228,17 @@
   font-size: 0.8125rem;
   border: none;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 14px rgb(var(--palette-6366f1) / 0.3);
   transition:
     transform 0.15s ease,
     box-shadow 0.15s ease;
-  font-family: "Poppins", sans-serif;
-  color: #ffffff;
+  font-family: var(--font-body, 'Poppins', sans-serif);
+  color: rgb(var(--palette-ffffff));
 }
 
 .step2HeaderImportBtn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 6px 18px rgb(var(--palette-6366f1) / 0.4);
 }
 
 .addApiBtnGroup {
@@ -1262,7 +1262,7 @@
   gap: 0.75rem;
   border-radius: 0.75rem;
   min-height: 52px;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   transition: all 0.2s ease;
 }
 
@@ -1277,7 +1277,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(99, 102, 241, 0.15);
+  background: rgb(var(--palette-6366f1) / 0.15);
 }
 
 .realtimeToggleRow {
@@ -1298,7 +1298,7 @@
   font-weight: 500;
   margin: 0;
   cursor: pointer;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
 }
 
 .realtimeInputContainer {
@@ -1321,7 +1321,7 @@
   font-size: 0.75rem;
   margin-top: 0.25rem;
   display: block;
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
 }
 
 /* Step 3 API Widget & Map Configuration Section */
@@ -1346,7 +1346,7 @@
 }
 
 .apiConfigHeading {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.9375rem;
   font-weight: 700;
   margin: 0;
@@ -1354,7 +1354,7 @@
 }
 
 .apiConfigSubheading {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.75rem;
   margin: 0;
   line-height: 1.4;
@@ -1422,7 +1422,7 @@
 }
 
 .apiConfigName {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
@@ -1454,7 +1454,7 @@
 }
 
 .toggleLabel {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 0.6875rem;
   font-weight: 600;
   user-select: none;
@@ -1511,7 +1511,7 @@
 }
 
 .fieldError {
-  color: var(--app-warning-text, #ef4444);
+  color: var(--app-warning-text, rgb(var(--palette-ef4444)));
 }
 
 .subdomainInputGroup {
@@ -1553,6 +1553,580 @@
   color: var(--app-text-heading);
 }
 
+.initialFormColumn {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.initialFormContent {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  padding: 24px clamp(24px, 5vw, 64px) 48px;
+}
+
+.initialFormContent > * {
+  width: 100%;
+  max-width: var(--auth-form-width, 440px);
+  margin-inline: auto;
+}
+
 .brandLogoText {
   color: var(--app-text-heading);
+}
+
+.brandMark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--app-accent);
+  color: var(--app-btn-primary-text);
+}
+
+.signupHeader {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  padding: 1.25rem 1.5rem;
+}
+
+.signupBrandButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+
+.signupThemeButton,
+.signupPasswordToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--app-border-secondary);
+  border-radius: 9999px;
+  background: var(--app-bg-secondary);
+  color: var(--app-header-icon-color);
+  cursor: pointer;
+}
+
+.signupPasswordToggle {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  transform: translateY(-50%);
+  border-color: transparent;
+  background: transparent;
+}
+
+.signupBrandButton:focus-visible,
+.signupThemeButton:focus-visible,
+.signupPasswordToggle:focus-visible,
+.backbutton:focus-visible,
+.inputfield:focus-visible,
+.selectfield:focus-visible,
+.primarySubmitBtn:focus-visible,
+.btn:focus-visible,
+.swatchBtn:focus-visible,
+.exitModalClose:focus-visible,
+.exitModalCancel:focus-visible,
+.exitModalConfirm:focus-visible {
+  outline: 3px solid var(--app-card-active-border);
+  outline-offset: 3px;
+}
+
+.signupHeroAside {
+  display: none;
+}
+
+.signupHeroPanel {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 1.75rem;
+  border-radius: 2.5rem;
+  background: linear-gradient(
+    145deg,
+    var(--app-bg-grad-1),
+    var(--app-bg),
+    var(--app-bg-grad-2)
+  );
+  color: var(--app-text-overlay);
+  box-shadow: 0 24px 60px var(--app-overlay-shadow);
+  user-select: none;
+}
+
+.signupHeroGlowTop,
+.signupHeroGlowBottom {
+  position: absolute;
+  width: 24rem;
+  height: 24rem;
+  border-radius: 50%;
+  filter: blur(64px);
+  pointer-events: none;
+}
+
+.signupHeroGlowTop {
+  top: -6rem;
+  right: -6rem;
+  background: var(--app-bg-grad-2);
+}
+
+.signupHeroGlowBottom {
+  bottom: -6rem;
+  left: -6rem;
+  background: var(--app-bg-grad-1);
+}
+
+.signupHeroPreview {
+  background: var(--app-bg);
+  border: 1px solid var(--app-border-secondary);
+  box-shadow: 0 20px 45px var(--app-overlay-shadow);
+}
+
+.signupHeroPreviewHeading,
+.signupHeroMetricValue {
+  color: var(--app-text-heading);
+}
+
+.signupHeroMetricCard {
+  padding: 0.5rem;
+  border: 1px solid var(--app-border-secondary);
+  border-radius: 0.75rem;
+  background: var(--app-ui-selection-card-background);
+  min-width: 0;
+}
+
+.signupHeroMetricLabel {
+  color: var(--app-text-body);
+}
+
+.signupHeroMetricAccent {
+  color: var(--app-brand-blue);
+}
+
+.signupSuccessIcon {
+  background: var(--app-success-screen-icon-bg);
+  color: var(--app-success-screen-icon-color);
+  box-shadow: 0 16px 35px var(--app-highlight-glow);
+}
+
+.signupSuccessPunctuation,
+.highlightedText {
+  color: var(--app-text-highlighted-heading);
+}
+
+.signupSuccessDetail {
+  color: var(--app-text-body);
+}
+
+.exitModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: var(--app-backdrop-bg);
+  backdrop-filter: blur(8px);
+}
+
+.exitModalCard {
+  position: relative;
+  width: 100%;
+  max-width: 29rem;
+  padding: 1.75rem;
+  border: 1px solid var(--app-card-active-border);
+  border-radius: 1.25rem;
+  background: var(--app-bg-secondary);
+  box-shadow: 0 24px 60px var(--app-overlay-shadow);
+}
+
+.exitModalClose {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  background: transparent;
+  color: var(--app-text-body);
+  cursor: pointer;
+}
+
+.exitModalClose:hover {
+  border-color: var(--app-border-secondary);
+  background: var(--app-btn-tertiary-hover);
+  color: var(--app-text-heading);
+}
+
+.exitModalHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding-right: 2.5rem;
+  margin-bottom: 1rem;
+}
+
+.exitModalIcon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.875rem;
+  background: var(--app-warning-background);
+  color: var(--app-warning-text);
+}
+
+.exitModalTitle {
+  margin: 0;
+  color: var(--app-text-heading);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.exitModalKicker {
+  margin: 0.125rem 0 0;
+  color: var(--app-warning-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.exitModalText {
+  margin: 0 0 1.5rem;
+  color: var(--app-text-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.exitModalActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.exitModalCancel,
+.exitModalConfirm {
+  min-height: 2.75rem;
+  padding: 0.625rem 1.125rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.exitModalCancel {
+  border: 1px solid var(--app-card-border);
+  background: transparent;
+  color: var(--app-text-heading);
+}
+
+.exitModalConfirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--app-warning-border);
+  background: var(--app-warning-background);
+  color: var(--app-warning-text);
+  font-weight: 700;
+}
+
+.exitModalCancel:disabled,
+.exitModalConfirm:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.spinAnimation {
+  display: inline-flex;
+  animation: signupSpin 1s linear infinite;
+}
+
+@keyframes signupSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.uploadModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: var(--app-backdrop-bg);
+  backdrop-filter: blur(4px);
+}
+
+.uploadModalCard {
+  position: relative;
+  width: min(100%, 35rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--app-card-border);
+  border-radius: 1rem;
+  background: var(--app-bg-secondary);
+  color: var(--app-text-heading);
+  box-shadow: 0 20px 50px var(--app-overlay-shadow);
+}
+
+.uploadModalClose {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--app-text-body);
+  cursor: pointer;
+}
+
+.uploadModalTitle {
+  padding-right: 2.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--app-text-heading);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.uploadModalDescription {
+  margin: 0 0 1rem;
+  color: var(--app-text-body);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.uploadDropzone {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 2px dashed var(--app-card-border);
+  border-radius: 0.5rem;
+  background: var(--app-bg);
+  text-align: center;
+}
+
+.visuallyHiddenFileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.uploadFileLabel {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.375rem;
+  cursor: pointer;
+  color: var(--app-brand-indigo);
+}
+
+.uploadFileLabel:focus-within {
+  outline: 3px solid var(--app-card-active-border);
+  outline-offset: 6px;
+  border-radius: 0.25rem;
+}
+
+.uploadFileTitle {
+  color: var(--app-text-heading);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.uploadFileHint {
+  color: var(--app-text-body);
+  font-size: 0.75rem;
+}
+
+.uploadTextarea {
+  width: 100%;
+  min-height: 12rem;
+  padding: 0.75rem;
+  border: 1px solid var(--app-card-border);
+  border-radius: 0.5rem;
+  outline: none;
+  resize: vertical;
+  background: var(--app-bg);
+  color: var(--app-success-badge-text);
+  font-family: monospace;
+  font-size: 0.8125rem;
+}
+
+.uploadTextarea:focus-visible,
+.uploadModalClose:focus-visible,
+.uploadModalButton:focus-visible,
+.apiAccordionButton:focus-visible {
+  outline: 3px solid var(--app-card-active-border);
+  outline-offset: 3px;
+}
+
+.uploadModalActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.uploadModalButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--app-card-border);
+  border-radius: 0.375rem;
+  background: var(--app-bg);
+  color: var(--app-text-body);
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+
+.uploadModalAutofill {
+  margin-right: auto;
+  border-color: var(--app-brand-indigo);
+  color: var(--app-brand-indigo);
+}
+
+.uploadModalSave {
+  border-color: transparent;
+  background: linear-gradient(90deg, var(--app-btn-grad-1), var(--app-btn-grad-2));
+  color: var(--app-text-overlay);
+  font-weight: 600;
+}
+
+.apiAccordionHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.apiAccordionButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--app-text-body);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.apiAccordionChevron {
+  display: inline-flex;
+  transition: transform 0.2s ease;
+}
+
+.apiAccordionChevronCollapsed {
+  transform: rotate(-90deg);
+}
+
+@media (min-width: 640px) {
+  .signupHeader {
+    padding: 1.75rem 2.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .signupHeader {
+    padding-inline: 3rem;
+  }
+
+  .signupHeroAside {
+    position: sticky;
+    top: 0;
+    right: 0;
+    display: flex;
+    width: 27.5rem;
+    height: 100vh;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .signupHeroAside {
+    width: 31.25rem;
+    padding: 1.5rem;
+  }
+
+  .signupHeroPanel {
+    padding: 2.5rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .exitModalActions,
+  .uploadModalActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .exitModalCancel,
+  .exitModalConfirm,
+  .uploadModalButton {
+    width: 100%;
+  }
+
+  .uploadModalAutofill {
+    margin-right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinAnimation {
+    animation-duration: 2s;
+  }
 }

@@ -1,0 +1,29 @@
+.layout1.layout1 {
+  font-size: 1.5rem;
+  height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+.paragraph2.paragraph2 {
+  font-size: 0.85rem;
+  color: var(--app-text-secondary);
+}
+
+.layout3.layout3 {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.text4.text4 {
+  color: var(--app-text-secondary);
+}
+
+.text5.text5 {
+  color: var(--app-text-primary);
+}
+
+.text6.text6 {
+  color: var(--app-text-secondary);
+}

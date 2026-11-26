@@ -5,6 +5,7 @@ import {
   DEFAULT_TOOL_UI_CONFIG,
 } from "../../interfaces/auth/auth.interface";
 import { updateCompanyOnboardingStepApi } from "../../adapters/api/authApi";
+import { resolveApiUiPreferences } from "../../utils/mcp/apiUiPreferences";
 
 const normalizeLayout = (layout: string): any => {
   if (layout === "grid") return "dashboard";
@@ -12,6 +13,8 @@ const normalizeLayout = (layout: string): any => {
   if (layout === "cards") return "timeline";
   return layout || "dashboard";
 };
+
+const completionRequests = new Map<string, Promise<void>>();
 
 export const useAuthStore = create<AuthStore>()(
   persist(
@@ -22,20 +25,10 @@ export const useAuthStore = create<AuthStore>()(
       apisList: [],
       MapsApiKey: "",
       selectedLayout: "dashboard",
+      isCompletingDashboardStep: false,
       setAuth: (user: any) => {
         const mappedApis = user?.apis?.map((api: any, index: number) => {
-          const isWidgetEnabled =
-            api.isWidgetEnabled !== undefined
-              ? Boolean(api.isWidgetEnabled)
-              : api.uiConfig?.uiEnabled !== undefined
-                ? Boolean(api.uiConfig.uiEnabled)
-                : true;
-          const isMapViewEnabled =
-            api.isMapViewEnabled !== undefined
-              ? Boolean(api.isMapViewEnabled)
-              : api.uiConfig?.mapEnabled !== undefined
-                ? Boolean(api.uiConfig.mapEnabled)
-                : false;
+          const uiPreferences = resolveApiUiPreferences(api);
 
           let endpointStr = "";
           if (api.baseUrl && api.endpoint) {
@@ -51,22 +44,20 @@ export const useAuthStore = create<AuthStore>()(
             apiMethod: api.method || "GET",
             apiEndpoint: endpointStr,
             apiAuthType: api.authType || "No Auth",
-            apiCredentials:
-              api.bearerToken || api.apiKey || api.oauthClientSecret || "",
+            hasApiKey: Boolean(api.hasApiKey),
+            hasBearerToken: Boolean(api.hasBearerToken),
+            hasOAuthSecret: Boolean(api.hasOAuthSecret),
+            hasBasicCredentials: Boolean(api.hasBasicCredentials),
+            oauthTokenUrl: api.oauth?.tokenUrl || api.oauthTokenUrl || "",
+            oauthClientId: api.oauth?.clientId || api.oauthClientId || "",
+            oauthAuthorizationUrl: api.oauth?.authorizationUrl || api.oauthAuthorizationUrl || "",
             apiAuthHeader: api.authHeader || "",
-            oauthTokenUrl: api.oauthTokenUrl || "",
-            oauthClientId: api.oauthClientId || "",
+            requiresAuth: Boolean(api.requiresAuth),
             apiHeaders:
               api.headers && api.headers.length > 0 ? api.headers[0] : "",
             apiQueryParams:
               api.params && api.params.length > 0 ? api.params[0] : "",
-            isWidgetEnabled,
-            isMapViewEnabled,
-            uiConfig: api.uiConfig || {
-              uiEnabled: isWidgetEnabled,
-              uiType: api.uiType || "auto",
-              mapEnabled: isMapViewEnabled,
-            },
+            ...uiPreferences,
             mcpDescription: api.mcpDescription || "",
             mcpToolName: api.mcpToolName || "",
             headers: api.headers || [],
@@ -107,10 +98,14 @@ export const useAuthStore = create<AuthStore>()(
                 : 1,
             isDashboardOnboardingDone: Boolean(user?.isDashboardOnboardingDone),
             status: user?.status || "",
-            mcpSlug:
-              user?.mcpSlug ||
-              user?.companyName?.toLowerCase().replace(/[^a-z0-9]/g, "") ||
-              "",
+            mcpSlug: user?.mcpSlug || "",
+            currentPlan: typeof user?.currentPlan === "string" ? user.currentPlan : null,
+            planStatus: user?.planStatus === "active" || user?.planStatus === "inactive" ? user.planStatus : null,
+            currentBillingPeriod: user?.currentBillingPeriod === "monthly" || user?.currentBillingPeriod === "annual" ? user.currentBillingPeriod : null,
+            planActivatedAt: typeof user?.planActivatedAt === "string" && Number.isFinite(Date.parse(user.planActivatedAt)) ? user.planActivatedAt : null,
+            createdAt: user?.createdAt,
+            updatedAt: user?.updatedAt,
+            uiPreference: user?.uiPreference,
           },
           isAuthenticated: true,
           apisList: mappedApis && mappedApis.length > 0 ? mappedApis : [],
@@ -125,7 +120,9 @@ export const useAuthStore = create<AuthStore>()(
       setAuthReady: (authReady: boolean) => set({ authReady }),
       setApisList: (apis) =>
         set((state) => ({
-          apisList: typeof apis === "function" ? apis(state.apisList) : apis,
+          apisList: (typeof apis === "function" ? apis(state.apisList) : apis).map(
+            (api) => ({ ...api, ...resolveApiUiPreferences(api) }),
+          ),
         })),
       setSelectedLayout: (layout) =>
         set({ selectedLayout: normalizeLayout(layout) }),
@@ -173,6 +170,38 @@ export const useAuthStore = create<AuthStore>()(
           };
         });
       },
+      completeDashboardStep: async (completedStep: 1 | 2 | 3) => {
+        const state = useAuthStore.getState();
+        if (!state.user?.id) throw new Error("No active company session found.");
+        const companyId = state.user.id;
+        const requestKey = `${companyId}:${completedStep}`;
+        const existing = completionRequests.get(requestKey);
+        if (existing) return existing;
+        const request = (async () => {
+          const nextStep = completedStep + 1;
+          set({ isCompletingDashboardStep: true });
+          const response = await updateCompanyOnboardingStepApi(companyId, nextStep);
+          if (!response?.success) throw new Error(response?.message || "Could not save onboarding progress.");
+          const data = response.data || {};
+          const authoritativeStep = Number(data.dashboardOnboardingStep || Math.min(nextStep, 3));
+          const done = Boolean(data.isDashboardOnboardingDone || nextStep >= 4);
+          set((current) => ({
+            user: current.user?.id === companyId ? {
+              ...current.user,
+              dashboardOnboardingStep: authoritativeStep,
+              isDashboardOnboardingDone: done,
+            } : current.user,
+          }));
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem("softtech_onboarding_step", String(authoritativeStep));
+          }
+        })().finally(() => {
+          completionRequests.delete(requestKey);
+          set({ isCompletingDashboardStep: false });
+        });
+        completionRequests.set(requestKey, request);
+        return request;
+      },
       updateApiUiConfig: (apiId, config) =>
         set((state) => ({
           apisList: state.apisList.map((api) => {
@@ -204,13 +233,16 @@ export const useAuthStore = create<AuthStore>()(
           ),
         })),
       setMapsApiKey: (key) => set({ MapsApiKey: key }),
-      clearAuth: () =>
+      clearAuth: () => {
+        completionRequests.clear();
         set({
           user: null,
           isAuthenticated: false,
           apisList: [],
           selectedLayout: "dashboard",
-        }),
+          isCompletingDashboardStep: false,
+        });
+      },
     }),
     {
       name: "softtech-auth-store",

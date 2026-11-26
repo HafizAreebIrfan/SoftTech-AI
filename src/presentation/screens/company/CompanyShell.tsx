@@ -1,3 +1,4 @@
+import viewStyles from "../../../styles/CompanyShell.presentation.module.css";
 import { FC, PropsWithChildren, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -12,6 +13,7 @@ import {
   UserIcon,
 } from "../../../assets/icons";
 import { useThemeStore } from "../../../hooks";
+import { useCssVariables } from "../../../hooks/useCssVariables";
 import styles from "../../../styles/companyflow.module.css";
 import { getCompanyThemeVars } from "./companyTheme";
 
@@ -52,9 +54,10 @@ const CompanyShell: FC<CompanyShellProps> = ({ active, children }) => {
   const navigate = useNavigate();
   const { colors, isDark, toggleTheme } = useThemeStore();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const themeRef = useCssVariables<HTMLDivElement>(getCompanyThemeVars(colors));
 
   return (
-    <div className={styles.companyShell} style={getCompanyThemeVars(colors)}>
+    <div className={styles.companyShell} ref={themeRef}>
       <div className={styles.layout}>
         <aside
           className={`${styles.sidebar} ${
@@ -150,11 +153,7 @@ const CompanyShell: FC<CompanyShellProps> = ({ active, children }) => {
               </button>
               <div className={styles.topbarDivider} />
               <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 800,
-                  letterSpacing: "0.14em",
-                }}
+                className={viewStyles.element1}
               >
                 PRO PLAN
               </span>

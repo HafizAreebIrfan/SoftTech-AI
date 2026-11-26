@@ -9,6 +9,14 @@ import {
   monitorCheckoutWindow,
 } from "../../../../utils/checkout";
 import styles from "../../../../styles/cartdrawer.module.css";
+import CartIcon from "../../../../assets/icons/CartIcon";
+import CloseIcon from "../../../../assets/icons/CloseIcon";
+import CheckIcon from "../../../../assets/icons/CheckIcon";
+import TrashIcon from "../../../../assets/icons/TrashIcon";
+import ClipboardIcon from "../../../../assets/icons/ClipboardIcon";
+import PlusIcon from "../../../../assets/icons/Plus";
+import { CreditCardIcon } from "../../../../assets/icons/WorkspaceIcons";
+import { ClockIcon, MinusIcon } from "../../../../assets/icons/WidgetIcons";
 
 export const CartDrawer: React.FC = () => {
   const {
@@ -145,7 +153,7 @@ export const CartDrawer: React.FC = () => {
         {/* Header */}
         <header className={styles.header}>
           <div className={styles.headerTitleGroup}>
-            <span className={styles.headerIcon}>🛒</span>
+            <CartIcon size={22} className={styles.headerIcon} />
             <h3 className={styles.headerTitle}>Your Cart</h3>
             {totalCount > 0 && <span className={styles.badge}>{totalCount}</span>}
           </div>
@@ -155,7 +163,7 @@ export const CartDrawer: React.FC = () => {
             onClick={closeCart}
             aria-label="Close Cart"
           >
-            ✕
+            <CloseIcon size={18} />
           </button>
         </header>
 
@@ -163,7 +171,7 @@ export const CartDrawer: React.FC = () => {
         <div className={styles.content}>
           {checkoutSuccess ? (
             <div className={`${styles.emptyContainer} ${styles.emptyContainerPadding}`}>
-              <div className={`${styles.emptyIcon} ${styles.emptyIconLg}`}>🎉</div>
+              <div className={`${styles.emptyIcon} ${styles.emptyIconLg}`}><CheckIcon size={40} /></div>
               <h4 className={`${styles.emptyTitle} ${styles.emptyTitleSuccess}`}>
                 Order Confirmed!
               </h4>
@@ -183,7 +191,7 @@ export const CartDrawer: React.FC = () => {
             </div>
           ) : pendingCheckout ? (
             <div className={`${styles.emptyContainer} ${styles.emptyContainerPadding}`}>
-              <div className={`${styles.emptyIcon} ${styles.emptyIconLg}`}>⏳</div>
+              <div className={`${styles.emptyIcon} ${styles.emptyIconLg}`}><ClockIcon size={40} /></div>
               <h4 className={`${styles.emptyTitle} ${styles.emptyTitleWarning}`}>
                 Waiting for Checkout...
               </h4>
@@ -216,7 +224,7 @@ export const CartDrawer: React.FC = () => {
             </div>
           ) : items.length === 0 ? (
             <div className={styles.emptyContainer}>
-              <div className={styles.emptyIcon}>🛍️</div>
+              <div className={styles.emptyIcon}><CartIcon size={44} /></div>
               <h4 className={styles.emptyTitle}>Your cart is empty</h4>
               <p className={styles.emptyText}>
                 Add items to your cart from the catalog or detail view to get started.
@@ -253,7 +261,7 @@ export const CartDrawer: React.FC = () => {
                         onClick={() => updateQuantity(item.id, item.quantity - 1)}
                         aria-label="Decrease quantity"
                       >
-                        −
+                        <MinusIcon size={14} />
                       </button>
                       <span className={styles.stepperQty}>{item.quantity}</span>
                       <button
@@ -262,7 +270,7 @@ export const CartDrawer: React.FC = () => {
                         onClick={() => updateQuantity(item.id, item.quantity + 1)}
                         aria-label="Increase quantity"
                       >
-                        +
+                        <PlusIcon size={14} />
                       </button>
                     </div>
 
@@ -277,7 +285,7 @@ export const CartDrawer: React.FC = () => {
                         aria-label="Remove item"
                         title="Remove item"
                       >
-                        🗑️
+                        <TrashIcon size={14} />
                       </button>
                     </div>
                   </div>
@@ -300,7 +308,8 @@ export const CartDrawer: React.FC = () => {
               className={styles.checkoutBtn}
               onClick={handleCheckout}
             >
-              <span>💳 Proceed to Checkout</span>
+              <CreditCardIcon size={18} />
+              <span>Proceed to Checkout</span>
             </button>
 
             <button
@@ -311,7 +320,7 @@ export const CartDrawer: React.FC = () => {
                 closeCart();
               }}
             >
-              📋 View Full Cart
+              <ClipboardIcon size={16} /> View Full Cart
             </button>
 
             <button

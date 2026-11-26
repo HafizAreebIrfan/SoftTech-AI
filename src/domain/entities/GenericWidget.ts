@@ -70,7 +70,9 @@ export type CollectionPurpose =
   | "utility"
   | "action"
   | "analytics"
-  | "location";
+  | "location"
+  | "work-item"
+  | "document";
 
 export interface CollectionResult {
   entity?: string;
@@ -201,17 +203,58 @@ export interface McpSubView {
   title: string;
   data?: unknown;
   blockType?: string;
+  sourceRecord?: unknown;
 }
 
 export interface McpWidgetState {
   toolResult: McpToolResultPayload | null;
   subViewHistory: McpSubView[];
-  setToolResult: (payload: McpToolResultPayload | null) => void;
+  setToolResult: (payload: McpToolResultPayload | null, subViews?: McpSubView[]) => void;
   resetToolResult: () => void;
   pushSubView: (view: McpSubView) => void;
   popSubView: () => void;
   clearSubViews: () => void;
   updateActiveSubViewData?: (data: unknown) => void;
+}
+
+export type WorkItemEditableRole = "status" | "assignee" | "description";
+
+export interface WidgetEditIdentifier {
+  inputName: string;
+  recordKeys: string[];
+}
+
+export interface WidgetEditField {
+  role: WorkItemEditableRole;
+  label: string;
+  inputName: string;
+  recordPath?: string;
+  valuePath?: string;
+  sourceKey?: string;
+  format?: "text" | "number" | "text-document";
+  documentVersion?: number;
+  options?: Array<{ label: string; value: string | number }>;
+}
+
+export interface WidgetEditContract {
+  identifiers: WidgetEditIdentifier[];
+  fields: WidgetEditField[];
+  refresh?: { tool: string; identifiers: WidgetEditIdentifier[] };
+}
+
+export interface WidgetDocumentEditBinding {
+  inputName: string;
+  role: "identifier" | "title" | "status" | "version";
+  recordKeys: string[];
+  valuePath?: string;
+  increment?: number;
+}
+
+export interface WidgetDocumentEditContract {
+  identifiers: WidgetEditIdentifier[];
+  body: { inputName: string; recordPath?: string; valuePath?: string; representation?: string; representationPath?: string; format: "html" | "text" };
+  bindings: WidgetDocumentEditBinding[];
+  refresh?: { tool: string; identifiers: WidgetEditIdentifier[]; arguments?: Record<string, string | number | boolean> };
 }
 
 export interface WidgetAction {
@@ -220,8 +263,11 @@ export interface WidgetAction {
   tool: string;
   enabled?: boolean;
   requiresItem?: boolean;
+  itemIdentifiers?: WidgetEditIdentifier[];
   requiresConfirmation?: boolean;
   confirmationMessage?: string;
+  edit?: WidgetEditContract;
+  documentEdit?: WidgetDocumentEditContract;
   streamUrl?: string;
 }
 

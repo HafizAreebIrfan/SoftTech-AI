@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import styles from "../../../../styles/optionpickerblock.module.css";
 import { renderImage } from "../../helper/RenderImage";
+import LeftArrowIcon from "../../../../assets/icons/LeftArrow";
+import SparklesIcon from "../../../../assets/icons/SparklesIcon";
 
 export interface OptionItem {
   id: string;
@@ -57,7 +59,7 @@ export const OptionPickerBlock: React.FC<OptionPickerBlockProps> = ({
             type="button"
             aria-label="Go Back"
           >
-            ← Back
+            <LeftArrowIcon size={16} /> Back
           </button>
         )}
         <h3 className={styles.title}>{title}</h3>
@@ -81,7 +83,7 @@ export const OptionPickerBlock: React.FC<OptionPickerBlockProps> = ({
                 </div>
               ) : (
                 <div className={styles.cardIcon}>
-                  ✨
+                  <SparklesIcon size={28} />
                 </div>
               )}
 

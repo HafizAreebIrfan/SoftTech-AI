@@ -1,3 +1,6 @@
+import { BuildingIcon, ClipboardIcon } from "../../../../../assets/icons";
+import indicators from "../../../../../styles/adminIndicators.module.css";
+import viewStyles from "../../../../../styles/OnboardingTab.presentation.module.css";
 import React from "react";
 import styles from "../../../../../styles/adminpreview.module.css";
 import { useThemeStore } from "../../../../../hooks/usetheme";
@@ -37,8 +40,8 @@ const OnboardingTab: React.FC<OnboardingTabProps> = ({
     <>
       <div className={styles.sectionCard}>
         <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>🏛️ Acme Corp Workspace Overview</h2>
-          <span className={styles.badge} style={statusBadgeStyle}>
+          <h2 className={styles.cardTitle}><BuildingIcon size={18} /> Acme Corp Workspace Overview</h2>
+          <span className={`${styles.badge} ${indicators.successBadge}`}>
             Status: Active Developer
           </span>
         </div>
@@ -61,13 +64,8 @@ const OnboardingTab: React.FC<OnboardingTabProps> = ({
           </div>
           <div className={styles.metricCard}>
             <span
-              className={styles.metricValue}
-              style={{
-                fontSize: "1.5rem",
-                height: "48px",
-                display: "flex",
-                alignItems: "center"
-              }}
+              className={[styles.metricValue, viewStyles.layout1].filter(Boolean).join(" ")}
+
             >
               {activePlan}
             </span>
@@ -79,13 +77,13 @@ const OnboardingTab: React.FC<OnboardingTabProps> = ({
       {/* Onboarding Checklist */}
       <div className={styles.sectionCard}>
         <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>📋 Setup Checklist</h2>
-          <p style={{ fontSize: "0.85rem", color: colors.TextSecondary }}>
+          <h2 className={styles.cardTitle}><ClipboardIcon size={18} /> Setup Checklist</h2>
+          <p className={viewStyles.paragraph2} >
             Complete these tasks to activate live MCP integration.
           </p>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+        <div className={viewStyles.layout3} >
           {onboardingSteps.map(step => (
             <div className={styles.stepItem} key={step.id}>
               <input
@@ -96,12 +94,12 @@ const OnboardingTab: React.FC<OnboardingTabProps> = ({
               />
               <div className={styles.stepContent}>
                 <span
-                  className={`${styles.stepTitle} ${step.completed ? styles.stepTitleCompleted : ""}`}
-                  style={{ color: step.completed ? colors.TextSecondary : colors.TextPrimary }}
+                  className={[`${styles.stepTitle} ${step.completed ? styles.stepTitleCompleted : ""}`, (step.completed ? viewStyles.text4 : viewStyles.text5)].filter(Boolean).join(" ")}
+
                 >
                   {step.title}
                 </span>
-                <span className={styles.stepDesc} style={{ color: colors.TextSecondary }}>
+                <span className={[styles.stepDesc, viewStyles.text6].filter(Boolean).join(" ")} >
                   {step.desc}
                 </span>
               </div>

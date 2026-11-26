@@ -7,7 +7,7 @@
  * - Parameters (query params, path params, headers)
  * - Body schema (payload attributes)
  * - AI Schema (analyzed schema, entity name, response keys)
- * - Company Name & Industry
+ * - Company Name
  *
  * Fully domain-agnostic with zero hardcoded industries.
  */
@@ -17,7 +17,6 @@ export interface GenerateDescriptionInput {
   method?: string;
   endpoint?: string;
   companyName?: string;
-  industry?: string;
   params?: any[];
   body?: any[];
   apiQueryParams?: string | any;

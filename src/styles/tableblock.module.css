@@ -1,7 +1,7 @@
 .container {
   width: 100%;
   margin-bottom: 1rem;
-  color: var(--app-text-primary, var(--widget-header-title, #f8fafc));
+  color: var(--app-text-primary, var(--widget-header-title, rgb(var(--palette-f8fafc))));
 }
 
 .imageCellWrapper {
@@ -25,8 +25,8 @@
 
 /* Filter Bar (Inspiration New Image 3) */
 .filterBarWrapper {
-  background: var(--widget-card-bg, #111215);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-111215)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 12px;
   padding: 12px 16px;
   display: flex;
@@ -45,24 +45,24 @@
 .filterLabel {
   font-size: 11px;
   font-weight: 600;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
 }
 
 .filterInput,
 .filterSelect {
-  background: #09090b;
-  border: 1px solid #22242a;
+  background: rgb(var(--palette-09090b));
+  border: 1px solid rgb(var(--palette-22242a));
   border-radius: 8px;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   padding: 6px 10px;
   font-size: 12.5px;
   outline: none;
 }
 
 .applyBtn {
-  background: var(--widget-accent, #3b82f6);
-  color: #ffffff;
+  background: var(--widget-accent, rgb(var(--palette-3b82f6)));
+  color: rgb(var(--palette-ffffff));
   border: none;
   border-radius: 8px;
   padding: 7px 18px;
@@ -78,8 +78,8 @@
 }
 
 .addBtn {
-  background: var(--widget-accent, #3b82f6);
-  color: #ffffff;
+  background: var(--widget-accent, rgb(var(--palette-3b82f6)));
+  color: rgb(var(--palette-ffffff));
   border: none;
   border-radius: 8px;
   padding: 8px 16px;
@@ -99,13 +99,13 @@
 .cellPrimaryTitle {
   font-size: 13.5px;
   font-weight: 750;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
 }
 
 .cellSubtitle {
   font-size: 11.5px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 2px 0 0;
 }
 
@@ -115,9 +115,9 @@
   border-radius: 999px;
   font-size: 11px;
   font-weight: 750;
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgb(var(--palette-10b981) / 0.15);
+  color: rgb(var(--palette-34d399));
+  border: 1px solid rgb(var(--palette-10b981) / 0.3);
   text-transform: uppercase;
 }
 
@@ -127,9 +127,9 @@
   border-radius: 999px;
   font-size: 11px;
   font-weight: 750;
-  background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: rgb(var(--palette-ef4444) / 0.15);
+  color: rgb(var(--palette-f87171));
+  border: 1px solid rgb(var(--palette-ef4444) / 0.3);
   text-transform: uppercase;
 }
 
@@ -142,7 +142,7 @@
 .actionIconButton {
   background: transparent;
   border: none;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   cursor: pointer;
   font-size: 14px;
   padding: 4px;
@@ -151,19 +151,19 @@
 }
 
 .actionIconButton:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
+  color: rgb(var(--palette-ffffff));
+  background: rgb(var(--palette-ffffff) / 0.08);
 }
 
 .actionIconDelete:hover {
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.1);
+  color: var(--app-error-badge-text);
+  background: rgb(var(--palette-ef4444) / 0.1);
 }
 
 .emptyTable {
   padding: 40px 20px;
   text-align: center;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   font-size: 13.5px;
 }
 
@@ -178,7 +178,7 @@
   margin: 0;
   font-size: 1.1rem;
   font-weight: 700;
-  color: var(--app-text-heading, var(--widget-header-title, #ffffff));
+  color: var(--app-text-heading, var(--widget-header-title, rgb(var(--palette-ffffff))));
 }
 
 .searchContainer {
@@ -187,10 +187,10 @@
   gap: 8px;
   background-color: var(
     --app-bg-secondary,
-    var(--widget-card-bg, rgba(255, 255, 255, 0.04))
+    var(--widget-card-bg, rgb(var(--palette-ffffff) / 0.04))
   );
   border: 1px solid
-    var(--app-card-border, var(--Border, rgba(255, 255, 255, 0.15)));
+    var(--app-card-border, var(--Border, rgb(var(--palette-ffffff) / 0.15)));
   border-radius: 8px;
   padding: 6px 12px;
   transition:
@@ -199,14 +199,14 @@
 }
 
 .searchContainer:focus-within {
-  border-color: var(--widget-accent, var(--BrandIndigo, #6366f1));
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+  border-color: var(--widget-accent, var(--BrandIndigo, rgb(var(--palette-6366f1))));
+  box-shadow: 0 0 0 2px rgb(var(--palette-6366f1) / 0.2);
 }
 
 .searchIcon {
   color: var(
     --app-icon-color,
-    var(--IconColor, var(--widget-header-subtitle, #94a3b8))
+    var(--IconColor, var(--widget-header-subtitle, rgb(var(--palette-94a3b8))))
   );
   font-size: 13px;
 }
@@ -214,13 +214,13 @@
 .searchInput {
   background: transparent;
   border: none;
-  color: var(--app-text-primary, var(--widget-header-title, #ffffff));
+  color: var(--app-text-primary, var(--widget-header-title, rgb(var(--palette-ffffff))));
   font-size: 0.85rem;
   outline: none;
 }
 
 .searchInput::placeholder {
-  color: var(--app-text-secondary, var(--widget-header-subtitle, #94a3b8));
+  color: var(--app-text-secondary, var(--widget-header-subtitle, rgb(var(--palette-94a3b8))));
   opacity: 0.7;
 }
 
@@ -229,10 +229,10 @@
   overflow-x: auto;
   background-color: var(
     --app-card,
-    var(--widget-card-bg, rgba(15, 23, 42, 0.6))
+    var(--widget-card-bg, rgb(var(--palette-0f172a) / 0.6))
   );
   border: 1px solid
-    var(--app-card-border, var(--widget-card-border, rgba(255, 255, 255, 0.08)));
+    var(--app-card-border, var(--widget-card-border, rgb(var(--palette-ffffff) / 0.08)));
   border-radius: 12px;
   box-sizing: border-box;
 }
@@ -260,13 +260,13 @@
 .th {
   background-color: var(
     --app-bg-secondary,
-    var(--widget-container-bg, rgba(255, 255, 255, 0.03))
+    var(--widget-container-bg, rgb(var(--palette-ffffff) / 0.03))
   );
-  color: var(--app-text-secondary, var(--widget-header-subtitle, #94a3b8));
+  color: var(--app-text-secondary, var(--widget-header-subtitle, rgb(var(--palette-94a3b8))));
   font-weight: 600;
   padding: 12px 16px;
   border-bottom: 1px solid
-    var(--app-card-border, var(--widget-card-border, rgba(255, 255, 255, 0.08)));
+    var(--app-card-border, var(--widget-card-border, rgb(var(--palette-ffffff) / 0.08)));
   white-space: nowrap;
   user-select: none;
 }
@@ -279,8 +279,8 @@
 }
 
 .thSortable:hover {
-  color: var(--app-text-heading, var(--widget-header-title, #ffffff));
-  background-color: var(--widget-card-hover, rgba(255, 255, 255, 0.06));
+  color: var(--app-text-heading, var(--widget-header-title, rgb(var(--palette-ffffff))));
+  background-color: var(--widget-card-hover, rgb(var(--palette-ffffff) / 0.06));
 }
 
 .headerContent {
@@ -293,18 +293,18 @@
   display: inline-flex;
   align-items: center;
   font-size: 0.75rem;
-  color: var(--widget-accent, #6366f1);
+  color: var(--widget-accent, rgb(var(--palette-6366f1)));
   transition: transform 0.15s ease;
 }
 
 .sortIconInactive {
-  color: var(--app-text-secondary, #64748b);
+  color: var(--app-text-secondary, rgb(var(--palette-64748b)));
   opacity: 0.5;
 }
 
 .tr {
   border-bottom: 1px solid
-    var(--app-card-border, var(--widget-card-border, rgba(255, 255, 255, 0.06)));
+    var(--app-card-border, var(--widget-card-border, rgb(var(--palette-ffffff) / 0.06)));
   transition: background-color 0.15s ease;
 }
 
@@ -313,12 +313,12 @@
 }
 
 .tr:hover {
-  background-color: var(--widget-card-hover, rgba(255, 255, 255, 0.04));
+  background-color: var(--widget-card-hover, rgb(var(--palette-ffffff) / 0.04));
 }
 
 .td {
   padding: 12px 16px;
-  color: var(--app-text-primary, var(--widget-header-title, #f8fafc));
+  color: var(--app-text-primary, var(--widget-header-title, rgb(var(--palette-f8fafc))));
   vertical-align: middle;
 }
 
@@ -336,38 +336,38 @@
   height: 32px;
   border-radius: 6px;
   border: 1px solid
-    var(--app-card-border, var(--widget-card-border, rgba(255, 255, 255, 0.12)));
+    var(--app-card-border, var(--widget-card-border, rgb(var(--palette-ffffff) / 0.12)));
   background: var(
     --app-bg-secondary,
-    var(--widget-card-bg, rgba(255, 255, 255, 0.04))
+    var(--widget-card-bg, rgb(var(--palette-ffffff) / 0.04))
   );
-  color: var(--app-text-primary, var(--widget-header-title, #ffffff));
+  color: var(--app-text-primary, var(--widget-header-title, rgb(var(--palette-ffffff))));
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .actionBtn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--palette-ffffff) / 0.1);
 }
 
 .editBtn {
-  color: var(--widget-accent, #6366f1);
-  border-color: var(--widget-accent, #6366f1);
+  color: var(--widget-accent, rgb(var(--palette-6366f1)));
+  border-color: var(--widget-accent, rgb(var(--palette-6366f1)));
   background: transparent;
 }
 
 .editBtn:hover {
-  background: rgba(99, 102, 241, 0.15);
+  background: rgb(var(--palette-6366f1) / 0.15);
 }
 
 .deleteBtn {
-  background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
-  border-color: rgba(239, 68, 68, 0.3);
+  background: rgb(var(--palette-ef4444) / 0.15);
+  color: var(--app-error-badge-text);
+  border-color: rgb(var(--palette-ef4444) / 0.3);
 }
 
 .deleteBtn:hover {
-  background: rgba(239, 68, 68, 0.25);
+  background: rgb(var(--palette-ef4444) / 0.25);
 }
 
 .createNewBtn {
@@ -377,8 +377,8 @@
   padding: 8px 16px;
   border-radius: 8px;
   border: none;
-  background: var(--widget-accent, #6366f1);
-  color: var(--widget-accent-contrast, #ffffff);
+  background: var(--widget-accent, rgb(var(--palette-6366f1)));
+  color: var(--widget-accent-contrast, rgb(var(--palette-ffffff)));
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
@@ -395,9 +395,9 @@
 .toastBanner {
   padding: 10px 14px;
   border-radius: 8px;
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.4);
-  color: #10b981;
+  background: rgb(var(--palette-10b981) / 0.15);
+  border: 1px solid rgb(var(--palette-10b981) / 0.4);
+  color: rgb(var(--palette-10b981));
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 12px;
@@ -413,10 +413,10 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  color: var(--app-text-secondary, var(--widget-header-subtitle, #94a3b8));
+  color: var(--app-text-secondary, var(--widget-header-subtitle, rgb(var(--palette-94a3b8))));
   font-size: 0.85rem;
   border-top: 1px solid
-    var(--app-card-border, var(--widget-card-border, rgba(255, 255, 255, 0.08)));
+    var(--app-card-border, var(--widget-card-border, rgb(var(--palette-ffffff) / 0.08)));
   flex-wrap: wrap;
 }
 
@@ -436,12 +436,12 @@
 .limitSelect {
   background-color: var(
     --app-bg-secondary,
-    var(--widget-card-bg, rgba(255, 255, 255, 0.06))
+    var(--widget-card-bg, rgb(var(--palette-ffffff) / 0.06))
   );
   border: 1px solid
-    var(--app-card-border, var(--Border, rgba(255, 255, 255, 0.15)));
+    var(--app-card-border, var(--Border, rgb(var(--palette-ffffff) / 0.15)));
   border-radius: 6px;
-  color: var(--app-text-primary, var(--widget-header-title, #f8fafc));
+  color: var(--app-text-primary, var(--widget-header-title, rgb(var(--palette-f8fafc))));
   padding: 4px 8px;
   font-size: 12px;
   font-weight: 500;
@@ -450,8 +450,8 @@
 }
 
 .limitSelect option {
-  background-color: var(--app-card, #0f172a);
-  color: var(--app-text-primary, #f8fafc);
+  background-color: var(--app-card, rgb(var(--palette-0f172a)));
+  color: var(--app-text-primary, rgb(var(--palette-f8fafc)));
 }
 
 .pageControls {
@@ -463,13 +463,13 @@
 .pageBtn {
   background-color: var(
     --app-bg-secondary,
-    var(--widget-badge-bg, rgba(255, 255, 255, 0.06))
+    var(--widget-badge-bg, rgb(var(--palette-ffffff) / 0.06))
   );
-  color: var(--app-text-primary, var(--widget-badge-text, #f8fafc));
+  color: var(--app-text-primary, var(--widget-badge-text, rgb(var(--palette-f8fafc))));
   border: 1px solid
     var(
       --app-card-border,
-      var(--widget-badge-border, rgba(255, 255, 255, 0.12))
+      var(--widget-badge-border, rgb(var(--palette-ffffff) / 0.12))
     );
   padding: 5px 12px;
   border-radius: 6px;
@@ -480,8 +480,8 @@
 }
 
 .pageBtn:hover:not(:disabled) {
-  background-color: var(--widget-card-hover, rgba(255, 255, 255, 0.12));
-  border-color: var(--widget-accent, #6366f1);
+  background-color: var(--widget-card-hover, rgb(var(--palette-ffffff) / 0.12));
+  border-color: var(--widget-accent, rgb(var(--palette-6366f1)));
 }
 
 .pageBtn:disabled {
@@ -495,14 +495,14 @@
   padding: 0 8px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--app-text-primary, var(--widget-header-title, #f8fafc));
+  color: var(--app-text-primary, var(--widget-header-title, rgb(var(--palette-f8fafc))));
 }
 
 .cancelBtn {
-  background: var(--app-bg-secondary, rgba(255, 255, 255, 0.08));
-  border: 1px solid var(--app-card-border, rgba(255, 255, 255, 0.15));
+  background: var(--app-bg-secondary, rgb(var(--palette-ffffff) / 0.08));
+  border: 1px solid var(--app-card-border, rgb(var(--palette-ffffff) / 0.15));
   border-radius: 8px;
-  color: var(--app-text-primary, #f8fafc);
+  color: var(--app-text-primary, rgb(var(--palette-f8fafc)));
   padding: 8px 16px;
   font-size: 13px;
   font-weight: 600;
@@ -510,10 +510,10 @@
 }
 
 .deleteConfirmBtn {
-  background: #ef4444;
+  background: rgb(var(--palette-ef4444));
   border: none;
   border-radius: 8px;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   padding: 8px 16px;
   font-size: 13px;
   font-weight: 600;
@@ -530,7 +530,7 @@
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
-  color: var(--app-text-primary, #f8fafc);
+  color: var(--app-text-primary, rgb(var(--palette-f8fafc)));
 }
 
 .deleteActions {
@@ -548,7 +548,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  color: var(--app-text-primary, #f8fafc);
+  color: var(--app-text-primary, rgb(var(--palette-f8fafc)));
   padding-bottom: 24px;
 }
 
@@ -561,10 +561,10 @@
 }
 
 .backBtn {
-  background: var(--app-bg-secondary, rgba(255, 255, 255, 0.06));
-  border: 1px solid var(--app-card-border, rgba(255, 255, 255, 0.12));
+  background: var(--app-bg-secondary, rgb(var(--palette-ffffff) / 0.06));
+  border: 1px solid var(--app-card-border, rgb(var(--palette-ffffff) / 0.12));
   border-radius: 8px;
-  color: var(--app-text-primary, #f8fafc);
+  color: var(--app-text-primary, rgb(var(--palette-f8fafc)));
   padding: 8px 14px;
   font-size: 13px;
   font-weight: 600;
@@ -576,8 +576,8 @@
 }
 
 .backBtn:hover {
-  background: var(--widget-card-hover, rgba(255, 255, 255, 0.12));
-  border-color: var(--widget-accent, #6366f1);
+  background: var(--widget-card-hover, rgb(var(--palette-ffffff) / 0.12));
+  border-color: var(--widget-accent, rgb(var(--palette-6366f1)));
 }
 
 .recordDetailActions {
@@ -587,9 +587,9 @@
 }
 
 .recordDetailCard {
-  background: var(--app-card, var(--widget-card-bg, rgba(15, 23, 42, 0.7)));
+  background: var(--app-card, var(--widget-card-bg, rgb(var(--palette-0f172a) / 0.7)));
   border: 1px solid
-    var(--app-card-border, var(--widget-card-border, rgba(255, 255, 255, 0.08)));
+    var(--app-card-border, var(--widget-card-border, rgb(var(--palette-ffffff) / 0.08)));
   border-radius: 14px;
   padding: 20px;
   display: flex;
@@ -611,8 +611,8 @@
   border-radius: 10px;
   overflow: hidden;
   flex-shrink: 0;
-  background: var(--app-bg-secondary, rgba(0, 0, 0, 0.2));
-  border: 1px solid var(--app-card-border, rgba(255, 255, 255, 0.08));
+  background: var(--app-bg-secondary, rgb(var(--palette-000000) / 0.2));
+  border: 1px solid var(--app-card-border, rgb(var(--palette-ffffff) / 0.08));
 }
 
 .recordDetailHeroInfo {
@@ -632,13 +632,13 @@
   margin: 0;
   font-size: 1.25rem;
   font-weight: 800;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
 }
 
 .recordDetailDescription {
   margin: 0;
   font-size: 0.85rem;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   line-height: 1.4;
 }
 
@@ -646,12 +646,12 @@
   margin-top: 8px;
   font-size: 1.35rem;
   font-weight: 800;
-  color: var(--widget-accent, #6366f1);
+  color: var(--widget-accent, rgb(var(--palette-6366f1)));
 }
 
 .recordDetailSpecsSection {
   border-top: 1px solid
-    var(--app-card-border, var(--widget-card-border, rgba(255, 255, 255, 0.08)));
+    var(--app-card-border, var(--widget-card-border, rgb(var(--palette-ffffff) / 0.08)));
   padding-top: 16px;
   display: flex;
   flex-direction: column;
@@ -664,7 +664,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
 }
 
 .recordDetailSpecsGrid {
@@ -674,8 +674,8 @@
 }
 
 .recordDetailSpecItem {
-  background: var(--app-bg-secondary, rgba(255, 255, 255, 0.025));
-  border: 1px solid var(--app-card-border, rgba(255, 255, 255, 0.06));
+  background: var(--app-bg-secondary, rgb(var(--palette-ffffff) / 0.025));
+  border: 1px solid var(--app-card-border, rgb(var(--palette-ffffff) / 0.06));
   border-radius: 8px;
   padding: 10px 14px;
   display: flex;
@@ -686,13 +686,13 @@
 .recordDetailSpecLabel {
   font-size: 0.725rem;
   font-weight: 600;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
 }
 
 .recordDetailSpecValue {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--app-text-primary, #ffffff);
+  color: var(--app-text-primary, rgb(var(--palette-ffffff)));
   word-break: break-word;
 }
 
@@ -707,9 +707,9 @@
 }
 
 .backIconBtn {
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
-  color: #ffffff;
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
+  color: rgb(var(--palette-ffffff));
   width: 32px;
   height: 32px;
   border-radius: 8px;
@@ -722,28 +722,28 @@
 }
 
 .backIconBtn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgb(var(--palette-ffffff) / 0.08);
+  border-color: rgb(var(--palette-ffffff) / 0.2);
 }
 
 .detailHeaderTitle {
   font-size: 17px;
   font-weight: 750;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
 }
 
 .detailHeaderSubtitle {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: rgb(var(--palette-94a3b8));
   margin: 2px 0 0;
-  font-family: monospace;
+  font-family: var(--font-body, 'Poppins', sans-serif);
 }
 
 .refreshBtn {
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
-  color: #ffffff;
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
+  color: rgb(var(--palette-ffffff));
   border-radius: 8px;
   padding: 6px 12px;
   font-size: 12.5px;
@@ -756,8 +756,8 @@
 }
 
 .refreshBtn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgb(var(--palette-ffffff) / 0.08);
+  border-color: rgb(var(--palette-ffffff) / 0.2);
 }
 
 .detailGridTop {
@@ -768,8 +768,8 @@
 }
 
 .detailSectionCard {
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 12px;
   padding: 18px 20px;
   display: flex;
@@ -780,7 +780,7 @@
 .detailCardTitle {
   font-size: 12px;
   font-weight: 700;
-  color: #94a3b8;
+  color: rgb(var(--palette-94a3b8));
   margin: 0 0 14px;
   letter-spacing: 0.02em;
 }
@@ -796,8 +796,8 @@
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: #1d4ed8;
-  color: #ffffff;
+  background: rgb(var(--palette-1d4ed8));
+  color: rgb(var(--palette-ffffff));
   font-size: 16px;
   font-weight: 750;
   display: flex;
@@ -817,7 +817,7 @@
 .profileName {
   font-size: 14.5px;
   font-weight: 750;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -826,7 +826,7 @@
 
 .profileEmail {
   font-size: 12px;
-  color: #94a3b8;
+  color: rgb(var(--palette-94a3b8));
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -838,7 +838,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 7px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgb(var(--palette-ffffff) / 0.04);
 }
 
 .detailFieldRow:last-child {
@@ -847,19 +847,19 @@
 
 .detailFieldLabel {
   font-size: 12px;
-  color: #94a3b8;
+  color: rgb(var(--palette-94a3b8));
 }
 
 .detailFieldValue {
   font-size: 12px;
   font-weight: 600;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
 }
 
 .badgeActive {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgb(var(--palette-10b981) / 0.15);
+  color: rgb(var(--palette-34d399));
+  border: 1px solid rgb(var(--palette-10b981) / 0.3);
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;
@@ -867,9 +867,9 @@
 }
 
 .badgeDisabled {
-  background: rgba(255, 255, 255, 0.06);
-  color: #94a3b8;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgb(var(--palette-ffffff) / 0.06);
+  color: rgb(var(--palette-94a3b8));
+  border: 1px solid rgb(var(--palette-ffffff) / 0.12);
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;
@@ -877,8 +877,8 @@
 }
 
 .badgeRole {
-  background: rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
+  background: rgb(var(--palette-ffffff) / 0.08);
+  color: rgb(var(--palette-e2e8f0));
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;
@@ -895,19 +895,19 @@
 
 .metricSubLabel {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: rgb(var(--palette-94a3b8));
   margin: 0 0 2px;
 }
 
 .metricBigVal {
   font-size: 20px;
   font-weight: 800;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
 }
 
 .emptyTextCard {
-  color: #94a3b8;
+  color: rgb(var(--palette-94a3b8));
   font-size: 13px;
   margin: 0;
   padding: 4px 0;
@@ -926,21 +926,21 @@
 
 .subTh {
   text-align: left;
-  color: #94a3b8;
+  color: rgb(var(--palette-94a3b8));
   font-size: 11px;
   font-weight: 600;
   padding: 10px 14px;
-  border-bottom: 1px solid #22242a;
+  border-bottom: 1px solid rgb(var(--palette-22242a));
 }
 
 .subTd {
   padding: 12px 14px;
-  color: #ffffff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  color: rgb(var(--palette-ffffff));
+  border-bottom: 1px solid rgb(var(--palette-ffffff) / 0.04);
 }
 
 .subTr:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--palette-ffffff) / 0.03);
 }
 
 .actionsCardRow {
@@ -951,8 +951,8 @@
 
 .actionBtnOutline {
   background: transparent;
-  border: 1px solid #22242a;
-  color: #ffffff;
+  border: 1px solid rgb(var(--palette-22242a));
+  color: rgb(var(--palette-ffffff));
   border-radius: 8px;
   padding: 8px 16px;
   font-size: 12.5px;
@@ -965,8 +965,8 @@
 }
 
 .actionBtnOutline:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgb(var(--palette-ffffff) / 0.06);
+  border-color: rgb(var(--palette-ffffff) / 0.2);
 }
 
 .recordDetailActionBtn {
@@ -980,4 +980,31 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* ---------------- Finance cell polish (shape-driven, generic) ---------------- */
+.financeCell {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.financeUp {
+  color: var(--app-brand-emerald);
+}
+
+.financeDown {
+  color: var(--app-error-badge-text);
+}
+
+.financeFlat {
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
+  font-weight: 500;
+}
+
+.sparklineCell {
+  display: block;
 }

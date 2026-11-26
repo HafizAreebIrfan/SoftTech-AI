@@ -1,0 +1,104 @@
+.layout1.layout1 {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(var(--palette-000000) / 0.75);
+  backdrop-filter: blur(4px);
+}
+
+.text2.text2 {
+  width: 90%;
+  max-width: 460px;
+  background: var(--app-bg-secondary);
+  border: 1px solid var(--app-card-border);
+  border-radius: 1rem;
+  padding: 1.5rem;
+  color: var(--app-text-heading);
+  box-shadow: 0 20px 50px rgb(var(--palette-000000) / 0.5);
+  position: relative;
+}
+
+.button3.button3 {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--app-text-body);
+}
+
+.heading4.heading4 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.paragraph5.paragraph5 {
+  font-size: 0.8125rem;
+  color: var(--app-text-body);
+  margin-bottom: 1.25rem;
+  line-height: 1.4;
+}
+
+.layout6.layout6 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.surface7.surface7 {
+  padding: 0.75rem;
+  background: var(--app-text-overlay);
+  border-radius: 0.75rem;
+}
+
+.layout8.layout8 {
+  width: 160px;
+  height: 160px;
+  display: block;
+}
+
+.text9.text9 {
+  font-size: 0.75rem;
+  color: var(--app-warning-text);
+  background: rgb(var(--palette-f59e0b) / 0.1);
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.375rem;
+}
+
+.layout10.layout10 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.button11.button11 {
+  width: 100%;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(90deg, var(--app-brand-indigo), var(--app-brand-fuchsia));
+  color: var(--app-text-overlay);
+  font-weight: 600;
+  font-size: 0.875rem;
+  border: none;
+  cursor: pointer;
+}
+
+.button12.button12 {
+  width: 100%;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--app-brand-emerald);
+  color: var(--app-text-overlay);
+  font-weight: 600;
+  font-size: 0.875rem;
+  border: none;
+  cursor: pointer;
+}

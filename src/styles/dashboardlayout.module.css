@@ -1,12 +1,12 @@
-/* Dashboard, User Account, Bookings & Profile Styles (Pitch Black #09090b) */
+/* Dashboard, User Account, Bookings & Profile Styles (Pitch Black rgb(var(--palette-09090b))) */
 
 .container {
   display: flex;
   gap: 20px;
   width: 100%;
   box-sizing: border-box;
-  color: var(--app-text-primary, #ffffff);
-  font-family: inherit;
+  color: var(--app-text-primary, rgb(var(--palette-ffffff)));
+  font-family: var(--font-body, 'Poppins', sans-serif);
 }
 
 @media (max-width: 768px) {
@@ -23,8 +23,8 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 14px;
   padding: 16px;
   box-sizing: border-box;
@@ -43,9 +43,9 @@
   align-items: center;
   gap: 6px;
   background: transparent;
-  border: 1px solid var(--widget-card-border, #22242a);
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 8px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   padding: 6px 10px;
   font-size: 12px;
   font-weight: 600;
@@ -55,8 +55,8 @@
 }
 
 .backBtn:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
+  background: rgb(var(--palette-ffffff) / 0.05);
+  color: rgb(var(--palette-ffffff));
 }
 
 .userSnippet {
@@ -64,22 +64,22 @@
   align-items: center;
   gap: 12px;
   padding: 8px 4px 12px;
-  border-bottom: 1px solid var(--widget-card-border, #22242a);
+  border-bottom: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
 }
 
 .avatarCircle {
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: var(--widget-accent, #3b82f6);
-  color: #ffffff;
+  background: var(--widget-accent, rgb(var(--palette-3b82f6)));
+  color: rgb(var(--palette-ffffff));
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 17px;
   font-weight: 700;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 8px rgb(var(--palette-000000) / 0.3);
 }
 
 .userInfo {
@@ -92,7 +92,7 @@
 .userName {
   font-size: 13.5px;
   font-weight: 700;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -101,7 +101,7 @@
 
 .userEmail {
   font-size: 11.5px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -129,7 +129,7 @@
   background: transparent;
   border: none;
   border-radius: 8px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   padding: 8px 12px;
   font-size: 13px;
   font-weight: 600;
@@ -140,13 +140,13 @@
 }
 
 .navItem:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: #ffffff;
+  background: rgb(var(--palette-ffffff) / 0.04);
+  color: rgb(var(--palette-ffffff));
 }
 
 .navItemActive {
-  background: rgba(59, 130, 246, 0.15) !important;
-  color: var(--widget-accent, #3b82f6) !important;
+  background: rgb(var(--palette-3b82f6) / 0.15) !important;
+  color: var(--widget-accent, rgb(var(--palette-3b82f6))) !important;
   font-weight: 700;
 }
 
@@ -184,22 +184,22 @@
 .title {
   font-size: 20px;
   font-weight: 750;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
   letter-spacing: -0.01em;
 }
 
 .subtitle {
   font-size: 13px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
 }
 
 .statusSelect {
-  background: #111215;
-  border: 1px solid #22242a;
+  background: rgb(var(--palette-111215));
+  border: 1px solid rgb(var(--palette-22242a));
   border-radius: 8px;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   padding: 6px 12px;
   font-size: 12.5px;
   font-weight: 600;
@@ -216,8 +216,8 @@
 }
 
 .metricCard {
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 12px;
   padding: 16px;
   display: flex;
@@ -228,7 +228,7 @@
 }
 
 .metricCard:hover {
-  border-color: rgba(255, 255, 255, 0.15);
+  border-color: rgb(var(--palette-ffffff) / 0.15);
 }
 
 .metricTop {
@@ -239,7 +239,7 @@
 
 .metricLabel {
   font-size: 12px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
   font-weight: 500;
 }
@@ -248,7 +248,7 @@
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--palette-ffffff) / 0.05);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -258,7 +258,7 @@
 .metricValue {
   font-size: 24px;
   font-weight: 800;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
   line-height: 1.2;
 }
@@ -279,14 +279,14 @@
 .sectionTitle {
   font-size: 15px;
   font-weight: 700;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
 }
 
 .sectionLink {
   background: transparent;
   border: none;
-  color: var(--widget-accent, #3b82f6);
+  color: var(--widget-accent, rgb(var(--palette-3b82f6)));
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -299,8 +299,8 @@
 
 /* Empty State Card */
 .emptyCard {
-  background: var(--widget-card-bg, #121316);
-  border: 1px dashed var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px dashed var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 12px;
   padding: 40px 20px;
   display: flex;
@@ -314,21 +314,21 @@
 .emptyTitle {
   font-size: 15px;
   font-weight: 700;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
 }
 
 .emptyDesc {
   font-size: 13px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
   max-width: 320px;
   line-height: 1.4;
 }
 
 .actionBtn {
-  background: var(--widget-accent, #3b82f6);
-  color: #ffffff;
+  background: var(--widget-accent, rgb(var(--palette-3b82f6)));
+  color: rgb(var(--palette-ffffff));
   border: none;
   border-radius: 8px;
   padding: 8px 18px;
@@ -345,8 +345,8 @@
 
 /* Loyalty Banner */
 .loyaltyBanner {
-  background: #121316;
-  border: 1px solid #22242a;
+  background: rgb(var(--palette-121316));
+  border: 1px solid rgb(var(--palette-22242a));
   border-radius: 12px;
   padding: 16px;
   display: flex;
@@ -356,7 +356,7 @@
 
 .loyaltyStar {
   font-size: 24px;
-  color: #f59e0b;
+  color: rgb(var(--palette-f59e0b));
   flex-shrink: 0;
 }
 
@@ -369,21 +369,21 @@
 .loyaltyTitle {
   font-size: 14px;
   font-weight: 700;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
 }
 
 .loyaltyDesc {
   font-size: 12.5px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
   line-height: 1.4;
 }
 
 /* Profile Form View */
 .profileCard {
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 12px;
   padding: 20px;
   display: flex;
@@ -396,15 +396,15 @@
   align-items: center;
   gap: 16px;
   padding-bottom: 14px;
-  border-bottom: 1px solid #22242a;
+  border-bottom: 1px solid rgb(var(--palette-22242a));
 }
 
 .avatarLg {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--widget-accent, #3b82f6);
-  color: #ffffff;
+  background: var(--widget-accent, rgb(var(--palette-3b82f6)));
+  color: rgb(var(--palette-ffffff));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -441,15 +441,15 @@
 .inputLabel {
   font-size: 12px;
   font-weight: 600;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
 }
 
 .textInput {
-  background: #09090b;
-  border: 1px solid #22242a;
+  background: rgb(var(--palette-09090b));
+  border: 1px solid rgb(var(--palette-22242a));
   border-radius: 8px;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   padding: 9px 12px;
   font-size: 13px;
   outline: none;
@@ -458,19 +458,19 @@
 }
 
 .textInput:focus {
-  border-color: var(--widget-accent, #3b82f6);
+  border-color: var(--widget-accent, rgb(var(--palette-3b82f6)));
 }
 
 .inputHelper {
   font-size: 11px;
-  color: #64748b;
+  color: rgb(var(--palette-64748b));
   margin: 0;
 }
 
 /* Security / MFA Card */
 .securityCard {
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 12px;
   padding: 18px;
   display: flex;
@@ -487,13 +487,13 @@
 .securityTitle {
   font-size: 14px;
   font-weight: 750;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
 }
 
 .securityDesc {
   font-size: 12.5px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
 }
 
@@ -516,27 +516,27 @@
 }
 
 .statusPillActive {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgb(var(--palette-10b981) / 0.15);
+  color: rgb(var(--palette-34d399));
+  border: 1px solid rgb(var(--palette-10b981) / 0.3);
 }
 
 .statusPillDisabled {
-  background: rgba(148, 163, 184, 0.1);
-  color: #94a3b8;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgb(var(--palette-94a3b8) / 0.1);
+  color: rgb(var(--palette-94a3b8));
+  border: 1px solid rgb(var(--palette-94a3b8) / 0.2);
 }
 
 .statusPillPending {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: rgb(var(--palette-f59e0b) / 0.15);
+  color: rgb(var(--palette-fbbf24));
+  border: 1px solid rgb(var(--palette-f59e0b) / 0.3);
 }
 
 .statusPillCancelled {
-  background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: rgb(var(--palette-ef4444) / 0.15);
+  color: rgb(var(--palette-f87171));
+  border: 1px solid rgb(var(--palette-ef4444) / 0.3);
 }
 
 /* Bookings List Cards */
@@ -547,8 +547,8 @@
 }
 
 .bookingItemCard {
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 12px;
   padding: 14px 16px;
   display: flex;
@@ -560,7 +560,7 @@
 }
 
 .bookingItemCard:hover {
-  border-color: rgba(255, 255, 255, 0.15);
+  border-color: rgb(var(--palette-ffffff) / 0.15);
 }
 
 .bookingMainInfo {
@@ -573,7 +573,7 @@
   width: 38px;
   height: 38px;
   border-radius: 8px;
-  background: #1e2025;
+  background: rgb(var(--palette-1e2025));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -584,7 +584,7 @@
 .bookingCarName {
   font-size: 14px;
   font-weight: 700;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
 }
 
@@ -593,7 +593,7 @@
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin-top: 2px;
 }
 
@@ -606,13 +606,13 @@
 .bookingAmount {
   font-size: 15px;
   font-weight: 800;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
 }
 
 /* Admin Real-time Feed Card */
 .feedCard {
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 12px;
   padding: 16px;
   display: flex;
@@ -626,15 +626,15 @@
   gap: 8px;
   font-size: 13.5px;
   font-weight: 700;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
 }
 
 .feedDot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+  background: rgb(var(--palette-10b981));
+  box-shadow: 0 0 8px rgb(var(--palette-10b981) / 0.6);
   animation: pulseDot 2s infinite;
 }
 
@@ -646,20 +646,20 @@
 
 .feedEmptyText {
   font-size: 12.5px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
 }
 
 .profileHeaderName {
   font-size: 16px;
   font-weight: 750;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
 }
 
 .profileHeaderEmail {
   font-size: 13px;
-  color: #94a3b8;
+  color: rgb(var(--palette-94a3b8));
   margin: 0;
 }
 
@@ -675,12 +675,12 @@
 
 .mfaBtn {
   margin-left: auto;
-  background: var(--widget-accent, #3b82f6);
+  background: var(--widget-accent, rgb(var(--palette-3b82f6)));
 }
 
 .mfaBtnActive {
   margin-left: auto;
-  background: #334155;
+  background: rgb(var(--palette-334155));
 }
 
 .metricValueSmall {
@@ -694,7 +694,7 @@
   gap: 20px;
   width: 100%;
   box-sizing: border-box;
-  color: var(--app-text-primary, #ffffff);
+  color: var(--app-text-primary, rgb(var(--palette-ffffff)));
 }
 
 .dashboardHeader {
@@ -721,21 +721,21 @@
 .dashboardTitle {
   font-size: 22px;
   font-weight: 800;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   margin: 0;
   letter-spacing: -0.01em;
 }
 
 .dashboardSubtitle {
   font-size: 13px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
 }
 
 .adminBadge {
-  background: rgba(59, 130, 246, 0.15);
-  color: #60a5fa;
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  background: rgb(var(--palette-3b82f6) / 0.15);
+  color: rgb(var(--palette-60a5fa));
+  border: 1px solid rgb(var(--palette-3b82f6) / 0.3);
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;
@@ -745,9 +745,9 @@
 }
 
 .dateRangeBadge {
-  background: rgba(255, 255, 255, 0.06);
-  color: #cbd5e1;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgb(var(--palette-ffffff) / 0.06);
+  color: rgb(var(--palette-cbd5e1));
+  border: 1px solid rgb(var(--palette-ffffff) / 0.1);
   padding: 4px 10px;
   border-radius: 8px;
   font-size: 12px;
@@ -765,8 +765,8 @@
 }
 
 .chartSection {
-  background: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 14px;
   padding: 18px;
   box-sizing: border-box;

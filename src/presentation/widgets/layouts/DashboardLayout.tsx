@@ -4,6 +4,13 @@ import styles from "../../../styles/dashboardlayout.module.css";
 import { useCartStore } from "../../../infrastructure/store/cartStore";
 import { TableBlock } from "../components/TableBlock";
 import { ChartBlock } from "../components/ChartsBlock/ChartBlock";
+import LeftArrowIcon from "../../../assets/icons/LeftArrow";
+import RightArrowIcon from "../../../assets/icons/RightArrow";
+import ClipboardIcon from "../../../assets/icons/ClipboardIcon";
+import UserIcon from "../../../assets/icons/UserIcon";
+import ShieldLockIcon from "../../../assets/icons/ShieldLockIcon";
+import { BarChartIcon, CreditCardIcon } from "../../../assets/icons/WorkspaceIcons";
+import { CalendarIcon, CarIcon, FileTextIcon, UsersIcon } from "../../../assets/icons/WidgetIcons";
 
 export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
   title,
@@ -36,6 +43,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
   );
 
   const isAdminDashboard =
+    collection?.purpose === "analytics" ||
     audience === "admin" ||
     hasCollectionMetrics ||
     hasCollectionCharts ||
@@ -115,7 +123,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
 
           {dateRangeStr && (
             <div className={styles.dateRangeBadge}>
-              <span>📅</span>
+              <CalendarIcon size={16} />
               <span>{dateRangeStr}</span>
             </div>
           )}
@@ -126,21 +134,21 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
           <div className={styles.metricsGrid}>
             {metricsList.map((m, idx) => {
               const labelLower = m.label.toLowerCase();
-              const icon = labelLower.includes("amount") || labelLower.includes("sales") || labelLower.includes("revenue")
-                ? "💳"
+              const MetricIcon = labelLower.includes("amount") || labelLower.includes("sales") || labelLower.includes("revenue")
+                ? CreditCardIcon
                 : labelLower.includes("order") || labelLower.includes("booking")
-                  ? "📋"
+                  ? ClipboardIcon
                   : labelLower.includes("user") || labelLower.includes("customer")
-                    ? "👥"
+                    ? UsersIcon
                     : labelLower.includes("car") || labelLower.includes("vehicle")
-                      ? "🚗"
-                      : "📊";
+                      ? CarIcon
+                      : BarChartIcon;
 
               return (
                 <div key={`metric-${idx}`} className={styles.metricCard}>
                   <div className={styles.metricTop}>
                     <p className={styles.metricLabel}>{m.label}</p>
-                    <div className={styles.metricIconBadge}>{icon}</div>
+                    <div className={styles.metricIconBadge}><MetricIcon size={20} /></div>
                   </div>
                   <p className={styles.metricValue}>{m.value}</p>
                 </div>
@@ -224,7 +232,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
           className={styles.backBtn}
           onClick={() => setViewFullCart(false)}
         >
-          &larr; Back to site
+          <LeftArrowIcon size={16} /> Back to site
         </button>
 
         {/* User Snippet */}
@@ -243,7 +251,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
             className={`${styles.navItem} ${activeTab === "overview" ? styles.navItemActive : ""}`}
             onClick={() => setActiveTab("overview")}
           >
-            <span className={styles.navIcon}>📊</span>
+            <BarChartIcon size={20} className={styles.navIcon} />
             <span>Overview</span>
           </button>
 
@@ -252,7 +260,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
             className={`${styles.navItem} ${activeTab === "bookings" ? styles.navItemActive : ""}`}
             onClick={() => setActiveTab("bookings")}
           >
-            <span className={styles.navIcon}>🗓️</span>
+            <CalendarIcon size={20} className={styles.navIcon} />
             <span>My Bookings</span>
           </button>
 
@@ -261,7 +269,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
             className={`${styles.navItem} ${activeTab === "profile" ? styles.navItemActive : ""}`}
             onClick={() => setActiveTab("profile")}
           >
-            <span className={styles.navIcon}>👤</span>
+            <UserIcon size={20} className={styles.navIcon} />
             <span>Profile</span>
           </button>
         </nav>
@@ -284,7 +292,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
               <div className={styles.metricCard}>
                 <div className={styles.metricTop}>
                   <p className={styles.metricLabel}>Active items</p>
-                  <div className={styles.metricIconBadge}>🚗</div>
+                  <div className={styles.metricIconBadge}><CarIcon size={20} /></div>
                 </div>
                 <p className={styles.metricValue}>{activeBookingsCount}</p>
               </div>
@@ -292,7 +300,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
               <div className={styles.metricCard}>
                 <div className={styles.metricTop}>
                   <p className={styles.metricLabel}>Total records</p>
-                  <div className={styles.metricIconBadge}>📋</div>
+                  <div className={styles.metricIconBadge}><ClipboardIcon size={20} /></div>
                 </div>
                 <p className={styles.metricValue}>{totalBookingsCount}</p>
               </div>
@@ -307,7 +315,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
                   className={styles.sectionLink}
                   onClick={() => setActiveTab("bookings")}
                 >
-                  View all &rarr;
+                  View all <RightArrowIcon size={14} />
                 </button>
               </div>
 
@@ -332,7 +340,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
                     return (
                       <div key={`item-${idx}`} className={styles.bookingItemCard}>
                         <div className={styles.bookingMainInfo}>
-                          <div className={styles.bookingCarIcon}>📄</div>
+                          <div className={styles.bookingCarIcon}><FileTextIcon size={24} /></div>
                           <div>
                             <p className={styles.bookingCarName}>{itemTitle}</p>
                           </div>
@@ -388,7 +396,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
                   return (
                     <div key={`rec-item-${idx}`} className={styles.bookingItemCard}>
                       <div className={styles.bookingMainInfo}>
-                        <div className={styles.bookingCarIcon}>📄</div>
+                        <div className={styles.bookingCarIcon}><FileTextIcon size={24} /></div>
                         <div>
                           <p className={styles.bookingCarName}>{itemTitle}</p>
                         </div>
@@ -475,7 +483,7 @@ export const DashboardLayout: React.FC<WidgetLayoutProps> = ({
             {/* Security / MFA */}
             <div className={styles.securityCard}>
               <div className={styles.securityHeader}>
-                <span className={styles.securityIcon}>🛡️</span>
+                <ShieldLockIcon size={20} className={styles.securityIcon} />
                 <h4 className={styles.securityTitle}>Two-Factor Authentication</h4>
               </div>
               <div className={styles.securityStatusRow}>

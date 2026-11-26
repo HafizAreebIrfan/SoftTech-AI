@@ -1,233 +1,285 @@
 .navbar {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  padding: 20px 24px;
+  inset: 0 0 auto;
   z-index: 100;
-  background-color: var(--app-header-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--app-header-bottom-border);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transform: translateZ(0);
-  transition:
-    background-color 0.3s ease,
-    border-color 0.3s ease;
+  background: var(--app-bg);
+  border-bottom: 1px solid var(--app-card-border);
+  color: var(--app-text-primary);
+  font-family: var(--font-body);
 }
 
 .navbarContainer {
-  width: 100%;
-  max-width: 1280px;
-  margin: 0 auto;
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
+  gap: 30px;
+  max-width: 1288px;
+  min-height: 78px;
+  margin: 0 auto;
+  padding: 12px clamp(22px, 4.4vw, 64px);
 }
 
-.logoContainer {
-  display: flex;
+.brand {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-}
-
-.logoText {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  gap: 10px;
+  flex-shrink: 0;
   color: var(--app-text-primary);
-  font-family: "JOST", sans-serif;
+  text-decoration: none;
+  font-size: 22px;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.brandMark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--app-accent);
+  color: var(--app-btn-primary-text);
 }
 
 .navLinks {
-  display: none;
+  display: flex;
   align-items: center;
-  gap: 32px;
-  font-size: 14px;
-  font-family: "Poppins", sans-serif;
-  font-weight: 500;
+  justify-content: center;
+  gap: 25px;
 }
 
-@media (min-width: 991px) {
-  .navLinks {
-    display: flex;
-  }
-}
-
-.navLink {
-  color: var(--app-text-secondary);
+.navLink,
+.loginLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--app-text-body);
   text-decoration: none;
-  font-family: "Poppins", sans-serif;
-  transition: color 0.2s ease;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  transition: color 150ms ease;
 }
 
-.navLink:hover {
+.navLink:hover,
+.loginLink:hover {
   color: var(--app-text-primary);
 }
 
 .navActions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 15px;
 }
 
-.actionBtn {
-  padding: 10px;
-  border-radius: 9999px;
-  border: 1px solid var(--app-card-border);
+.iconButton,
+.menuButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
   background: transparent;
-  color: var(--app-text-secondary);
+  color: var(--app-text-body);
   cursor: pointer;
-  display: flex;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.iconButton:hover,
+.menuButton:hover {
+  background: var(--app-bg-secondary);
+  color: var(--app-text-primary);
+}
+
+.signupLink {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
-}
-
-.actionBtn:hover {
+  min-height: 42px;
+  padding: 9px 17px;
+  border: 1px solid var(--app-card-border-secondary);
+  border-radius: 6px;
+  background: var(--app-bg);
   color: var(--app-text-primary);
-  border-color: var(--app-card-active-border);
-}
-
-.loginLink {
-  font-size: 14px;
-  font-family: "Poppins", sans-serif;
+  font-size: 12px;
   font-weight: 500;
-  color: var(--app-text-secondary);
   text-decoration: none;
-  transition: color 0.2s ease;
+  white-space: nowrap;
+  transition: background-color 150ms ease;
+}
+
+.signupLink:hover {
+  background: var(--app-bg-secondary);
+}
+
+.menuButton {
   display: none;
 }
 
-@media (min-width: 991px) {
+.mobileMenu {
+  display: none;
+}
+
+.skipLink {
+  position: absolute;
+  left: 20px;
+  top: -100px;
+  padding: 12px 20px;
+  border-radius: 5px;
+  background: var(--app-accent);
+  color: var(--app-btn-primary-text);
+  text-decoration: none;
+  font-size: 13px;
+  z-index: 110;
+}
+
+.skipLink:focus {
+  top: 12px;
+}
+
+.navbar :where(a, button) {
+  touch-action: manipulation;
+}
+
+.navbar :where(a, button):focus-visible {
+  outline: 2px solid var(--app-text-highlighted-heading);
+  outline-offset: 4px;
+}
+
+@media (max-width: 1039px) {
+  .navbarContainer {
+    min-height: 74px;
+    gap: 20px;
+  }
+
+  .navLinks,
   .loginLink {
-    display: block;
-  }
-}
-
-.loginLink:hover {
-  color: var(--app-text-primary);
-}
-
-.primaryBtn {
-  background-color: var(--app-text-primary);
-  color: var(--app-bg);
-  padding: 10px 20px;
-  border-radius: 9999px;
-  font-size: 14px;
-  font-family: "Poppins", sans-serif;
-  font-weight: 700;
-  border: none;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 0 20px -5px rgba(255, 255, 255, 0.3);
-  display: none;
-  text-decoration: none;
-}
-
-@media (min-width: 991px) {
-  .primaryBtn {
-    display: block;
-  }
-}
-
-.primaryBtn:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
-
-.menuBtn {
-  composes: actionBtn;
-  display: block;
-}
-
-@media (min-width: 991px) {
-  .menuBtn {
     display: none;
   }
+
+  .menuButton {
+    display: grid;
+  }
+
+  .navActions {
+    gap: 8px;
+  }
+
+  .mobileMenu {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: calc(100dvh - 74px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px var(--marketing-gutter, 24px) 24px;
+    border-top: 1px solid var(--app-card-border);
+    background: var(--app-bg);
+    box-shadow: 0 14px 22px -12px var(--app-overlay-shadow);
+  }
+
+  .mobileMenu > a {
+    display: flex;
+    align-items: center;
+    min-height: 47px;
+    color: var(--app-text-primary);
+    text-decoration: none;
+    font-size: 14px;
+  }
+
+  .mobileActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 18px;
+    border-top: 1px solid var(--app-card-border);
+  }
+
+  .mobileLogin,
+  .mobileSignup {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 46px;
+    border: 1px solid var(--app-card-border-secondary);
+    border-radius: 6px;
+    color: var(--app-text-primary);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .mobileSignup {
+    border-color: transparent;
+    background: var(--app-accent);
+    color: var(--app-btn-primary-text);
+  }
+
+  .developmentLinks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 22px;
+    margin-top: 18px;
+    padding-top: 13px;
+    border-top: 1px solid var(--app-card-border);
+    font-size: 11px;
+  }
+
+  .developmentLinks > span {
+    width: 100%;
+    color: var(--app-text-body);
+  }
+
+  .developmentLinks > a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--app-text-body);
+  }
 }
 
-/* MOBILE NAV DRAWER */
-.mobileMenu {
-  position: fixed;
-  top: 76px;
-  left: 0;
-  width: 100%;
-  background-color: var(--app-bg-secondary);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--app-card-border);
-  padding: 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  font-size: 14px;
-  font-family: "Poppins", sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  z-index: 99;
-  box-shadow: var(--app-overlay-shadow);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  transform: translateY(-16px);
-  opacity: 0;
-  pointer-events: none;
+@media (max-width: 600px) {
+  .navbarContainer {
+    min-height: 70px;
+    padding-inline: 20px;
+    gap: 10px;
+  }
+
+  .brand {
+    font-size: 20px;
+    gap: 8px;
+  }
+
+  .brandMark {
+    width: 29px;
+    height: 32px;
+  }
+
+  .brandMark svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .signupLink {
+    display: none;
+  }
+
+  .navActions {
+    gap: 2px;
+  }
+
+  .mobileMenu {
+    max-height: calc(100dvh - 70px);
+  }
 }
 
-.mobileMenuOpen {
-  transform: translateY(0);
-  opacity: 1;
-  pointer-events: auto;
+@media (prefers-reduced-motion: reduce) {
+  .navbar * {
+    transition: none;
+  }
 }
-
-.mobileNavLink {
-  color: var(--app-text-secondary);
-  text-decoration: none;
-  font-family: "Poppins", sans-serif;
-  padding: 8px 0;
-  transition: color 0.2s ease;
-}
-
-.mobileNavLink:hover {
-  color: var(--app-text-primary);
-}
-
-.divider {
-  height: 1px;
-  background-color: var(--app-card-border);
-  margin: 8px 0;
-}
-
-.mobileActions {
-  display: flex;
-  gap: 16px;
-}
-
-.mobileLoginBtn {
-  flex: 1;
-  text-align: center;
-  padding: 12px 0;
-  border-radius: 9999px;
-  border: 1px solid var(--app-card-border);
-  color: var(--app-text-secondary);
-  text-decoration: none;
-  font-family: "Poppins", sans-serif;
-  font-weight: 700;
-  transition: all 0.2s ease;
-}
-
-.mobilePrimaryBtn {
-  flex: 1;
-  padding: 12px 0;
-  border-radius: 9999px;
-  background-color: var(--app-text-primary);
-  color: var(--app-bg);
-  border: none;
-  font-family: "Poppins", sans-serif;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-decoration: none;
-  text-align: center;
-}
-

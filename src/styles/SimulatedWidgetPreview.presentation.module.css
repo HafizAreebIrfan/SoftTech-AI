@@ -1,0 +1,124 @@
+.surface1.surface1 {
+  background: var(--app-bg-secondary);
+  border: 1px solid var(--app-border-secondary);
+  box-shadow: 0 10px 40px var(--app-box-shadow);
+}
+
+.element2.element2 {
+  border-bottom: 1px solid var(--app-border);
+}
+
+.text3.text3 {
+  color: var(--app-text-heading);
+}
+
+.layout4.layout4 {
+  display: flex;
+  flex-direction: column;
+}
+
+.text5.text5 {
+  background: var(--app-bg-grad-1);
+  color: var(--app-text-heading);
+}
+
+.surface6.surface6 {
+  background: var(--app-bg);
+  border: 1px solid var(--app-border-secondary);
+  box-shadow: 0 8px 24px var(--preview-accent-card-shadow);
+}
+
+.layout7.layout7 {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.heading8.heading8 {
+  color: var(--app-text-heading);
+}
+
+.paragraph9.paragraph9 {
+  color: var(--app-text-body);
+}
+
+.button10.button10 {
+  color: var(--app-text-overlay);
+  background: var(--preview-accent);
+  box-shadow: 0 4px 12px var(--preview-accent-button-shadow);
+}
+
+.button11.button11 {
+  background: var(--app-bg-secondary);
+  color: var(--app-text-heading);
+  border: 1px solid var(--app-card-border);
+}
+
+.layout12.layout12 {
+  display: flex;
+  flex-direction: column;
+}
+
+.text13.text13 {
+  background: var(--app-bg-secondary);
+  color: var(--app-text-heading);
+}
+
+.surface14.surface14 {
+  background: var(--app-card);
+  border: 1px solid var(--app-card-border);
+  box-shadow: 0 8px 24px var(--preview-accent-card-shadow);
+}
+
+.surface15.surface15 {
+  background: var(--app-bg);
+  border: 1px solid var(--app-card-border);
+}
+
+.text16.text16 {
+  color: var(--app-text-body);
+}
+
+.text17.text17 {
+  color: var(--app-success-badge-text);
+}
+
+.surface18.surface18 {
+  background: var(--app-bg);
+  border: 1px solid var(--app-card-border);
+}
+
+.text19.text19 {
+  color: var(--app-text-heading);
+  border-bottom: 1px solid var(--app-card-border);
+}
+
+.text20.text20 {
+  color: var(--app-text-body);
+  border-bottom: 1px solid var(--app-card-border);
+}
+
+.text21.text21 {
+  font-weight: 500;
+  color: var(--app-text-heading);
+}
+
+.element22.element22 {
+  font-weight: 600;
+  color: var(--preview-accent);
+}
+
+.pulseDot.pulseDot {
+  background-color: var(--preview-accent);
+  box-shadow: 0 0 10px var(--preview-accent);
+}
+
+.audienceBadge.audienceBadge {
+  background: var(--preview-accent-soft);
+  color: var(--preview-accent);
+  border: 1px solid var(--preview-accent-border);
+}
+
+.accentText.accentText {
+  color: var(--preview-accent);
+}

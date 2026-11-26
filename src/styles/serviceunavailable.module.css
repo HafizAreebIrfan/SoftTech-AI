@@ -6,7 +6,7 @@
   min-height: 100vh;
   padding: 2rem;
   text-align: center;
-  font-family: 'Jost', 'Inter', sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   transition: background-color 0.3s ease;
   position: relative;
   overflow: hidden;
@@ -53,14 +53,14 @@
   border: none;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 20px rgb(var(--palette-000000) / 0.25);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 .btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 26px rgba(99, 68, 239, 0.374);
+  box-shadow: 0 6px 26px rgb(var(--palette-6344ef) / 0.374);
 }
 
 @keyframes pulse {

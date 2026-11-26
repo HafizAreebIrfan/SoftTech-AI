@@ -1,10 +1,10 @@
-import React from "react";
-import { useThemeStore } from "../../../../../hooks/usetheme";
+import React, { forwardRef } from "react";
+import { BarChartIcon as BarChart3, BuildingIcon as Building2, LayoutGridIcon as LayoutDashboard, LogOutIcon as LogOut, CloseIcon as X } from "../../../../../assets/icons";
 import s from "../../../../../styles/adminlayout.module.css";
 import { logout } from "../../../../../adapters/api/authApi";
 import { showToast } from "../../../../../utils";
 import { useNavigate } from "@tanstack/react-router";
-import { useAuthStore } from "../../../../../hooks";
+import { useAuthStore } from "../../../../../infrastructure/store/authStore";
 
 type Tab = "dashboard" | "analytics" | "companies";
 
@@ -12,22 +12,25 @@ interface AdminSidebarProps {
   activeTab: Tab;
   onTabChange: (tab: Tab) => void;
   isCollapsed?: boolean;
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
-const AdminSidebar: React.FC<AdminSidebarProps> = ({
+const AdminSidebar = forwardRef<HTMLElement, AdminSidebarProps>(({
   activeTab,
   onTabChange,
   isCollapsed = false,
-}) => {
-  const { colors } = useThemeStore();
+  isMobileOpen = false,
+  onCloseMobile,
+}, ref) => {
   const navigate = useNavigate();
+  const clearAuth = useAuthStore((state) => state.clearAuth);
 
-  const navItems: { id: Tab; label: string; icon: string }[] = [
-    { id: "dashboard", label: "Dashboard", icon: "dashboard" },
-    { id: "analytics", label: "Analytics", icon: "monitoring" },
-    { id: "companies", label: "Companies", icon: "corporate_fare" },
+  const navItems = [
+    { id: "dashboard" as const, label: "Dashboard", Icon: LayoutDashboard },
+    { id: "analytics" as const, label: "Analytics", Icon: BarChart3 },
+    { id: "companies" as const, label: "Companies", Icon: Building2 },
   ];
-  const { clearAuth } = useAuthStore();
 
   const handleLogout = () => {
     logout()
@@ -45,73 +48,78 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
   };
 
   return (
-    <aside className={`${s.sidebar} ${isCollapsed ? s.sidebarCollapsed : ""}`}>
-      {/* Brand */}
-      <div
-        className={`${s.sidebarBrand} ${isCollapsed ? s.sidebarBrandCollapsed : ""}`}
-      >
-        {isCollapsed ? (
-          <span className={s.sidebarBrandIcon} title="SoftTech AI">
-            S
-          </span>
-        ) : (
-          <>
-            <h1 className={s.sidebarBrandTitle}>SoftTech AI</h1>
-            <p className={s.sidebarBrandSub}>Interstellar Protocol</p>
-          </>
-        )}
+    <aside
+      ref={ref}
+      id="admin-navigation"
+      className={`${s.sidebar} ${isCollapsed ? s.sidebarCollapsed : ""} ${isMobileOpen ? s.sidebarMobileOpen : ""}`}
+      role={isMobileOpen ? "dialog" : undefined}
+      aria-modal={isMobileOpen ? true : undefined}
+      aria-label="Admin navigation"
+    >
+      <div className={s.sidebarHeader}>
+        <div
+          className={`${s.sidebarBrand} ${isCollapsed ? s.sidebarBrandCollapsed : ""}`}
+        >
+          {isCollapsed ? (
+            <span className={s.sidebarBrandIcon} aria-label="SoftTech AI">
+              S
+            </span>
+          ) : (
+            <>
+              <span className={s.sidebarBrandTitle}>SoftTech AI</span>
+              <p className={s.sidebarBrandSub}>Administration</p>
+            </>
+          )}
+        </div>
+        <button
+          type="button"
+          className={s.sidebarMobileClose}
+          onClick={onCloseMobile}
+          aria-label="Close admin navigation"
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
       </div>
 
-      {/* Nav */}
-      <nav className={s.sidebarNav}>
-        {navItems.map((item) => (
+      <nav className={s.sidebarNav} aria-label="Admin dashboard sections">
+        {navItems.map(({ id, label, Icon }) => (
           <button
-            key={item.id}
-            title={isCollapsed ? item.label : undefined}
-            className={`${s.navItem} ${activeTab === item.id ? s.navItemActive : ""} ${isCollapsed ? s.navItemCollapsed : ""}`}
-            onClick={() => onTabChange(item.id)}
+            key={id}
+            type="button"
+            title={isCollapsed ? label : undefined}
+            aria-label={isCollapsed ? label : undefined}
+            aria-current={activeTab === id ? "page" : undefined}
+            className={`${s.navItem} ${activeTab === id ? s.navItemActive : ""} ${isCollapsed ? s.navItemCollapsed : ""}`}
+            onClick={() => onTabChange(id)}
           >
-            <span
-              className={`material-symbols-outlined ${s.navIcon}`}
-              style={{ color: activeTab === item.id ? "#818cf8" : undefined }}
-            >
-              {item.icon}
-            </span>
-            {!isCollapsed && (
-              <span
-                className={s.navLabel}
-                style={{
-                  fontFamily: "'Plus Jakarta Sans', sans-serif",
-                  letterSpacing: "-0.01em",
-                }}
-              >
-                {item.label}
-              </span>
+            <Icon className={s.navIcon} size={20} aria-hidden="true" />
+            {!isCollapsed && <span className={s.navLabel}>{label}</span>}
+            {isCollapsed && (
+              <span className={s.mobileCollapsedLabel}>{label}</span>
             )}
           </button>
         ))}
       </nav>
 
-      {/* Footer */}
       <div
         className={`${s.sidebarFooter} ${isCollapsed ? s.sidebarFooterCollapsed : ""}`}
       >
         <button
+          type="button"
           className={`${s.logoutBtn} ${isCollapsed ? s.logoutBtnCollapsed : ""}`}
-          style={{ color: colors.WarningText }}
-          title={isCollapsed ? "Logout" : undefined}
+          title={isCollapsed ? "Sign out" : undefined}
+          aria-label={isCollapsed ? "Sign out" : undefined}
           onClick={handleLogout}
         >
-          <span className="material-symbols-outlined">logout</span>
-          {!isCollapsed && (
-            <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-              Logout
-            </span>
-          )}
+          <LogOut size={20} aria-hidden="true" />
+          {!isCollapsed && <span>Sign out</span>}
+          {isCollapsed && <span className={s.mobileCollapsedLabel}>Sign out</span>}
         </button>
       </div>
     </aside>
   );
-};
+});
+
+AdminSidebar.displayName = "AdminSidebar";
 
 export default AdminSidebar;

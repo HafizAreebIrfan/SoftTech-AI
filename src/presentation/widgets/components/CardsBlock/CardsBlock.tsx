@@ -143,13 +143,8 @@ export const CardsBlock: React.FC<CardsBlockProps> = ({
       });
   };
 
-  const isMobile =
-    (typeof document !== "undefined" &&
-      document.documentElement.dataset.previewViewport === "mobile") ||
-    (typeof window !== "undefined" && window.innerWidth <= 768);
-
   return (
-    <section className={`${styles.container} ${isMobile ? styles.containerMobile : ""}`}>
+    <section className={styles.container}>
       <div className={styles.grid}>
         {displayRecords.map((record: any, index) => (
           <CardItem

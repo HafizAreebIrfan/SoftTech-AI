@@ -5,8 +5,8 @@
   justify-content: center;
   padding: 3rem 1.5rem;
   text-align: center;
-  background: var(--widget-card-bg, #121316);
-  border: 1px dashed var(--widget-card-border, #22242a);
+  background: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px dashed var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 16px;
   margin: 1rem 0;
 }
@@ -15,7 +15,7 @@
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--palette-ffffff) / 0.05);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -27,12 +27,12 @@
   margin: 0 0 0.5rem 0;
   font-size: 1rem;
   font-weight: 600;
-  color: var(--app-text-heading, #ffffff);
+  color: var(--app-text-heading, rgb(var(--palette-ffffff)));
 }
 
 .message {
   margin: 0;
   font-size: 0.85rem;
-  color: var(--app-text-body, #8a8d98);
+  color: var(--app-text-body, rgb(var(--palette-8a8d98)));
   max-width: 360px;
 }

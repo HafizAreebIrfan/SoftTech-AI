@@ -1,0 +1,6 @@
+:root { --font-body: 'Poppins', sans-serif; --font-heading: 'Jost', sans-serif; }
+body, p, li, dt, dd, label, button, input, select, textarea { font-family: var(--font-body); }
+p { font-family: var(--font-body) !important; }
+h1, h2, h3, h4, h5, h6, [role="heading"] { font-family: var(--font-heading) !important; }
+h1 *, h2 *, h3 *, h4 *, h5 *, h6 * { font-family: inherit; }
+html, body { margin: 0; padding: 0; }

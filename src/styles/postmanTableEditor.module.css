@@ -29,22 +29,22 @@
 }
 
 .editorTitle {
-  font-family: 'JOST', sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-weight: 700;
   font-size: 18px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--app-text-heading, #e7e4f0);
+  color: var(--app-text-heading, rgb(var(--palette-e7e4f0)));
 }
 
 .editorDesc {
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 14px;
   margin-top: 2px;
   max-width: 576px;
   line-height: 1.4;
   opacity: 0.75;
-  color: var(--app-text-body, #acaab5);
+  color: var(--app-text-body, rgb(var(--palette-acaab5)));
 }
 
 .controlGroup {
@@ -58,7 +58,7 @@
   padding: 6px 12px;
   border-radius: 6px;
   font-size: 13px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   letter-spacing: 0.025em;
   transition: all 0.2s ease;
@@ -80,7 +80,7 @@
   padding: 6px 12px;
   border-radius: 6px;
   font-size: 13px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   letter-spacing: 0.025em;
   transition: all 0.2s ease;
@@ -110,18 +110,18 @@
   width: 100%;
   padding: 12px;
   border-radius: 8px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 14px;
   outline: none;
   transition: all 0.2s ease;
   line-height: 1.5;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--app-card-border, #1e1e38);
-  color: var(--app-text-primary, #e7e4f0);
+  background: rgb(var(--palette-000000) / 0.3);
+  border: 1px solid var(--app-card-border, rgb(var(--palette-1e1e38)));
+  color: var(--app-text-primary, rgb(var(--palette-e7e4f0)));
 }
 
 .jsonTextarea:focus {
-  border-color: rgba(99, 102, 241, 0.5);
+  border-color: rgb(var(--palette-6366f1) / 0.5);
 }
 
 .rawJsonMeta {
@@ -129,8 +129,8 @@
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
-  font-family: 'Poppins', sans-serif;
-  color: var(--app-text-body, #acaab5);
+  font-family: var(--font-body, 'Poppins', sans-serif);
+  color: var(--app-text-body, rgb(var(--palette-acaab5)));
 }
 
 .validateBtn {
@@ -149,9 +149,9 @@
 .tableContainer {
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid var(--app-card-border, #1e1e38);
+  border: 1px solid var(--app-card-border, rgb(var(--palette-1e1e38)));
   transition: all 0.2s ease;
-  background: var(--app-bg, #13121c);
+  background: var(--app-bg, rgb(var(--palette-13121c)));
 }
 
 .tableHeader {
@@ -159,15 +159,15 @@
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 8px;
   padding: 8px 12px;
-  font-family: 'JOST', sans-serif;
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-weight: 700;
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  border-bottom: 1px solid var(--app-card-border, #1e1e38);
+  border-bottom: 1px solid var(--app-card-border, rgb(var(--palette-1e1e38)));
   align-items: center;
-  background: var(--app-bg-secondary, #1f1f2a);
-  color: var(--app-text-body, #acaab5);
+  background: var(--app-bg-secondary, rgb(var(--palette-1f1f2a)));
+  color: var(--app-text-body, rgb(var(--palette-acaab5)));
 }
 
 .tableRows {
@@ -181,7 +181,7 @@
   gap: 8px;
   padding: 6px 12px;
   align-items: center;
-  border-bottom: 1px solid var(--app-card-border, #1e1e38);
+  border-bottom: 1px solid var(--app-card-border, rgb(var(--palette-1e1e38)));
   transition: background-color 0.15s ease;
 }
 
@@ -190,35 +190,35 @@
 }
 
 .tableRow:hover {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: rgb(var(--palette-ffffff) / 0.02);
 }
 
 .cellInput {
   width: 100%;
   padding: 6px 10px;
   border-radius: 4px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 14px;
   outline: none;
   transition: all 0.2s ease;
-  background: rgba(0, 0, 0, 0.2);
-  color: var(--app-text-primary, #e7e4f0);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgb(var(--palette-000000) / 0.2);
+  color: var(--app-text-primary, rgb(var(--palette-e7e4f0)));
+  border: 1px solid rgb(var(--palette-ffffff) / 0.05);
 }
 
 .cellInput:focus {
-  border-color: rgba(99, 102, 241, 0.5);
+  border-color: rgb(var(--palette-6366f1) / 0.5);
 }
 
 .cellInput::placeholder {
-  color: #64748b;
+  color: rgb(var(--palette-64748b));
 }
 
 .cellDynamic {
   width: 100%;
   padding: 4px 8px;
   border-radius: 4px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: -0.025em;
@@ -234,10 +234,10 @@
 
 .cellStatic {
   font-size: 12px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   opacity: 0.7;
   padding-inline: 4px;
-  color: var(--app-text-body, #acaab5);
+  color: var(--app-text-body, rgb(var(--palette-acaab5)));
 }
 
 .cellDelete {
@@ -255,32 +255,32 @@
 }
 
 .btnDelete:hover {
-  background-color: rgba(239, 68, 68, 0.2);
+  background-color: rgb(var(--palette-ef4444) / 0.2);
 }
 
 .tableFooter {
   padding: 6px 12px;
-  border-top: 1px solid var(--app-card-border, #1e1e38);
+  border-top: 1px solid var(--app-card-border, rgb(var(--palette-1e1e38)));
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--app-bg-secondary, #1f1f2a);
+  background: var(--app-bg-secondary, rgb(var(--palette-1f1f2a)));
 }
 
 .btnAddParam {
   padding: 4px 10px;
   border-radius: 4px;
   font-size: 13px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-weight: 600;
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
   gap: 4px;
   cursor: pointer;
-  background: var(--app-bg, #13121c);
-  border: 1px solid var(--app-card-border, #1e1e38);
-  color: var(--app-text-heading, #e7e4f0);
+  background: var(--app-bg, rgb(var(--palette-13121c)));
+  border: 1px solid var(--app-card-border, rgb(var(--palette-1e1e38)));
+  color: var(--app-text-heading, rgb(var(--palette-e7e4f0)));
 }
 
 .btnAddParam:hover {
@@ -289,8 +289,8 @@
 
 .paramCount {
   font-size: 12px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   opacity: 0.7;
-  color: var(--app-text-body, #acaab5);
+  color: var(--app-text-body, rgb(var(--palette-acaab5)));
 }
 

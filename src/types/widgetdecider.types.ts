@@ -4,7 +4,9 @@ export type PresentationLayout =
   | "table"
   | "mapcatalog"
   | "general"
-  | "profile";
+  | "profile"
+  | "work-items"
+  | "documents";
 
 export type PresentationBlockType =
   | "summary"

@@ -1,0 +1,44 @@
+.layout1.layout1 {
+  display: none;
+}
+
+.layout2.layout2 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.text3.text3 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--app-text-heading);
+}
+
+.button4.button4 {
+  border: 1px solid rgb(var(--palette-ef4444) / 0.3);
+}
+
+.button5.button5 {
+  border: 1px solid rgb(var(--palette-2563eb) / 0.3);
+}
+
+.button6.button6 {
+  background: rgb(var(--palette-ef4444) / 0.12);
+}
+
+.button7.button7 {
+  background: rgb(var(--palette-2563eb) / 0.12);
+}
+
+.button8.button8 {
+  color: var(--app-error-badge-text);
+}
+
+.button9.button9 {
+  color: var(--app-brand-blue);
+}
+
+.button10.button10 {
+  cursor: pointer;
+}

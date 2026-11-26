@@ -1,81 +1,74 @@
-import React from "react";
+import { Link } from "@tanstack/react-router";
+import BoltIcon from "../../../assets/icons/BoltIcon";
+import { env } from "../../../infrastructure/config/env";
 import styles from "../../../styles/footer.module.css";
-import { useThemeStore } from "../../../infrastructure/store/themeStore";
-import { HeartIcon } from "../../../assets/icons";
+import { PublicAnchor } from "./PublicAnchor";
 
-const Footer: React.FC = () => {
-  const { colors } = useThemeStore();
-
-  return (
-    <footer className={styles.customFooter}>
-      <div className={styles.footerContainer}>
-        <div className={styles.footerGrid}>
-          {/* Branding column */}
-          <div className={styles.footerBranding}>
-            <div>
-              <div className={styles.footerLogo}>
-                <span className={styles.footerLogoText}>SoftTech AI</span>
-              </div>
-              <p className={styles.footerBrandingDesc}>
-                Build, deploy and manage secure OpenAPI App SDK integrations and Model Context Protocol servers automatically.
-              </p>
-            </div>
-            <div className={styles.footerLegalLinks}>
-              <a href="#" className={styles.footerLegalLink}>Privacy Policy</a>
-              <span>&bull;</span>
-              <a href="#" className={styles.footerLegalLink}>Terms of Service</a>
-            </div>
-          </div>
-
-          {/* Links column 1 */}
-          <div>
-            <h4 className={styles.footerColHeading}>Platform</h4>
-            <ul className={styles.footerLinksList}>
-              <li><a href="#" className={styles.footerLink}>Documentation</a></li>
-              <li><a href="#" className={styles.footerLink}>Widget Catalog</a></li>
-              <li><a href="#" className={styles.footerLink}>OAuth Bridge</a></li>
-              <li><a href="#" className={styles.footerLink}>Release Notes</a></li>
-            </ul>
-          </div>
-
-          {/* Links column 2 */}
-          <div>
-            <h4 className={styles.footerColHeading}>Resources</h4>
-            <ul className={styles.footerLinksList}>
-              <li><a href="#" className={styles.footerLink}>MCP Protocol</a></li>
-              <li><a href="#" className={styles.footerLink}>Developer Portal</a></li>
-              <li><a href="#" className={styles.footerLink}>API Status</a></li>
-              <li><a href="#" className={styles.footerLink}>Community Forum</a></li>
-            </ul>
-          </div>
-
-          {/* Links column 3 */}
-          <div>
-            <h4 className={styles.footerColHeading}>Company</h4>
-            <ul className={styles.footerLinksList}>
-              <li><a href="#" className={styles.footerLink}>About Us</a></li>
-              <li><a href="#" className={styles.footerLink}>Pricing Plans</a></li>
-              <li><a href="#" className={styles.footerLink}>Security Audit</a></li>
-              <li><a href="#" className={styles.footerLink}>Contact Sales</a></li>
-            </ul>
-          </div>
+const Footer = () => (
+  <footer className={styles.footer}>
+    <div className={styles.footerContainer}>
+      <div className={styles.footerGrid}>
+        <div className={styles.brandColumn}>
+          <Link to="/" className={styles.brand}>
+            <span aria-hidden="true">
+              <BoltIcon size={21} />
+            </span>
+            SoftTech AI
+          </Link>
+          <p>
+            Connect your existing APIs to the AI assistants your users work
+            with.
+          </p>
         </div>
-
-        <div className={styles.footerDivider}></div>
-
-        <div className={styles.footerBottomRow}>
-          <div>&copy; 2026 SoftTech AI Corporation. All rights reserved.</div>
-          <div className={styles.footerCreator}>
-            Made with{" "}
-            <span className={styles.footerHeart}>
-              <HeartIcon size={14} color={colors.ButtonGradientOne} />
-            </span>{" "}
-            for the developer ecosystem.
-          </div>
-        </div>
+        <nav aria-label="Product links">
+          <h2>Product</h2>
+          <PublicAnchor hash="features-section">
+            What it does
+          </PublicAnchor>
+          <PublicAnchor hash="scroll-track">
+            How it works
+          </PublicAnchor>
+          <PublicAnchor hash="industry-stack-section">
+            Use cases
+          </PublicAnchor>
+          <PublicAnchor hash="pricing-section">
+            Pricing
+          </PublicAnchor>
+        </nav>
+        <nav aria-label="Workspace links">
+          <h2>Your workspace</h2>
+          <Link to="/signup">Create account</Link>
+          <Link to="/login">Log in</Link>
+          {env.isDev ? (
+            <>
+              <a href="/preview.html" target="_blank" rel="noreferrer">
+                Widget preview
+              </a>
+              <Link to="/checkoutdummy">Checkout preview</Link>
+            </>
+          ) : null}
+        </nav>
+        <nav aria-label="Help links">
+          <h2>Get help</h2>
+          <PublicAnchor hash="faq-section">
+            Common questions
+          </PublicAnchor>
+          <a href={`mailto:${env.supportEmail}`}>Email support</a>
+          <a
+            href="https://modelcontextprotocol.io/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            About MCP
+          </a>
+        </nav>
       </div>
-    </footer>
-  );
-};
+      <div className={styles.footerBottom}>
+        <span>© {new Date().getFullYear()} SoftTech AI.</span>
+        <p>Designed and Developed by SoftTech. Made in Pakistan.</p>
+      </div>
+    </div>
+  </footer>
+);
 
 export default Footer;

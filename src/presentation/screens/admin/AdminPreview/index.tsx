@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useRouter, useRouterState } from "@tanstack/react-router";
+import { useAuthStore } from "../../../../infrastructure/store/authStore";
 import { useThemeStore } from "../../../../hooks/usetheme";
 import s from "../../../../styles/adminlayout.module.css";
 
@@ -10,106 +12,156 @@ import CompaniesTab from "./components/CompaniesTab";
 import CompanyDetailScreen from "./components/CompanyDetailScreen";
 
 type Tab = "dashboard" | "analytics" | "companies";
-type View =
-  | { screen: "tabs" }
-  | { screen: "company-detail"; companyId?: string };
-
-function ensureFonts() {
-  if (typeof document === "undefined") return;
-  const fontId = "admin-dashboard-fonts";
-  if (document.getElementById(fontId)) return;
-
-  const link = document.createElement("link");
-  link.id = fontId;
-  link.rel = "stylesheet";
-  link.href =
-    "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700&family=Inter:wght@400;500;600&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap";
-  document.head.appendChild(link);
-
-  // Inject Material Symbols font-variation-settings once
-  const style = document.createElement("style");
-  style.textContent = `.material-symbols-outlined {
-    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-    font-family: 'Material Symbols Outlined';
-    font-size: inherit;
-    line-height: 1;
-    display: inline-block;
-    vertical-align: middle;
-    user-select: none;
-    flex-shrink: 0;
-  }`;
-  document.head.appendChild(style);
-}
-
-ensureFonts();
-
 const AdminPreview: React.FC = () => {
   useThemeStore();
-
-  const [activeTab, setActiveTab] = useState<Tab>("dashboard");
-  const [view, setView] = useState<View>({ screen: "tabs" });
+  const router = useRouter();
+  const searchString = useRouterState({ select: (state) => state.location.searchStr });
+  const params = new URLSearchParams(searchString);
+  const companyId = params.get("company")?.trim() || null;
+  const requestedTab = params.get("tab");
+  const activeTab: Tab = companyId ? "companies" : requestedTab === "companies" || requestedTab === "analytics" ? requestedTab : "dashboard";
+  const accountId = useAuthStore((state) => state.user?.id ?? "");
+  const role = useAuthStore((state) => state.user?.role ?? "");
+  const authenticated = useAuthStore((state) => state.isAuthenticated);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() => window.matchMedia("(max-width: 860px)").matches);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const mobileNavigationOpen = isMobileViewport && isMobileSidebarOpen;
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 860px)");
+    const handleResize = () => {
+      setIsMobileViewport(media.matches);
+      setIsMobileSidebarOpen(false);
+      if (media.matches && sidebarRef.current?.contains(document.activeElement)) menuButtonRef.current?.focus();
+    };
+    media.addEventListener("change", handleResize);
+    return () => media.removeEventListener("change", handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileNavigationOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setIsMobileSidebarOpen(false);
+        window.requestAnimationFrame(() => menuButtonRef.current?.focus());
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+      const focusableElements = sidebarRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusableElements?.length) return;
+      const firstFocusable = focusableElements[0];
+      const lastFocusable = focusableElements[focusableElements.length - 1];
+      if (!sidebarRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? lastFocusable : firstFocusable).focus();
+      } else if (event.shiftKey && document.activeElement === firstFocusable) {
+        event.preventDefault();
+        lastFocusable.focus();
+      } else if (!event.shiftKey && document.activeElement === lastFocusable) {
+        event.preventDefault();
+        firstFocusable.focus();
+      }
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    const focusFrame = window.requestAnimationFrame(() =>
+      sidebarRef.current?.querySelector<HTMLButtonElement>("button")?.focus(),
+    );
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileNavigationOpen]);
 
   const handleToggleSidebar = () => {
+    if (isMobileViewport) {
+      setIsMobileSidebarOpen((prev) => !prev);
+      return;
+    }
     setIsSidebarCollapsed((prev) => !prev);
   };
 
-  const handleAddCompany = () => {
-    setView({ screen: "company-detail" });
+  const changeLocation = (tab: Tab, selectedCompany?: string) => {
+    const search = new URLSearchParams(searchString);
+    search.set("tab", tab);
+    if (selectedCompany) search.set("company", selectedCompany);
+    else search.delete("company");
+    router.history.push(`${router.state.location.pathname}?${search.toString()}`);
+    if (isMobileSidebarOpen) window.requestAnimationFrame(() => menuButtonRef.current?.focus());
+    setIsMobileSidebarOpen(false);
   };
 
-  const handleViewCompany = (id: string) => {
-    setView({ screen: "company-detail", companyId: id });
-  };
-
-  const handleBackToCompanies = () => {
-    setActiveTab("companies");
-    setView({ screen: "tabs" });
-  };
-
-  const handleTabChange = (tab: Tab) => {
-    setActiveTab(tab);
-    setView({ screen: "tabs" });
-  };
+  const handleViewCompany = (id: string) => changeLocation("companies", id);
+  const handleBackToCompanies = () => changeLocation("companies");
+  const handleTabChange = (tab: Tab) => changeLocation(tab);
 
   return (
     <div className={s.adminShell}>
-      {/* ── Fixed sidebar ── */}
+      <a className={s.skipLink} href="#admin-content" tabIndex={mobileNavigationOpen ? -1 : undefined}>Skip to admin content</a>
+      <button
+        type="button"
+        className={`${s.sidebarOverlay} ${mobileNavigationOpen ? s.sidebarOverlayOpen : ""}`}
+        onClick={() => {
+          setIsMobileSidebarOpen(false);
+          window.requestAnimationFrame(() => menuButtonRef.current?.focus());
+        }}
+        aria-label="Close admin navigation"
+        aria-hidden="true"
+        tabIndex={-1}
+      />
+
       <AdminSidebar
-        activeTab={view.screen === "company-detail" ? "companies" : activeTab}
+        ref={sidebarRef}
+        activeTab={activeTab}
         onTabChange={handleTabChange}
-        isCollapsed={isSidebarCollapsed}
+        isCollapsed={!isMobileViewport && isSidebarCollapsed}
+        isMobileOpen={mobileNavigationOpen}
+        onCloseMobile={() => {
+          setIsMobileSidebarOpen(false);
+          window.requestAnimationFrame(() => menuButtonRef.current?.focus());
+        }}
       />
 
       {/* ── Scrollable main area ── */}
-      <main
+      <div
         className={`${s.mainArea} ${isSidebarCollapsed ? s.mainAreaCollapsed : ""}`}
+        inert={mobileNavigationOpen}
       >
         {/* Sticky top bar */}
         <AdminTopBar
+          ref={menuButtonRef}
           isSidebarCollapsed={isSidebarCollapsed}
+          isMobileViewport={isMobileViewport}
+          isMobileSidebarOpen={mobileNavigationOpen}
           onToggleSidebar={handleToggleSidebar}
         />
 
         {/* Content */}
-        {view.screen === "company-detail" ? (
+        <main id="admin-content" className={s.adminContent} tabIndex={-1}>
+        {companyId ? (
           <CompanyDetailScreen
-            companyId={view.companyId}
+            key={`${accountId}:${role}:${authenticated}:${companyId}`}
+            companyId={companyId}
             onBack={handleBackToCompanies}
           />
         ) : (
-          <>
-            {activeTab === "dashboard" && <DashboardTab />}
+          <React.Fragment key={`${accountId}:${role}:${authenticated}`}>
+            {activeTab === "dashboard" && <DashboardTab onViewCompany={handleViewCompany} />}
             {activeTab === "analytics" && <AnalyticsTab />}
-            {activeTab === "companies" && (
-              <CompaniesTab
-                onAddCompany={handleAddCompany}
-                onViewCompany={handleViewCompany}
-              />
-            )}
-          </>
+            {activeTab === "companies" && <CompaniesTab onViewCompany={handleViewCompany} />}
+          </React.Fragment>
         )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 };

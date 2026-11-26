@@ -1,9 +1,7 @@
 import React, { FC, useRef } from "react";
-import { ThemeColors } from "../../../../../utils/theme/colors";
-import { useThemeStore } from "../../../../../hooks";
+import styles from "../../../../../styles/forgotpassword.module.css";
 
 interface OtpInputGroupProps {
-  colors?: ThemeColors;
   length?: number;
   value: string;
   onChange: (value: string) => void;
@@ -16,7 +14,6 @@ const OtpInputGroup: FC<OtpInputGroupProps> = ({
   onChange,
   hasError,
 }) => {
-  const { isDark } = useThemeStore();
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
   const digits = Array.from({ length }, (_, i) => value[i] || "");
 
@@ -63,30 +60,38 @@ const OtpInputGroup: FC<OtpInputGroupProps> = ({
   };
 
   return (
-    <div className="flex justify-center gap-2 sm:gap-2.5 my-6">
-      {digits.map((digit, index) => (
-        <input
-          key={index}
-          ref={(el) => {
-            inputsRef.current[index] = el;
-          }}
-          className={`w-11 h-13 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-bold rounded-xl border outline-none transition-all ${
-            hasError
-              ? "border-red-500 text-red-500 bg-red-50/10 focus:ring-2 focus:ring-red-500/20"
-              : isDark
-                ? "bg-[#0f1115] border-slate-800 text-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                : "bg-slate-50/50 border-slate-200 text-slate-900 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
-          }`}
-          maxLength={1}
-          inputMode="numeric"
-          type="text"
-          value={digit}
-          onChange={(e) => handleChange(index, e.target.value)}
-          onKeyDown={(e) => handleKeyDown(index, e)}
-          onPaste={handlePaste}
-        />
-      ))}
-    </div>
+    <fieldset
+      className={styles.otpFieldset}
+      aria-describedby={hasError ? "forgot-otp-error" : undefined}
+    >
+      <legend className={styles.srOnly}>Six-digit verification code</legend>
+      <div className={styles.otpGroup}>
+        {digits.map((digit, index) => (
+          <input
+            key={index}
+            ref={(el) => {
+              inputsRef.current[index] = el;
+            }}
+            id={`forgot-otp-${index + 1}`}
+            name={`otp-digit-${index + 1}`}
+            className={`${styles.otpInput} ${
+              hasError ? styles.otpInputError : ""
+            }`}
+            maxLength={1}
+            inputMode="numeric"
+            pattern="[0-9]*"
+            type="text"
+            autoComplete={index === 0 ? "one-time-code" : "off"}
+            aria-label={`Verification code digit ${index + 1} of ${length}`}
+            aria-invalid={hasError || undefined}
+            value={digit}
+            onChange={(e) => handleChange(index, e.target.value)}
+            onKeyDown={(e) => handleKeyDown(index, e)}
+            onPaste={handlePaste}
+          />
+        ))}
+      </div>
+    </fieldset>
   );
 };
 

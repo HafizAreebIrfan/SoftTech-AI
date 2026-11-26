@@ -29,11 +29,17 @@ export interface ApiConnection {
   apiKeyVal?: string;
   apiKey?: string;
   oauthClientSecret?: string;
+  hasApiKey?: boolean;
+  hasBearerToken?: boolean;
+  hasOAuthSecret?: boolean;
+  hasBasicCredentials?: boolean;
   apiQueryParams?: string;
   apiCheckoutTemplate?: string;
   apiAuthHeader?: string;
   oauthTokenUrl?: string;
   oauthClientId?: string;
+  oauthAuthorizationUrl?: string;
+  requiresAuth?: boolean;
   apiHeaders?: string;
   headers?: any[];
   uiConfig?: ToolUiConfig;
@@ -91,5 +97,7 @@ export interface AuthStore {
   setSignupOnboardingDone: (done: boolean) => void;
   setSignupOnboardingStep: (step: number) => void;
   setOnboardingStep: (step: number) => void;
+  completeDashboardStep: (completedStep: 1 | 2 | 3) => Promise<void>;
+  isCompletingDashboardStep: boolean;
   clearAuth: () => void;
 }

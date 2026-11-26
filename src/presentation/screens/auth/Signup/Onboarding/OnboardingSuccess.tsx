@@ -2,6 +2,7 @@ import React, { FC, useEffect, useState, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "motion/react";
 import { useThemeStore } from "../../../../../hooks";
+import { useCssVariables } from "../../../../../hooks/useCssVariables";
 import { useSignupStore } from "../../../../../infrastructure/store/signupStore";
 import { useAuthStore } from "../../../../../infrastructure/store/authStore";
 import {
@@ -24,6 +25,7 @@ import {
   ShieldLockIcon,
   LayoutGridIcon,
   ClipboardIcon,
+  RightArrowIcon,
   XMarkIcon,
 } from "../../../../../assets/icons";
 import styles from "../../../../../styles/onboardingsuccess.module.css";
@@ -512,9 +514,12 @@ const OnboardingSuccess: FC = () => {
   const totalSteps = steps.length;
   const completedSteps = steps.filter((s) => s.status === "completed").length;
   const progressPercent = Math.round((completedSteps / totalSteps) * 100);
+  const progressRef = useCssVariables<HTMLDivElement>({
+    "--onboarding-progress": `${progressPercent}%`,
+  });
 
   return (
-    <div className={styles.provisioningWrapper}>
+    <div className={styles.provisioningWrapper} ref={progressRef}>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -550,10 +555,7 @@ const OnboardingSuccess: FC = () => {
                 </span>
               </div>
               <div className={styles.progressBarTrack}>
-                <div
-                  className={styles.progressBarFill}
-                  style={{ width: `${progressPercent}%` }}
-                />
+                <div className={styles.progressBarFill} />
                 {!errorMessage && (
                   <div className={styles.progressBarIndeterminate} />
                 )}
@@ -597,9 +599,9 @@ const OnboardingSuccess: FC = () => {
                           <SpinnerIcon size={18} color="currentColor" />
                         </div>
                       ) : isCompleted ? (
-                        <CheckIcon size={18} color="#ffffff" />
+                        <CheckIcon size={18} color={colors.TextOverlay} />
                       ) : isFailed ? (
-                        <XMarkIcon size={18} color="#ffffff" />
+                        <XMarkIcon size={18} color={colors.TextOverlay} />
                       ) : (
                         idx + 1
                       )}
@@ -754,7 +756,7 @@ const OnboardingSuccess: FC = () => {
                 className={styles.errorCard}
               >
                 <div className={styles.errorTitle}>
-                  <XMarkIcon size={20} color="#ef4444" />
+                  <XMarkIcon size={20} color={colors.ErrorButtonBg} />
                   <span>Provisioning Pipeline Paused</span>
                 </div>
                 <div className={styles.errorText}>{errorMessage}</div>
@@ -763,7 +765,7 @@ const OnboardingSuccess: FC = () => {
                   onClick={handleRetry}
                   className={styles.retryBtn}
                 >
-                  <RefreshIcon size={16} color="#ffffff" />
+                  <RefreshIcon size={16} color={colors.TextOverlay} />
                   <span>Retry AI Analysis & Resume Setup</span>
                 </button>
               </motion.div>
@@ -777,7 +779,7 @@ const OnboardingSuccess: FC = () => {
             className={styles.successWrapper}
           >
             <div className={styles.successIconContainer}>
-              <CheckIcon size={36} color="#ffffff" />
+              <CheckIcon size={36} color={colors.TextOverlay} />
             </div>
 
             <h2 className={styles.successTitle}>
@@ -879,7 +881,7 @@ const OnboardingSuccess: FC = () => {
                   className={`${styles.copyBtn} ${copiedField === "sseUrl" ? styles.copyBtnCopied : ""}`}
                 >
                   {copiedField === "sseUrl" ? (
-                    <CheckIcon size={13} color="#ffffff" />
+                    <CheckIcon size={13} color={colors.TextOverlay} />
                   ) : (
                     <ClipboardIcon size={13} color="currentColor" />
                   )}
@@ -923,7 +925,7 @@ const OnboardingSuccess: FC = () => {
                           className={`${styles.copyBtn} ${copiedField === "authUrl" ? styles.copyBtnCopied : ""}`}
                         >
                           {copiedField === "authUrl" ? (
-                            <CheckIcon size={13} color="#ffffff" />
+                            <CheckIcon size={13} color={colors.TextOverlay} />
                           ) : (
                             <ClipboardIcon size={13} color="currentColor" />
                           )}
@@ -956,7 +958,7 @@ const OnboardingSuccess: FC = () => {
                           className={`${styles.copyBtn} ${copiedField === "tokenUrl" ? styles.copyBtnCopied : ""}`}
                         >
                           {copiedField === "tokenUrl" ? (
-                            <CheckIcon size={13} color="#ffffff" />
+                            <CheckIcon size={13} color={colors.TextOverlay} />
                           ) : (
                             <ClipboardIcon size={13} color="currentColor" />
                           )}
@@ -1002,8 +1004,9 @@ const OnboardingSuccess: FC = () => {
                 onClick={handleLaunchDashboard}
                 className={styles.launchDashboardBtn}
               >
-                <RocketIcon size={18} color="#ffffff" />
-                <span>Continue to Onboarding Dashboard →</span>
+                <RocketIcon size={18} color={colors.TextOverlay} />
+                <span>Continue to Onboarding Dashboard</span>
+                <RightArrowIcon size={16} color="currentColor" />
               </button>
             </div>
           </motion.div>

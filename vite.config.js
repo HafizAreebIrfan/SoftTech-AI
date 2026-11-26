@@ -5,6 +5,9 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  server: {
+    allowedHosts: ["scone-hatchling-relenting.ngrok-free.dev"],
+  },
   build: {
     rollupOptions: {
       input: {

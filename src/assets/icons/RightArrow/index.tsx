@@ -1,8 +1,8 @@
 import React, { FC } from "react";
 import { IconProps } from "../../../types/icontypes";
 
-const RightArrowIcon: FC<IconProps> = ({ size, color }) => {
-    return <svg
+const RightArrowIcon: FC<IconProps> = ({ size = 18, color = "currentColor", focused: _focused, ...svgProps }) => {
+    return <svg aria-hidden={svgProps["aria-label"] ? undefined : true} focusable="false" {...svgProps}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
         height={size}

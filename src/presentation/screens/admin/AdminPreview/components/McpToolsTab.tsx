@@ -1,3 +1,6 @@
+import { SlidersIcon } from "../../../../../assets/icons";
+import indicators from "../../../../../styles/adminIndicators.module.css";
+import viewStyles from "../../../../../styles/McpToolsTab.presentation.module.css";
 import React from "react";
 import styles from "../../../../../styles/adminpreview.module.css";
 import { useThemeStore } from "../../../../../hooks/usetheme";
@@ -22,8 +25,8 @@ const McpToolsTab: React.FC<McpToolsTabProps> = ({
     <>
       <div className={styles.sectionCard}>
         <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>🛠️ Model Context Protocol (MCP) Tool Specifications</h2>
-          <p style={{ fontSize: "0.85rem", color: colors.TextSecondary }}>
+          <h2 className={styles.cardTitle}><SlidersIcon size={18} /> Model Context Protocol (MCP) Tool Specifications</h2>
+          <p className={viewStyles.paragraph1} >
             AI Agents will call these tools to interact with your registered company APIs dynamically.
           </p>
         </div>
@@ -32,12 +35,8 @@ const McpToolsTab: React.FC<McpToolsTabProps> = ({
         <div className={styles.formGroup}>
           <input
             type="text"
-            className={styles.formInput}
-            style={{
-              backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-              borderColor: colors.CardBorder,
-              color: colors.TextPrimary
-            }}
+            className={[styles.formInput, viewStyles.text4, (isDark ? viewStyles.surface2 : viewStyles.surface3)].filter(Boolean).join(" ")}
+
             placeholder="Search Tool Name or Schema descriptions..."
             value={toolSearchQuery}
             onChange={(e) => setToolSearchQuery(e.target.value)}
@@ -45,35 +44,27 @@ const McpToolsTab: React.FC<McpToolsTabProps> = ({
         </div>
 
         {/* Tools list */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+        <div className={viewStyles.layout5} >
           {filteredTools.map(tool => (
             <div
-              className={styles.sectionCard}
-              style={{
-                background: "rgba(255, 255, 255, 0.005)",
-                borderColor: colors.CardBorder
-              }}
+              className={[styles.sectionCard, viewStyles.surface6].filter(Boolean).join(" ")}
+
               key={tool.id}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div className={viewStyles.layout7} >
                 <div>
                   <span
-                    style={{
-                      fontSize: "1.1rem",
-                      fontFamily: "monospace",
-                      fontWeight: "700",
-                      color: colors.TextGradientTwo
-                    }}
+                    className={viewStyles.text8}
                   >
                     {tool.name}
                   </span>
-                  <p style={{ fontSize: "0.875rem", margin: "0.25rem 0", color: colors.TextSecondary }}>
+                  <p className={viewStyles.paragraph9} >
                     {tool.desc}
                   </p>
                 </div>
 
                 {/* Toggle Tool Switch */}
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.5rem" }}>
+                <div className={viewStyles.layout10} >
                   <label className={styles.toggleContainer}>
                     <input
                       type="checkbox"
@@ -84,11 +75,7 @@ const McpToolsTab: React.FC<McpToolsTabProps> = ({
                     <span className={styles.toggleSlider} />
                   </label>
                   <span
-                    style={{
-                      fontSize: "0.75rem",
-                      color: tool.enabled ? colors.BrandEmerald : colors.TextSecondary,
-                      fontWeight: "600"
-                    }}
+                    className={[viewStyles.element13, (tool.enabled ? viewStyles.text11 : viewStyles.text12)].filter(Boolean).join(" ")}
                   >
                     {tool.enabled ? "Enabled" : "Disabled"}
                   </span>
@@ -97,41 +84,24 @@ const McpToolsTab: React.FC<McpToolsTabProps> = ({
 
               {/* Input Schema Parameters */}
               <div
-                style={{
-                  backgroundColor: isDark ? "rgba(0, 0, 0, 0.15)" : "rgba(0, 0, 0, 0.03)",
-                  borderRadius: "8px",
-                  padding: "0.75rem 1rem",
-                  border: `1px solid ${colors.CardBorder}`
-                }}
+                className={[viewStyles.element16, (isDark ? viewStyles.surface14 : viewStyles.surface15)].filter(Boolean).join(" ")}
               >
                 <span
-                  style={{
-                    fontSize: "0.8rem",
-                    fontWeight: "700",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.05em",
-                    color: colors.TextSecondary
-                  }}
+                  className={viewStyles.text17}
                 >
                   Input Argument Schema
                 </span>
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginTop: "0.5rem" }}>
+                <div className={viewStyles.layout18} >
                   {tool.params.map(param => (
                     <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        borderBottom: `1px dashed ${isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.06)"}`,
-                        paddingBottom: "0.25rem",
-                        fontSize: "0.8rem"
-                      }}
+                      className={`${viewStyles.layout19} ${indicators.dashedBottom}`}
                       key={param.name}
                     >
-                      <span style={{ fontFamily: "monospace", color: colors.TextPrimary }}>
+                      <span className={viewStyles.text20} >
                         {param.name}
-                        {param.required && <span style={{ color: colors.WarningText }}> *</span>}
+                        {param.required && <span className={viewStyles.text21} > *</span>}
                       </span>
-                      <span style={{ color: colors.TextSecondary }}>
+                      <span className={viewStyles.text22} >
                         ({param.type}) - {param.desc}
                       </span>
                     </div>

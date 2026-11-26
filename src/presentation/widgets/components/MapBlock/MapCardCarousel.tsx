@@ -1,6 +1,8 @@
 import React, { useRef, useEffect } from "react";
 import styles from "../../../../styles/mapblock.module.css";
 import { MapCardItem } from "./MapCardItem";
+import LeftArrowIcon from "../../../../assets/icons/LeftArrow";
+import RightArrowIcon from "../../../../assets/icons/RightArrow";
 
 interface MapCardCarouselProps {
   records: Array<Record<string, any>>;
@@ -75,7 +77,7 @@ export const MapCardCarousel: React.FC<MapCardCarouselProps> = ({
           onClick={handlePrev}
           aria-label="Previous card"
         >
-          ‹
+          <LeftArrowIcon size={18} />
         </button>
       )}
 
@@ -107,7 +109,7 @@ export const MapCardCarousel: React.FC<MapCardCarouselProps> = ({
           onClick={handleNext}
           aria-label="Next card"
         >
-          ›
+          <RightArrowIcon size={18} />
         </button>
       )}
     </div>

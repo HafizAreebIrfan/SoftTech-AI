@@ -43,7 +43,7 @@
   background: radial-gradient(
     circle,
     var(--app-btn-grad-1) 0%,
-    rgba(99, 102, 241, 0) 70%
+    rgb(var(--palette-6366f1) / 0) 70%
   );
   top: 10%;
   left: 5%;
@@ -56,7 +56,7 @@
   background: radial-gradient(
     circle,
     var(--app-text-grad-2) 0%,
-    rgba(236, 72, 153, 0) 70%
+    rgb(var(--palette-ec4899) / 0) 70%
   );
   bottom: 5%;
   right: 8%;
@@ -69,7 +69,7 @@
   background: radial-gradient(
     circle,
     var(--app-brand-emerald) 0%,
-    rgba(16, 185, 129, 0) 70%
+    rgb(var(--palette-10b981) / 0) 70%
   );
   top: 35%;
   right: 30%;
@@ -185,22 +185,22 @@
 }
 
 .sidebarBtn:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--palette-ffffff) / 0.03);
   color: var(--app-text-primary);
 }
 
 .activeSidebarBtn {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--palette-ffffff) / 0.05);
   border-color: var(--app-card-border);
   color: var(--app-text-primary);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 12px rgb(var(--palette-000000) / 0.1);
 }
 
 /* Main Display Area */
 .contentArea {
   flex: 1;
   min-width: 0;
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--palette-ffffff) / 0.02);
   border: 1px solid var(--app-card-border);
   padding: 1.75rem;
   border-radius: 16px;
@@ -214,7 +214,7 @@
 
 /* Cards & Sections */
 .sectionCard {
-  background: rgba(255, 255, 255, 0.01);
+  background: rgb(var(--palette-ffffff) / 0.01);
   border: 1px solid var(--app-card-border);
   border-radius: 12px;
   padding: 1.5rem;
@@ -288,7 +288,7 @@
 }
 
 .formInput {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--palette-ffffff) / 0.03);
   border: 1px solid var(--app-card-border);
   color: var(--app-text-primary);
   padding: 0.625rem 0.875rem;
@@ -350,7 +350,7 @@
 }
 
 .customTable tr:hover {
-  background: rgba(255, 255, 255, 0.01);
+  background: rgb(var(--palette-ffffff) / 0.01);
 }
 
 /* Badges & Status Indicators */
@@ -367,39 +367,39 @@
 }
 
 .badgeGet {
-  background: rgba(59, 130, 246, 0.15);
-  color: #3b82f6;
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  background: rgb(var(--palette-3b82f6) / 0.15);
+  color: rgb(var(--palette-3b82f6));
+  border: 1px solid rgb(var(--palette-3b82f6) / 0.3);
 }
 
 .badgePost {
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgb(var(--palette-10b981) / 0.15);
+  color: rgb(var(--palette-10b981));
+  border: 1px solid rgb(var(--palette-10b981) / 0.3);
 }
 
 .badgePut {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: rgb(var(--palette-f59e0b) / 0.15);
+  color: rgb(var(--palette-f59e0b));
+  border: 1px solid rgb(var(--palette-f59e0b) / 0.3);
 }
 
 .badgeDelete {
-  background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: rgb(var(--palette-ef4444) / 0.15);
+  color: rgb(var(--palette-ef4444));
+  border: 1px solid rgb(var(--palette-ef4444) / 0.3);
 }
 
 .badgeActive {
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgb(var(--palette-10b981) / 0.15);
+  color: rgb(var(--palette-10b981));
+  border: 1px solid rgb(var(--palette-10b981) / 0.3);
 }
 
 .badgeTesting {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: rgb(var(--palette-f59e0b) / 0.15);
+  color: rgb(var(--palette-f59e0b));
+  border: 1px solid rgb(var(--palette-f59e0b) / 0.3);
 }
 
 .statusDot {
@@ -411,13 +411,13 @@
 }
 
 .statusDotActive {
-  background-color: #10b981;
-  box-shadow: 0 0 8px #10b981;
+  background-color: rgb(var(--palette-10b981));
+  box-shadow: 0 0 8px rgb(var(--palette-10b981));
 }
 
 .statusDotTesting {
-  background-color: #f59e0b;
-  box-shadow: 0 0 8px #f59e0b;
+  background-color: rgb(var(--palette-f59e0b));
+  box-shadow: 0 0 8px rgb(var(--palette-f59e0b));
 }
 
 /* Toggle Switch */
@@ -440,7 +440,7 @@
   display: inline-block;
   width: 44px;
   height: 22px;
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: rgb(var(--palette-ffffff) / 0.1);
   border: 1px solid var(--app-card-border);
   border-radius: 34px;
   transition: all 0.3s ease;
@@ -460,29 +460,29 @@
 
 .toggleInput:checked + .toggleSlider {
   background-color: var(--app-brand-emerald);
-  border-color: rgba(16, 185, 129, 0.4);
+  border-color: rgb(var(--palette-10b981) / 0.4);
 }
 
 .toggleInput:checked + .toggleSlider::before {
   transform: translateX(22px);
-  background-color: #fff;
+  background-color: rgb(var(--palette-ffffff));
 }
 
 /* Terminal & Logs */
 .terminalContainer {
-  background: #0d0e15;
-  border: 1px solid #1e2030;
+  background: rgb(var(--palette-0d0e15));
+  border: 1px solid rgb(var(--palette-1e2030));
   border-radius: 10px;
   padding: 1.25rem;
   font-family: "Courier New", Courier, monospace;
   font-size: 0.85rem;
-  color: #c5c9db;
+  color: rgb(var(--palette-c5c9db));
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   max-height: 250px;
   overflow-y: auto;
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 2px 8px rgb(var(--palette-000000) / 0.5);
 }
 
 .terminalLog {
@@ -491,24 +491,24 @@
 }
 
 .terminalTime {
-  color: #565f89;
+  color: rgb(var(--palette-565f89));
   margin-right: 0.5rem;
 }
 
 .terminalInfo {
-  color: #7aa2f7;
+  color: rgb(var(--palette-7aa2f7));
 }
 
 .terminalSuccess {
-  color: #9ece6a;
+  color: rgb(var(--palette-9ece6a));
 }
 
 .terminalWarning {
-  color: #e0af68;
+  color: rgb(var(--palette-e0af68));
 }
 
 .terminalCommand {
-  color: #bb9af7;
+  color: rgb(var(--palette-bb9af7));
   font-weight: 700;
 }
 
@@ -533,7 +533,7 @@
 }
 
 .metricCard {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--palette-ffffff) / 0.02);
   border: 1px solid var(--app-card-border);
   padding: 1.25rem;
   border-radius: 12px;
@@ -562,13 +562,13 @@
   gap: 1rem;
   padding: 1rem;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.01);
+  background: rgb(var(--palette-ffffff) / 0.01);
   border: 1px solid var(--app-card-border);
   transition: all 0.2s ease;
 }
 
 .stepItem:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--palette-ffffff) / 0.02);
   border-color: var(--app-card-active-border);
 }
 
@@ -618,7 +618,7 @@
 }
 
 .planCard {
-  background: rgba(255, 255, 255, 0.01);
+  background: rgb(var(--palette-ffffff) / 0.01);
   border: 1px solid var(--app-card-border);
   border-radius: 16px;
   padding: 1.75rem;
@@ -630,9 +630,9 @@
 }
 
 .planCardActive {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--palette-ffffff) / 0.02);
   border-color: var(--app-text-primary);
-  box-shadow: 0 10px 30px -10px rgba(255, 255, 255, 0.15);
+  box-shadow: 0 10px 30px -10px rgb(var(--palette-ffffff) / 0.15);
 }
 
 .planRibbon {
@@ -640,7 +640,7 @@
   top: 12px;
   right: 12px;
   background: var(--app-brand-emerald);
-  color: #fff;
+  color: rgb(var(--palette-ffffff));
   font-size: 0.7rem;
   font-weight: 800;
   padding: 0.2rem 0.5rem;
@@ -695,7 +695,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgb(var(--palette-000000) / 0.8);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
@@ -714,7 +714,7 @@
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 20px 40px rgb(var(--palette-000000) / 0.5);
   animation: modalEnter 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

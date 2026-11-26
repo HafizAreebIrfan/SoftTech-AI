@@ -1,0 +1,262 @@
+.surface1.surface1 {
+  background-color: var(--app-text-highlighted-heading);
+}
+
+.surface2.surface2 {
+  background-color: var(--app-btn-grad-1);
+}
+
+.surface3.surface3 {
+  background-color: var(--app-header-item-active);
+}
+
+.surface4.surface4 {
+  background-color: var(--app-rating-icon);
+}
+
+.surface5.surface5 {
+  background-color: var(--app-text-grad-3);
+}
+
+.surface6.surface6 {
+  background-color: var(--app-text-grad-2);
+}
+
+.surface7.surface7 {
+  background-color: var(--app-text-grad-1);
+}
+
+.surface8.surface8 {
+  background-color: var(--app-auth-icon);
+}
+
+.surface9.surface9 {
+  background-color: var(--app-text-highlighted-heading);
+}
+
+.surface10.surface10 {
+  background-color: var(--app-btn-grad-1);
+}
+
+.surface11.surface11 {
+  background-color: var(--app-header-item-active);
+}
+
+.surface12.surface12 {
+  background-color: var(--app-rating-icon);
+}
+
+.surface13.surface13 {
+  background-color: var(--app-text-grad-3);
+}
+
+.surface14.surface14 {
+  background-color: var(--app-text-grad-2);
+}
+
+.surface15.surface15 {
+  background-color: var(--app-text-grad-1);
+}
+
+.surface16.surface16 {
+  background-color: var(--app-auth-icon);
+}
+
+.element17.element17 {
+  margin-top: 1rem;
+}
+
+.element18.element18 {
+  opacity: 0.6;
+}
+
+.element19.element19 {
+  margin-top: 1rem;
+}
+
+.element20.element20 {
+  align-items: baseline;
+}
+
+.element21.element21 {
+  font-size: 1.75rem;
+  font-weight: 900;
+}
+
+.text22.text22 {
+  color: var(--app-success-badge-text);
+  font-size: 0.625rem;
+  font-weight: 700;
+}
+
+.layout23.layout23 {
+  font-size: 0.625rem;
+  display: block;
+}
+
+.layout24.layout24 {
+  display: flex;
+  gap: 0.25rem;
+  align-items: end;
+  height: 3.5rem;
+  margin-top: 0.5rem;
+}
+
+.surface25.surface25 {
+  height: 30%;
+  width: 100%;
+  background-color: var(--app-bg-grad-2);
+  border-radius: 2px;
+}
+
+.surface26.surface26 {
+  height: 45%;
+  width: 100%;
+  background-color: var(--app-brand-fuchsia);
+  border-radius: 2px;
+}
+
+.surface27.surface27 {
+  height: 60%;
+  width: 100%;
+  background-color: var(--app-brand-emerald);
+  border-radius: 2px;
+}
+
+.surface28.surface28 {
+  height: 80%;
+  width: 100%;
+  background-color: var(--app-brand-indigo);
+  border-radius: 2px;
+}
+
+.surface29.surface29 {
+  height: 100%;
+  width: 100%;
+  background-color: var(--app-brand-indigo-hover);
+  border-radius: 2px;
+}
+
+.element30.element30 {
+  margin-top: 1rem;
+}
+
+.layout31.layout31 {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.heading32.heading32 {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--app-text-heading);
+}
+
+.element33.element33 {
+  font-size: 0.625rem;
+}
+
+.element34.element34 {
+  margin-top: 1rem;
+}
+
+.layout35.layout35 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.text36.text36 {
+  font-size: 1.125rem;
+  font-weight: 900;
+  color: var(--app-text-heading);
+}
+
+.layout37.layout37 {
+  font-size: 0.5625rem;
+  display: block;
+}
+
+.text38.text38 {
+  color: var(--app-success-badge-text);
+  font-size: 0.5625rem;
+  font-weight: 700;
+}
+
+.element39.element39 {
+  font-size: 0.5rem;
+}
+
+.element40.element40 {
+  text-align: right;
+}
+
+.text41.text41 {
+  font-size: 1.125rem;
+  font-weight: 900;
+  color: var(--app-text-heading);
+}
+
+.layout42.layout42 {
+  font-size: 0.5625rem;
+  display: block;
+}
+
+.text43.text43 {
+  color: var(--app-text-body);
+}
+
+.text44.text44 {
+  color: var(--app-text-heading);
+  font-weight: 700;
+}
+
+.layout45.layout45 {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.button46.button46 {
+  width: 50%;
+  background-color: var(--app-btn-overlay-secondary);
+  border: 1px solid var(--app-border);
+  color: var(--app-text-heading);
+}
+
+.button47.button47 {
+  width: 50%;
+  background-color: var(--app-btn-grad-2);
+  border: 1px solid var(--app-border);
+  color: var(--app-text-overlay);
+}
+
+.heading48.heading48 {
+  margin-top: 0.5rem;
+}
+
+.heading49.heading49 {
+  margin-top: 0;
+}
+
+.element50.element50 {
+  font-size: 2.25rem;
+}
+
+.layout51.layout51 {
+  display: block;
+  text-decoration: none;
+  text-align: center;
+}
+
+.text52.text52 {
+  color: var(--app-text-highlighted-heading);
+}
+
+.element53.element53 {
+  max-height: 300px;
+}
+
+.element54.element54 {
+  max-height: 0px;
+}

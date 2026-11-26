@@ -1,0 +1,28 @@
+:root {
+  --public-content-width: 1160px;
+  --public-gutter: clamp(22px, 4.4vw, 64px);
+  --brand-panel-radius: 40px;
+  --brand-panel-inset: 16px;
+  --auth-banner-width: 440px;
+  --auth-form-width: 440px;
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --brand-panel-inset: 24px;
+    --auth-banner-width: 500px;
+  }
+}
+
+@media (min-width: 1536px) {
+  :root {
+    --auth-banner-width: 540px;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --public-gutter: 22px;
+    --brand-panel-radius: 24px;
+  }
+}

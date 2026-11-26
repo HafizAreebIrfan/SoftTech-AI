@@ -6,6 +6,7 @@ import {
 } from "../../../../interfaces/mcp/widgetdecider.interface";
 import { capOn } from "../AudienceHelper";
 import { extractCoordinates } from "../geoHelper";
+import { inferRecordKind } from "../../../../domain/widgets/recordSemantics";
 
 export const buildPresentationPlan = ({
   fields,
@@ -17,8 +18,14 @@ export const buildPresentationPlan = ({
   mapEnabled,
 }: BuildPresentationPlanOptions): PresentationPlan => {
   const purpose = collection?.purpose;
+  const kinds = records.map((record) => inferRecordKind(record, fields));
+  const semanticKind = kinds.length > 0 && kinds.every((kind) => kind === kinds[0]) ? kinds[0] : null;
 
-  let explicitLayout = (collection?.layout || "auto").toLowerCase();
+  let explicitLayout = semanticKind === "work-item" || purpose === "work-item"
+    ? "work-items"
+    : semanticKind === "document" || purpose === "document"
+      ? "documents"
+      : (collection?.layout || "auto").toLowerCase();
 
   // If map is not enabled, strictly prevent mapcatalog from rendering and fallback to catalog
   if (explicitLayout === "mapcatalog" && mapEnabled !== true) {
@@ -27,38 +34,42 @@ export const buildPresentationPlan = ({
 
   // Purpose-based routing: when the backend declares a purpose, it takes
   // precedence over auto-detection.
-  if (purpose === "profile") {
-    explicitLayout = "profile";
-  } else if (purpose === "utility" || purpose === "action") {
-    explicitLayout = "general";
-  } else if (purpose === "location") {
-    const hasCoordinates =
-      records.length > 0 &&
-      records.some(
-        (r, idx) => extractCoordinates(r as Record<string, any>, idx) !== null,
-      );
-    if (hasCoordinates && mapEnabled === true) {
-      explicitLayout = "mapcatalog";
-    } else if (records.length === 1) {
+  if (explicitLayout !== "work-items" && explicitLayout !== "documents") {
+    if (purpose === "analytics") {
+      explicitLayout = "dashboard";
+    } else if (purpose === "profile") {
+      explicitLayout = "profile";
+    } else if (purpose === "utility" || purpose === "action") {
       explicitLayout = "general";
-    } else {
-      explicitLayout = "catalog";
-    }
-  } else if (explicitLayout === "auto") {
-    const hasCoordinates =
-      records.length > 0 &&
-      records.some(
-        (r, idx) => extractCoordinates(r as Record<string, any>, idx) !== null,
-      );
+    } else if (purpose === "location") {
+      const hasCoordinates =
+        records.length > 0 &&
+        records.some(
+          (r, idx) => extractCoordinates(r as Record<string, any>, idx) !== null,
+        );
+      if (hasCoordinates && mapEnabled === true) {
+        explicitLayout = "mapcatalog";
+      } else if (records.length === 1) {
+        explicitLayout = "general";
+      } else {
+        explicitLayout = "catalog";
+      }
+    } else if (explicitLayout === "auto") {
+      const hasCoordinates =
+        records.length > 0 &&
+        records.some(
+          (r, idx) => extractCoordinates(r as Record<string, any>, idx) !== null,
+        );
 
-    if (hasCoordinates && mapEnabled === true) {
-      explicitLayout = "mapcatalog";
-    } else if (records.length === 1) {
-      explicitLayout = "general";
-    } else if (audience === "admin") {
-      explicitLayout = "table";
-    } else {
-      explicitLayout = "catalog";
+      if (hasCoordinates && mapEnabled === true) {
+        explicitLayout = "mapcatalog";
+      } else if (records.length === 1) {
+        explicitLayout = "general";
+      } else if (audience === "admin") {
+        explicitLayout = "table";
+      } else {
+        explicitLayout = "catalog";
+      }
     }
   }
 
@@ -89,7 +100,7 @@ export const buildPresentationPlan = ({
 
   let finalLayout: PresentationLayout = "general";
   if (
-    ["catalog", "mapcatalog", "table", "dashboard", "general", "profile"].includes(
+    ["catalog", "mapcatalog", "table", "dashboard", "general", "profile", "work-items", "documents"].includes(
       explicitLayout,
     )
   ) {

@@ -1,0 +1,351 @@
+.paragraph1.paragraph1 {
+  font-size: 0.85rem;
+  color: var(--app-text-secondary);
+}
+
+.layout2.layout2 {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.text3.text3 {
+  color: var(--app-text-secondary);
+}
+
+.surface4.surface4 {
+  background-color: rgb(var(--palette-ffffff) / 0.03);
+}
+
+.surface5.surface5 {
+  background-color: rgb(var(--palette-000000) / 0.02);
+}
+
+.text6.text6 {
+  border-color: var(--app-card-border);
+  color: var(--app-text-primary);
+}
+
+.surface7.surface7 {
+  background: rgb(var(--palette-ffffff) / 0.01);
+}
+
+.surface8.surface8 {
+  background: rgb(var(--palette-000000) / 0.01);
+}
+
+.text9.text9 {
+  text-align: center;
+  padding: 3rem;
+  border: 1px solid var(--app-card-border);
+  border-radius: 8px;
+  color: var(--app-text-secondary);
+}
+
+.layout10.layout10 {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.surface11.surface11 {
+  background: rgb(var(--palette-ffffff) / 0.02);
+  border: 1px solid var(--app-card-border);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.heading12.heading12 {
+  font-weight: 700;
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--app-text-grad-2);
+}
+
+.paragraph13.paragraph13 {
+  font-size: 0.825rem;
+  color: var(--app-text-secondary);
+  margin-top: 0.25rem;
+}
+
+.layout14.layout14 {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.heading15.heading15 {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--app-text-secondary);
+}
+
+.text16.text16 {
+  color: var(--app-text-secondary);
+}
+
+.text17.text17 {
+  color: var(--app-warning-text);
+}
+
+.text18.text18 {
+  font-size: 0.75rem;
+  font-weight: normal;
+  color: var(--app-text-secondary);
+  margin-left: 0.5rem;
+}
+
+.surface19.surface19 {
+  background-color: rgb(var(--palette-ffffff) / 0.03);
+}
+
+.surface20.surface20 {
+  background-color: rgb(var(--palette-000000) / 0.02);
+}
+
+.text21.text21 {
+  border-color: var(--app-card-border);
+  color: var(--app-text-primary);
+}
+
+.button22.button22 {
+  width: 100%;
+  height: 42px;
+  background-color: var(--app-text-primary);
+  color: var(--app-bg);
+}
+
+.layout23.layout23 {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.heading24.heading24 {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--app-text-secondary);
+}
+
+.surface25.surface25 {
+  background: rgb(var(--palette-ffffff) / 0.02);
+  border-color: var(--app-card-border);
+}
+
+.text26.text26 {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--app-text-secondary);
+  letter-spacing: 0.05em;
+}
+
+.layout27.layout27 {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.layout28.layout28 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.heading29.heading29 {
+  font-weight: 800;
+  color: var(--app-text-primary);
+}
+
+.text30.text30 {
+  font-size: 0.8rem;
+  color: var(--app-text-secondary);
+}
+
+.layout31.layout31 {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.element32.element32 {
+  flex: 1;
+}
+
+.text33.text33 {
+  font-size: 0.75rem;
+  color: var(--app-text-secondary);
+}
+
+.text34.text34 {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--app-brand-emerald);
+}
+
+.element35.element35 {
+  flex: 1;
+  border-left: 1px solid var(--app-card-border);
+  padding-left: 1.5rem;
+}
+
+.text36.text36 {
+  font-size: 0.75rem;
+  color: var(--app-text-secondary);
+}
+
+.text37.text37 {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--app-text-primary);
+}
+
+.surface38.surface38 {
+  background-color: rgb(var(--palette-ffffff) / 0.05);
+}
+
+.surface39.surface39 {
+  background-color: rgb(var(--palette-000000) / 0.05);
+}
+
+.element40.element40 {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.surface41.surface41 {
+  height: 100%;
+  background-color: var(--app-brand-emerald);
+  box-shadow: 0 0 10px var(--app-brand-emerald);
+}
+
+.text42.text42 {
+  font-size: 0.7rem;
+  color: var(--app-text-secondary);
+  text-align: right;
+}
+
+.layout43.layout43 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  background: rgb(var(--palette-000000) / 0.1);
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--app-card-border);
+}
+
+.layout44.layout44 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.5rem;
+}
+
+.text45.text45 {
+  font-size: 0.85rem;
+  color: var(--app-text-secondary);
+}
+
+.layout46.layout46 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.text47.text47 {
+  color: var(--app-text-secondary);
+}
+
+.text48.text48 {
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 700;
+  color: var(--app-text-primary);
+}
+
+.layout49.layout49 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.text50.text50 {
+  color: var(--app-text-secondary);
+}
+
+.text51.text51 {
+  color: var(--app-text-primary);
+}
+
+.layout52.layout52 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.text53.text53 {
+  color: var(--app-text-secondary);
+}
+
+.text54.text54 {
+  color: var(--app-text-primary);
+  opacity: 0.8;
+}
+
+.layout55.layout55 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  padding-top: 0.5rem;
+}
+
+.text56.text56 {
+  font-weight: 700;
+  color: var(--app-text-primary);
+}
+
+.text57.text57 {
+  color: var(--app-brand-emerald);
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+
+.text58.text58 {
+  font-size: 0.75rem;
+  color: var(--app-text-secondary);
+  margin-top: 0.25rem;
+  text-align: center;
+}
+
+.element59.element59 {
+  margin-top: 1rem;
+}
+
+.element60.element60 {
+  font-size: 0.8rem;
+}
+
+.text61.text61 {
+  color: var(--app-text-secondary);
+}
+
+.text62.text62 {
+  color: var(--app-text-secondary);
+}
+
+.element63.element63 {
+  border-bottom-color: var(--app-card-border);
+}
+
+.text64.text64 {
+  font-weight: 700;
+  color: var(--app-text-grad-2);
+}
+
+.text65.text65 {
+  color: var(--app-text-primary);
+}

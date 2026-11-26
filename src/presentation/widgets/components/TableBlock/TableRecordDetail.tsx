@@ -6,6 +6,13 @@ import { renderDate } from "../../helper/RenderDate";
 import { getFieldValue } from "../../../../utils/schema/getValue";
 import type { FieldSchema, WidgetAction } from "../../../../domain/entities/GenericWidget";
 import styles from "../../../../styles/tableblock.module.css";
+import LeftArrowIcon from "../../../../assets/icons/LeftArrow";
+import RefreshIcon from "../../../../assets/icons/RefreshIcon";
+import SparklesIcon from "../../../../assets/icons/SparklesIcon";
+import EmailIcon from "../../../../assets/icons/EmailIcon";
+import TrashIcon from "../../../../assets/icons/TrashIcon";
+import BoltIcon from "../../../../assets/icons/BoltIcon";
+import { PencilIcon } from "../../../../assets/icons/WorkspaceIcons";
 
 interface TableRecordDetailProps {
   record: Record<string, any>;
@@ -139,7 +146,7 @@ export const TableRecordDetail: React.FC<TableRecordDetailProps> = ({
             className={styles.backIconBtn}
             aria-label="Back to table"
           >
-            ←
+            <LeftArrowIcon size={18} />
           </button>
           <div>
             <h2 className={styles.detailHeaderTitle}>{title}</h2>
@@ -156,7 +163,7 @@ export const TableRecordDetail: React.FC<TableRecordDetailProps> = ({
             onClick={() => onRefresh?.()}
             aria-label="Refresh record"
           >
-            <span>⟳</span> Refresh
+            <RefreshIcon size={14} /> Refresh
           </button>
         </div>
       </div>
@@ -256,7 +263,7 @@ export const TableRecordDetail: React.FC<TableRecordDetailProps> = ({
             {record.hasDetailingStudio && (
               <div className={styles.detailFieldRow}>
                 <span className={styles.detailFieldLabel}>Studio</span>
-                <span className={styles.badgeRole}>✨ Detailing Studio Available</span>
+                <span className={styles.badgeRole}><SparklesIcon size={14} /> Detailing Studio Available</span>
               </div>
             )}
           </div>
@@ -343,7 +350,7 @@ export const TableRecordDetail: React.FC<TableRecordDetailProps> = ({
                 onClick={() => onEdit?.(record)}
                 className={styles.actionBtnOutline}
               >
-                ✏️ Edit record
+                <PencilIcon size={16} /> Edit record
               </button>
             )}
 
@@ -355,7 +362,7 @@ export const TableRecordDetail: React.FC<TableRecordDetailProps> = ({
                   window.open(`mailto:${record.useremail || record.email}`);
                 }}
               >
-                ✉️ Send email
+                <EmailIcon size={16} /> Send email
               </button>
             )}
 
@@ -365,7 +372,7 @@ export const TableRecordDetail: React.FC<TableRecordDetailProps> = ({
                 onClick={() => onDelete?.(record)}
                 className={styles.actionBtnDelete}
               >
-                🗑️ Delete record
+                <TrashIcon size={16} /> Delete record
               </button>
             )}
 
@@ -375,7 +382,7 @@ export const TableRecordDetail: React.FC<TableRecordDetailProps> = ({
                 type="button"
                 className={styles.actionBtnOutline}
               >
-                ⚡ {action.label || action.id}
+                <BoltIcon size={16} /> {action.label || action.id}
               </button>
             ))}
           </div>

@@ -304,7 +304,42 @@ export const put = async (
     }
     throw error;
   }
+};export interface DownloadResponse {
+  blob: Blob;
+  filename: string;
+}
+
+export const postDownload = async (
+  url: string,
+  payload: unknown,
+  signal?: AbortSignal,
+  retried = false,
+): Promise<DownloadResponse> => {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/zip", ...getAuthHeaders() },
+    body: JSON.stringify(payload),
+    credentials: "include",
+    signal,
+  });
+  syncNewToken(res);
+  if (res.status === 401 && !retried) {
+    const token = await performTokenRefresh();
+    if (signal?.aborted) throw new DOMException("Download cancelled", "AbortError");
+    if (token) return postDownload(url, payload, signal, true);
+  }
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.message || error.error || `Download failed (${res.status}).`);
+  }
+  if (!res.headers.get("Content-Type")?.toLowerCase().startsWith("application/zip")) {
+    throw new Error("The server did not return a plugin ZIP.");
+  }
+  const disposition = res.headers.get("Content-Disposition") || "";
+  const rawName = /filename="?([^";]+)"?/i.exec(disposition)?.[1] || "openai-plugin-draft.zip";
+  const filename = rawName.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 160);
+  const blob = await res.blob();
+  if (blob.size > 12 * 1024 * 1024) throw new Error("The plugin ZIP exceeds the download limit.");
+  return { blob, filename };
 };
-
-
 

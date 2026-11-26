@@ -10,6 +10,13 @@ export interface User {
   isDashboardOnboardingDone?: boolean;
   status?: string;
   mcpSlug?: string;
+  currentPlan?: string | null;
+  planStatus?: "active" | "inactive" | null;
+  currentBillingPeriod?: "monthly" | "annual" | null;
+  planActivatedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  uiPreference?: { layout?: string; themeColor?: string; audienceDefault?: string; [key: string]: unknown };
 }
 
 export interface LoginCredentials {

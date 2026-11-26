@@ -5,9 +5,9 @@ interface RatingIconProps extends IconProps {
   filled?: boolean;
 }
 
-const RatingIcon: FC<RatingIconProps> = ({ size = 24, color = "#f59e0b", filled = true }) => {
+const RatingIcon: FC<RatingIconProps> = ({ size = 24, color = "var(--app-rating-icon, currentColor)", filled = true, focused: _focused, ...svgProps }) => {
   return (
-    <svg
+    <svg aria-hidden={svgProps["aria-label"] ? undefined : true} focusable="false" {...svgProps}
       width={size}
       height={size}
       viewBox="0 0 24 24"

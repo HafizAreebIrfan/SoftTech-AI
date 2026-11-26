@@ -6,14 +6,14 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 16px;
   width: 100%;
 }
 
 .cardItem {
-  background-color: var(--widget-card-bg, #121316);
-  border: 1px solid var(--widget-card-border, #22242a);
+  background-color: var(--widget-card-bg, rgb(var(--palette-121316)));
+  border: 1px solid var(--widget-card-border, rgb(var(--palette-22242a)));
   border-radius: 14px;
   overflow: hidden;
   display: flex;
@@ -27,7 +27,7 @@
 }
 
 .cardItem:hover {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgb(var(--palette-ffffff) / 0.18);
   transform: translateY(-2px);
 }
 
@@ -66,31 +66,31 @@
 }
 
 .bannerOlive {
-  background: linear-gradient(135deg, #3d5a27 0%, #2f451f 100%);
+  background: linear-gradient(135deg, rgb(var(--palette-3d5a27)) 0%, rgb(var(--palette-2f451f)) 100%);
 }
 
 .bannerPurple {
-  background: linear-gradient(135deg, #33285c 0%, #261d47 100%);
+  background: linear-gradient(135deg, rgb(var(--palette-33285c)) 0%, rgb(var(--palette-261d47)) 100%);
 }
 
 .bannerBurgundy {
-  background: linear-gradient(135deg, #4e2c2c 0%, #3d2020 100%);
+  background: linear-gradient(135deg, rgb(var(--palette-4e2c2c)) 0%, rgb(var(--palette-3d2020)) 100%);
 }
 
 .bannerViolet {
-  background: linear-gradient(135deg, #42214e 0%, #30163b 100%);
+  background: linear-gradient(135deg, rgb(var(--palette-42214e)) 0%, rgb(var(--palette-30163b)) 100%);
 }
 
 .bannerEmerald {
-  background: linear-gradient(135deg, #1f573c 0%, #17422d 100%);
+  background: linear-gradient(135deg, rgb(var(--palette-1f573c)) 0%, rgb(var(--palette-17422d)) 100%);
 }
 
 .bannerWine {
-  background: linear-gradient(135deg, #531e3d 0%, #40142e 100%);
+  background: linear-gradient(135deg, rgb(var(--palette-531e3d)) 0%, rgb(var(--palette-40142e)) 100%);
 }
 
 .bannerNavy {
-  background: linear-gradient(135deg, #233a64 0%, #192a4a 100%);
+  background: linear-gradient(135deg, rgb(var(--palette-233a64)) 0%, rgb(var(--palette-192a4a)) 100%);
 }
 
 .bannerImage {
@@ -103,30 +103,30 @@
   width: 52px;
   height: 52px;
   opacity: 0.4;
-  color: #ffffff;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+  color: rgb(var(--palette-ffffff));
+  filter: drop-shadow(0 2px 6px rgb(var(--palette-000000) / 0.6));
 }
 
 .availableBadge {
   position: absolute;
   top: 10px;
   left: 10px;
-  background: #10b981;
-  color: #ffffff;
+  background: rgb(var(--palette-10b981));
+  color: rgb(var(--palette-ffffff));
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.02em;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 6px rgb(var(--palette-000000) / 0.4);
 }
 
 .outOfStockBadge {
   position: absolute;
   top: 10px;
   left: 10px;
-  background: rgba(239, 68, 68, 0.85);
-  color: #ffffff;
+  background: rgb(var(--palette-ef4444) / 0.85);
+  color: rgb(var(--palette-ffffff));
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 11px;
@@ -150,16 +150,17 @@
 }
 
 .carTitle {
+  font-family: var(--font-heading, 'Jost', sans-serif);
   font-size: 14.5px;
   font-weight: 750;
-  color: #ffffff;
+  color: var(--app-text-heading);
   margin: 0;
   line-height: 1.3;
 }
 
 .carVariant {
   font-size: 12.5px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   font-weight: 500;
 }
 
@@ -168,7 +169,7 @@
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -188,12 +189,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgb(var(--palette-ffffff) / 0.04);
+  border: 1px solid rgb(var(--palette-ffffff) / 0.08);
   border-radius: 6px;
   padding: 2px 7px;
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: rgb(var(--palette-cbd5e1));
   font-weight: 500;
 }
 
@@ -205,7 +206,7 @@
   gap: 8px;
   margin-top: 6px;
   padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid rgb(var(--palette-ffffff) / 0.05);
 }
 
 .priceGroup {
@@ -224,15 +225,15 @@
 .priceValue {
   font-size: 16px;
   font-weight: 800;
-  color: #ffffff;
+  color: rgb(var(--palette-ffffff));
   line-height: 1.2;
 }
 
 .originalPrice {
-  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body, 'Poppins', sans-serif);
   font-size: 12px;
   font-weight: 500;
-  color: #94a3b8;
+  color: var(--app-text-secondary);
   text-decoration: line-through;
   opacity: 0.85;
   line-height: 1.2;
@@ -240,7 +241,7 @@
 
 .pricePeriod {
   font-size: 11px;
-  color: var(--app-text-secondary, #94a3b8);
+  color: var(--app-text-secondary, rgb(var(--palette-94a3b8)));
 }
 
 .bookNowBtn {
@@ -249,7 +250,7 @@
   gap: 4px;
   background: transparent;
   border: none;
-  color: var(--widget-accent, #3b82f6);
+  color: var(--widget-accent, rgb(var(--palette-3b82f6)));
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -310,7 +311,7 @@
   }
 }
 
-@container (max-width: 500px) {
+@container (max-width: 440px) {
   .grid {
     grid-template-columns: 1fr !important;
     gap: 12px !important;
@@ -322,15 +323,12 @@
   }
 }
 
-:global([data-preview-viewport="mobile"]) .grid,
-.containerMobile .grid {
+:global([data-preview-viewport="mobile"]) .grid {
   grid-template-columns: 1fr !important;
   gap: 12px !important;
 }
 
 :global([data-preview-viewport="mobile"]) .bannerWrapper,
-:global([data-preview-viewport="mobile"]) .bannerWrapperPlain,
-.containerMobile .bannerWrapper,
-.containerMobile .bannerWrapperPlain {
+:global([data-preview-viewport="mobile"]) .bannerWrapperPlain {
   height: 170px !important;
 }

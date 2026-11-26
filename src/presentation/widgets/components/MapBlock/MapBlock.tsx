@@ -3,6 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import styles from "../../../../styles/mapblock.module.css";
 import { extractCoordinates, formatMarkerPrice } from "../../helper/geoHelper";
+import { useCssVariables } from "../../../../hooks/useCssVariables";
 
 interface MapBlockProps {
   records: Array<Record<string, any>>;
@@ -18,6 +19,9 @@ export const MapBlock: React.FC<MapBlockProps> = ({
   onSelectRecord,
   height = "100%",
 }) => {
+  const mapWrapperRef = useCssVariables<HTMLDivElement>({
+    "--map-height": typeof height === "number" ? `${height}px` : height,
+  });
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersRef = useRef<Map<string | number, L.Marker>>(new Map());
@@ -129,7 +133,7 @@ export const MapBlock: React.FC<MapBlockProps> = ({
       const customIcon = L.divIcon({
         className: "map-price-pin-wrapper",
         html: `<div class="price-pin ${isSelected ? "active" : ""}" data-key="${key}">
-          <span class="pin-icon">&#128205;</span>
+          <span class="pin-icon" aria-hidden="true"></span>
           <span class="pin-price">${priceText}</span>
           <div class="pin-arrow"></div>
         </div>`,
@@ -195,7 +199,7 @@ export const MapBlock: React.FC<MapBlockProps> = ({
   }, [selectedRecord]);
 
   return (
-    <div className={styles.mapWrapper} style={{ height }}>
+    <div ref={mapWrapperRef} className={styles.mapWrapper}>
       <div ref={mapContainerRef} className={styles.leafletContainer} />
     </div>
   );

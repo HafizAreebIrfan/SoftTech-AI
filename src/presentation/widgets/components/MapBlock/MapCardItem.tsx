@@ -13,6 +13,9 @@ import {
   findFavouriteField,
 } from "../../helper/cardMeta";
 import { callMcpTool } from "../../../../utils/mcp";
+import HeartIcon from "../../../../assets/icons/HeartIcon";
+import MapMarkerIcon from "../../../../assets/icons/MapMarkerIcon";
+import RightArrowIcon from "../../../../assets/icons/RightArrow";
 
 interface MapCardItemProps {
   record: Record<string, any>;
@@ -64,7 +67,7 @@ export const MapCardItem: React.FC<MapCardItemProps> = ({
         String(record.name || record.title || ""),
       ));
 
-  const ctaLabel = isLocation ? "View details →" : deriveCtaLabel(actions);
+  const ctaLabel = isLocation ? "View details" : deriveCtaLabel(actions).replace(/\s*→\s*$/, "");
 
   // Pricing & Discounts
   let basePrice: unknown =
@@ -211,8 +214,9 @@ export const MapCardItem: React.FC<MapCardItemProps> = ({
             onClick={handleFavourite}
             title={isWishlisted ? "Remove from favourites" : "Add to favourites"}
             aria-label="Favourite"
+            aria-pressed={isWishlisted}
           >
-            {isWishlisted ? "♥" : "♡"}
+            <HeartIcon size={13} className={styles.favouriteIcon} />
           </button>
         )}
       </div>
@@ -230,7 +234,7 @@ export const MapCardItem: React.FC<MapCardItemProps> = ({
 
         {locationText && (
           <div className={styles.carCardLocation}>
-            <span>📍</span>
+            <MapMarkerIcon size={12} />
             <span>{locationText}</span>
           </div>
         )}
@@ -255,7 +259,7 @@ export const MapCardItem: React.FC<MapCardItemProps> = ({
             )}
             {period && <span className={styles.periodSuffix}>{period}</span>}
           </div>
-          <span className={styles.carCardCta}>{ctaLabel}</span>
+          <span className={styles.carCardCta}>{ctaLabel} <RightArrowIcon size={12} /></span>
         </div>
       </div>
     </div>

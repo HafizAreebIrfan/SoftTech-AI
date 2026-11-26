@@ -1,3 +1,6 @@
+import { CreditCardIcon } from "../../../../../assets/icons";
+import indicators from "../../../../../styles/adminIndicators.module.css";
+import viewStyles from "../../../../../styles/PlansTab.presentation.module.css";
 import React from "react";
 import styles from "../../../../../styles/adminpreview.module.css";
 import { useThemeStore } from "../../../../../hooks/usetheme";
@@ -31,8 +34,8 @@ const PlansTab: React.FC<PlansTabProps> = ({
     <>
       <div className={styles.sectionCard}>
         <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>💳 Subscription & Plans Billing</h2>
-          <span className={styles.badge} style={emeraldBadgeStyle}>
+          <h2 className={styles.cardTitle}><CreditCardIcon size={18} /> Subscription & Plans Billing</h2>
+          <span className={`${styles.badge} ${indicators.successBadge}`}>
             Active Plan: {activePlan}
           </span>
         </div>
@@ -42,40 +45,31 @@ const PlansTab: React.FC<PlansTabProps> = ({
 
           {/* TIER 1: STARTER */}
           <div
-            className={`${styles.planCard} ${activePlan === "Starter" ? styles.planCardActive : ""}`}
-            style={{
-              borderColor: activePlan === "Starter" ? colors.TextPrimary : colors.CardBorder,
-              backgroundColor: isDark ? "rgba(255, 255, 255, 0.01)" : "rgba(0, 0, 0, 0.005)"
-            }}
+            className={[`${styles.planCard} ${activePlan === "Starter" ? styles.planCardActive : ""}`, (activePlan === "Starter" ? viewStyles.element1 : viewStyles.element2), (isDark ? viewStyles.surface3 : viewStyles.surface4)].filter(Boolean).join(" ")}
+
           >
             {activePlan === "Starter" && (
-              <div className={styles.planRibbon} style={{ backgroundColor: colors.BrandEmerald }}>
+              <div className={[styles.planRibbon, viewStyles.surface5].filter(Boolean).join(" ")} >
                 Current
               </div>
             )}
-            <h3 className={styles.planName} style={{ color: colors.TextPrimary }}>Starter</h3>
+            <h3 className={[styles.planName, viewStyles.heading6].filter(Boolean).join(" ")} >Starter</h3>
             <div className={styles.planPrice}>
-              <span className={styles.planPriceAmount} style={{ color: colors.TextPrimary }}>$49</span>
-              <span className={styles.planPricePeriod} style={{ color: colors.TextSecondary }}>/mo</span>
+              <span className={[styles.planPriceAmount, viewStyles.text7].filter(Boolean).join(" ")} >$49</span>
+              <span className={[styles.planPricePeriod, viewStyles.text8].filter(Boolean).join(" ")} >/mo</span>
             </div>
-            <p style={{ fontSize: "0.825rem", color: colors.TextSecondary }}>
+            <p className={viewStyles.paragraph9} >
               Ideal for teams configuring initial mock REST APIs and simple AI agents.
             </p>
-            <ul className={styles.planFeatures} style={{ color: colors.TextSecondary }}>
+            <ul className={[styles.planFeatures, viewStyles.text10].filter(Boolean).join(" ")} >
               <li className={styles.planFeatureItem}>✓ Up to 3 API Endpoints</li>
               <li className={styles.planFeatureItem}>✓ 5 Enabled MCP Tools</li>
               <li className={styles.planFeatureItem}>✓ Standard API Playground</li>
-              <li className={styles.planFeatureItem} style={{ opacity: 0.5 }}>✗ Custom Visual Widget Overrides</li>
+              <li className={[styles.planFeatureItem, viewStyles.element11].filter(Boolean).join(" ")} >✗ Custom Visual Widget Overrides</li>
             </ul>
             <button
-              className={activePlan === "Starter" ? styles.btnSecondary : styles.btnPrimary}
-              style={{
-                width: "100%",
-                marginTop: "auto",
-                backgroundColor: activePlan === "Starter" ? "transparent" : colors.TextPrimary,
-                color: activePlan === "Starter" ? colors.TextSecondary : colors.Background,
-                borderColor: activePlan === "Starter" ? colors.CardBorder : "transparent"
-              }}
+              className={[activePlan === "Starter" ? styles.btnSecondary : styles.btnPrimary, viewStyles.button18, (activePlan === "Starter" ? viewStyles.button12 : viewStyles.button13), (activePlan === "Starter" ? viewStyles.button14 : viewStyles.button15), (activePlan === "Starter" ? viewStyles.button16 : viewStyles.button17)].filter(Boolean).join(" ")}
+
               disabled={activePlan === "Starter"}
               onClick={() => handleSelectPlan("Starter")}
             >
@@ -85,40 +79,31 @@ const PlansTab: React.FC<PlansTabProps> = ({
 
           {/* TIER 2: PRO */}
           <div
-            className={`${styles.planCard} ${activePlan === "Pro" ? styles.planCardActive : ""}`}
-            style={{
-              borderColor: activePlan === "Pro" ? colors.TextPrimary : colors.CardBorder,
-              backgroundColor: isDark ? "rgba(255, 255, 255, 0.01)" : "rgba(0, 0, 0, 0.005)"
-            }}
+            className={[`${styles.planCard} ${activePlan === "Pro" ? styles.planCardActive : ""}`, (activePlan === "Pro" ? viewStyles.element19 : viewStyles.element20), (isDark ? viewStyles.surface21 : viewStyles.surface22)].filter(Boolean).join(" ")}
+
           >
             {activePlan === "Pro" && (
-              <div className={styles.planRibbon} style={{ backgroundColor: colors.BrandEmerald }}>
+              <div className={[styles.planRibbon, viewStyles.surface23].filter(Boolean).join(" ")} >
                 Current
               </div>
             )}
-            <h3 className={styles.planName} style={{ color: colors.TextPrimary }}>Developer Pro</h3>
+            <h3 className={[styles.planName, viewStyles.heading24].filter(Boolean).join(" ")} >Developer Pro</h3>
             <div className={styles.planPrice}>
-              <span className={styles.planPriceAmount} style={{ color: colors.TextPrimary }}>$149</span>
-              <span className={styles.planPricePeriod} style={{ color: colors.TextSecondary }}>/mo</span>
+              <span className={[styles.planPriceAmount, viewStyles.text25].filter(Boolean).join(" ")} >$149</span>
+              <span className={[styles.planPricePeriod, viewStyles.text26].filter(Boolean).join(" ")} >/mo</span>
             </div>
-            <p style={{ fontSize: "0.825rem", color: colors.TextSecondary }}>
+            <p className={viewStyles.paragraph27} >
               Designed for fast-growing companies deploying dynamic widgets with security credentials.
             </p>
-            <ul className={styles.planFeatures} style={{ color: colors.TextSecondary }}>
+            <ul className={[styles.planFeatures, viewStyles.text28].filter(Boolean).join(" ")} >
               <li className={styles.planFeatureItem}>✓ Unlimited Registered APIs</li>
               <li className={styles.planFeatureItem}>✓ 20 Enabled MCP Tools</li>
               <li className={styles.planFeatureItem}>✓ Fully Interactive Playground</li>
               <li className={styles.planFeatureItem}>✓ Custom Visual Widget Overrides</li>
             </ul>
             <button
-              className={activePlan === "Pro" ? styles.btnSecondary : styles.btnPrimary}
-              style={{
-                width: "100%",
-                marginTop: "auto",
-                backgroundColor: activePlan === "Pro" ? "transparent" : colors.TextPrimary,
-                color: activePlan === "Pro" ? colors.TextSecondary : colors.Background,
-                borderColor: activePlan === "Pro" ? colors.CardBorder : "transparent"
-              }}
+              className={[activePlan === "Pro" ? styles.btnSecondary : styles.btnPrimary, viewStyles.button35, (activePlan === "Pro" ? viewStyles.button29 : viewStyles.button30), (activePlan === "Pro" ? viewStyles.button31 : viewStyles.button32), (activePlan === "Pro" ? viewStyles.button33 : viewStyles.button34)].filter(Boolean).join(" ")}
+
               disabled={activePlan === "Pro"}
               onClick={() => handleSelectPlan("Pro")}
             >
@@ -128,40 +113,31 @@ const PlansTab: React.FC<PlansTabProps> = ({
 
           {/* TIER 3: ENTERPRISE */}
           <div
-            className={`${styles.planCard} ${activePlan === "Enterprise" ? styles.planCardActive : ""}`}
-            style={{
-              borderColor: activePlan === "Enterprise" ? colors.TextPrimary : colors.CardBorder,
-              backgroundColor: isDark ? "rgba(255, 255, 255, 0.01)" : "rgba(0, 0, 0, 0.005)"
-            }}
+            className={[`${styles.planCard} ${activePlan === "Enterprise" ? styles.planCardActive : ""}`, (activePlan === "Enterprise" ? viewStyles.element36 : viewStyles.element37), (isDark ? viewStyles.surface38 : viewStyles.surface39)].filter(Boolean).join(" ")}
+
           >
             {activePlan === "Enterprise" && (
-              <div className={styles.planRibbon} style={{ backgroundColor: colors.BrandEmerald }}>
+              <div className={[styles.planRibbon, viewStyles.surface40].filter(Boolean).join(" ")} >
                 Current
               </div>
             )}
-            <h3 className={styles.planName} style={{ color: colors.TextPrimary }}>Enterprise</h3>
+            <h3 className={[styles.planName, viewStyles.heading41].filter(Boolean).join(" ")} >Enterprise</h3>
             <div className={styles.planPrice}>
-              <span className={styles.planPriceAmount} style={{ color: colors.TextPrimary }}>$499</span>
-              <span className={styles.planPricePeriod} style={{ color: colors.TextSecondary }}>/mo</span>
+              <span className={[styles.planPriceAmount, viewStyles.text42].filter(Boolean).join(" ")} >$499</span>
+              <span className={[styles.planPricePeriod, viewStyles.text43].filter(Boolean).join(" ")} >/mo</span>
             </div>
-            <p style={{ fontSize: "0.825rem", color: colors.TextSecondary }}>
+            <p className={viewStyles.paragraph44} >
               For high-volume transaction architectures requiring specialized SLA support.
             </p>
-            <ul className={styles.planFeatures} style={{ color: colors.TextSecondary }}>
+            <ul className={[styles.planFeatures, viewStyles.text45].filter(Boolean).join(" ")} >
               <li className={styles.planFeatureItem}>✓ Unlimited Endpoints & Tools</li>
               <li className={styles.planFeatureItem}>✓ Premium Dedicated Hosting Bridge</li>
               <li className={styles.planFeatureItem}>✓ Custom OAuth SSO Integration</li>
               <li className={styles.planFeatureItem}>✓ 24/7 Priority Support & SLA</li>
             </ul>
             <button
-              className={activePlan === "Enterprise" ? styles.btnSecondary : styles.btnPrimary}
-              style={{
-                width: "100%",
-                marginTop: "auto",
-                backgroundColor: activePlan === "Enterprise" ? "transparent" : colors.TextPrimary,
-                color: activePlan === "Enterprise" ? colors.TextSecondary : colors.Background,
-                borderColor: activePlan === "Enterprise" ? colors.CardBorder : "transparent"
-              }}
+              className={[activePlan === "Enterprise" ? styles.btnSecondary : styles.btnPrimary, viewStyles.button52, (activePlan === "Enterprise" ? viewStyles.button46 : viewStyles.button47), (activePlan === "Enterprise" ? viewStyles.button48 : viewStyles.button49), (activePlan === "Enterprise" ? viewStyles.button50 : viewStyles.button51)].filter(Boolean).join(" ")}
+
               disabled={activePlan === "Enterprise"}
               onClick={() => handleSelectPlan("Enterprise")}
             >
@@ -175,35 +151,35 @@ const PlansTab: React.FC<PlansTabProps> = ({
       {/* Billing Summary Info */}
       <div className={styles.sectionCard}>
         <div className={styles.cardHeader}>
-          <h3 className={styles.cardTitle} style={{ fontSize: "1rem" }}>💳 Billing History</h3>
+          <h3 className={[styles.cardTitle, viewStyles.heading53].filter(Boolean).join(" ")} ><CreditCardIcon size={18} /> Billing History</h3>
         </div>
-        <table className={styles.customTable} style={{ fontSize: "0.8rem" }}>
+        <table className={[styles.customTable, viewStyles.element54].filter(Boolean).join(" ")} >
           <thead>
             <tr>
-              <th style={{ color: colors.TextSecondary }}>Billing Date</th>
-              <th style={{ color: colors.TextSecondary }}>Billing Cycle</th>
-              <th style={{ color: colors.TextSecondary }}>Payment Method</th>
-              <th style={{ color: colors.TextSecondary }}>Total Invoiced</th>
-              <th style={{ color: colors.TextSecondary }}>Receipt Status</th>
+              <th className={viewStyles.text55} >Billing Date</th>
+              <th className={viewStyles.text56} >Billing Cycle</th>
+              <th className={viewStyles.text57} >Payment Method</th>
+              <th className={viewStyles.text58} >Total Invoiced</th>
+              <th className={viewStyles.text59} >Receipt Status</th>
             </tr>
           </thead>
           <tbody>
-            <tr style={{ borderBottomColor: colors.CardBorder }}>
-              <td style={{ color: colors.TextPrimary }}>July 15, 2026</td>
-              <td style={{ color: colors.TextPrimary }}>Monthly Renewal [Pro]</td>
-              <td style={{ color: colors.TextPrimary }}>Visa ending in 4242</td>
-              <td style={{ color: colors.TextPrimary }}>$149.00</td>
+            <tr className={viewStyles.element60} >
+              <td className={viewStyles.text61} >July 15, 2026</td>
+              <td className={viewStyles.text62} >Monthly Renewal [Pro]</td>
+              <td className={viewStyles.text63} >Visa ending in 4242</td>
+              <td className={viewStyles.text64} >$149.00</td>
               <td>
-                <span style={{ color: colors.BrandEmerald, fontWeight: "700" }}>PAID</span>
+                <span className={viewStyles.text65} >PAID</span>
               </td>
             </tr>
-            <tr style={{ borderBottomColor: colors.CardBorder }}>
-              <td style={{ color: colors.TextPrimary }}>June 15, 2026</td>
-              <td style={{ color: colors.TextPrimary }}>Monthly Renewal [Pro]</td>
-              <td style={{ color: colors.TextPrimary }}>Visa ending in 4242</td>
-              <td style={{ color: colors.TextPrimary }}>$149.00</td>
+            <tr className={viewStyles.element66} >
+              <td className={viewStyles.text67} >June 15, 2026</td>
+              <td className={viewStyles.text68} >Monthly Renewal [Pro]</td>
+              <td className={viewStyles.text69} >Visa ending in 4242</td>
+              <td className={viewStyles.text70} >$149.00</td>
               <td>
-                <span style={{ color: colors.BrandEmerald, fontWeight: "700" }}>PAID</span>
+                <span className={viewStyles.text71} >PAID</span>
               </td>
             </tr>
           </tbody>
@@ -214,35 +190,17 @@ const PlansTab: React.FC<PlansTabProps> = ({
       {isUpgrading && (
         <div className={styles.modalOverlay}>
           <div
-            className={styles.modalContent}
-            style={{
-              alignItems: "center",
-              textAlign: "center",
-              gap: "1.5rem",
-              backgroundColor: colors.BackgroundSecondary,
-              borderColor: colors.CardBorder
-            }}
+            className={[styles.modalContent, viewStyles.surface72].filter(Boolean).join(" ")}
+
           >
             <div
-              style={{
-                width: "50px",
-                height: "50px",
-                border: "5px solid rgba(255, 255, 255, 0.05)",
-                borderTopColor: colors.BrandEmerald,
-                borderRadius: "50%",
-                animation: "spin 1s linear infinite"
-              }}
+              className={viewStyles.element73}
             />
-            <style>{`
-              @keyframes spin {
-                to { transform: rotate(360deg); }
-              }
-            `}</style>
             <div>
-              <h4 style={{ fontSize: "1.2rem", fontWeight: "800", color: colors.TextPrimary }}>
+              <h4 className={viewStyles.heading74} >
                 Activating {upgradeTarget} Plan
               </h4>
-              <p style={{ fontSize: "0.85rem", color: colors.TextSecondary, marginTop: "0.5rem" }}>
+              <p className={viewStyles.paragraph75} >
                 {upgradeStatus}
               </p>
             </div>

@@ -3,34 +3,59 @@ import { get, post } from "./httpClient";
 
 const baseUrl = env.isDev ? env.apiBaseUrlLocal : env.apiBaseUrl;
 
-export interface AdminDashboardStats {
+export interface AdminPaymentMetadata {
+  paymentCurrency?: string | null;
+  paymentTotalsByCurrency?: Record<string, number> | null;
+  revenueByCurrencyAndYear?: Record<string, Record<number, number>> | null;
+}
+
+export interface AdminDashboardStats extends AdminPaymentMetadata {
   totalCompanies: number;
   publishedCompanies: number;
   onboardingCompanies: number;
-  lifetimeEarnings: number;
-  revenueThisYear: number;
-  revenueByYear?: Record<number, number>;
+  lifetimeEarnings: number | null;
+  revenueThisYear: number | null;
+  revenueByYear?: Record<number, number> | null;
   statusBreakdown?: Record<string, number>;
+}
+
+export type AdminPlanStatus = "active" | "inactive";
+export type AdminBillingPeriod = "monthly" | "annual";
+export type AdminPlanSelectionStatus = "active" | "pending_payment" | "pending_quote" | "pending_change";
+
+export interface AdminPlanSelection {
+  plan: string;
+  billingPeriod: AdminBillingPeriod;
+  status: AdminPlanSelectionStatus;
+  requestedAt: string;
+  billingContact?: { name: string; email: string; company?: string } | null;
 }
 
 export interface AdminCompanyItem {
   id?: string;
   _id?: string;
-  name?: string;
-  companyName?: string;
-  email: string;
-  industry?: string;
-  plan?: string;
-  currentPlan?: string;
-  status: string;
-  apisCount?: number;
-  apis?: any[];
-  onboardingStep?: number;
-  createdAt?: string;
-  updatedAt?: string;
-  role?: string;
-  owner?: string;
-  apiCount?: number;
+  name?: string | null;
+  companyName?: string | null;
+  email: string | null;
+  plan?: string | null;
+  currentPlan?: string | null;
+  planStatus?: AdminPlanStatus | null;
+  currentBillingPeriod?: AdminBillingPeriod | null;
+  planActivatedAt?: string | null;
+  planSelection?: AdminPlanSelection | null;
+  status: string | null;
+  apisCount?: number | null;
+  apis?: unknown[] | null;
+  onboardingStep?: number | null;
+  dashboardOnboardingStep?: number | null;
+  isDashboardOnboardingDone?: boolean | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  role?: string | null;
+  owner?: string | null;
+  apiCount?: number | null;
+  phone?: string | null;
+  mcpSlug?: string | null;
 }
 
 export interface AdminLogItem {
@@ -76,13 +101,7 @@ export const getAdminStats = async (): Promise<{
 
 export const getAdminSummary = async (): Promise<{
   success: boolean;
-  data: {
-    totalCompanies: number;
-    lifetimeEarnings: number;
-    revenueThisYear: number;
-    publishedCompanies: number;
-    onboardingCompanies: number;
-  };
+  data: AdminDashboardStats;
 }> => {
   return get(`${baseUrl}/api/admin/dashboard/summary`, { skipRedirect: true });
 };
@@ -111,18 +130,18 @@ export const getAdminCompanyDetail = async (
   companyId: string,
 ): Promise<{
   success: boolean;
-  data: any;
+  data: AdminCompanyItem | null;
 }> => {
-  return get(`${baseUrl}/api/admin/dashboard/${companyId}`, {
+  return get(`${baseUrl}/api/admin/dashboard/${encodeURIComponent(companyId)}`, {
     skipRedirect: true,
   });
 };
 
 export const getAdminCharts = async (): Promise<{
   success: boolean;
-  data: {
-    revenueByYear: Record<number, number>;
-    companyGrowthByYear: Record<number, number>;
+  data: AdminPaymentMetadata & {
+    revenueByYear: Record<number, number> | null;
+    companyGrowthByYear: Record<number, number> | null;
   };
 }> => {
   return get(`${baseUrl}/api/admin/dashboard/charts`, { skipRedirect: true });
@@ -147,6 +166,23 @@ export const getAdminMe = async (): Promise<{
   user: any;
 }> => {
   return get(`${baseUrl}/api/admin/me`, { skipRedirect: true });
+};
+
+export const ADMIN_COMPANY_STATUSES = [
+  "draft", "ready-for-testing", "pending", "active", "published", "not_applied",
+] as const;
+
+export type AdminCompanyStatus = typeof ADMIN_COMPANY_STATUSES[number];
+
+export const updateAdminCompanyStatus = async (
+  companyId: string,
+  status: AdminCompanyStatus,
+): Promise<{ success: boolean; message?: string; data?: unknown }> => {
+  if (!companyId.trim()) throw new Error("A company ID is required.");
+  if (!ADMIN_COMPANY_STATUSES.includes(status)) throw new Error("Choose a supported company status.");
+  return post(`${baseUrl}/api/admin/companies/${encodeURIComponent(companyId)}/status`, { status }, {
+    skipRedirect: true,
+  });
 };
 
 export const updateAdminCompanyRole = async (

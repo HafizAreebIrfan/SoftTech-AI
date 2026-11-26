@@ -1,9 +1,9 @@
 import React from "react";
 import { IconProps } from "../../../types/icontypes";
 
-const AlertCircleIcon: React.FC<IconProps> = ({ size = 20, color = "currentColor" }) => {
+const AlertCircleIcon: React.FC<IconProps> = ({ size = 20, color = "currentColor", focused: _focused, ...svgProps }) => {
   return (
-    <svg
+    <svg aria-hidden={svgProps["aria-label"] ? undefined : true} focusable="false" {...svgProps}
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}

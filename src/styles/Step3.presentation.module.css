@@ -1,0 +1,264 @@
+.surface1.surface1 {
+  background: var(--app-header-bg);
+  border: 1px solid var(--app-card-border);
+  border-radius: 16px;
+  box-shadow: 0 10px 40px var(--app-header-box-shadow);
+}
+
+.heading2.heading2 {
+  color: var(--app-text-heading);
+}
+
+.paragraph3.paragraph3 {
+  color: var(--app-text-body);
+}
+
+.text4.text4 {
+  color: var(--app-text-secondary);
+}
+
+.button5.button5 {
+  transform: scale(1.05);
+  box-shadow: 0 0 0 2px var(--app-header-bg), 0 0 0 4px var(--swatch-color);
+}
+
+.button6.button6 {
+  transform: scale(1);
+  box-shadow: none;
+}
+
+.swatch.swatch {
+  --swatch-color: var(--swatch-indigo);
+  background-color: var(--swatch-color);
+}
+
+.swatch[data-swatch="emerald"] {
+  --swatch-color: var(--swatch-emerald);
+}
+
+.swatch[data-swatch="crimson"] {
+  --swatch-color: var(--swatch-crimson);
+}
+
+.swatch[data-swatch="ocean"] {
+  --swatch-color: var(--swatch-ocean);
+}
+
+.swatch[data-swatch="violet"] {
+  --swatch-color: var(--swatch-violet);
+}
+
+.swatch[data-swatch="amber"] {
+  --swatch-color: var(--swatch-amber);
+}
+
+.swatch[data-swatch="slate"] {
+  --swatch-color: var(--swatch-slate);
+}
+
+.text7.text7 {
+  color: var(--app-text-secondary);
+}
+
+.surface8.surface8 {
+  background: var(--app-header-bg);
+  border: 1px solid var(--app-card-border-secondary);
+  box-shadow: 0 10px 40px var(--app-box-shadow);
+}
+
+.text9.text9 {
+  color: var(--app-text-heading);
+}
+
+.surface10.surface10 {
+  background: var(--app-header-bg);
+  border: 1px solid var(--app-card-border-secondary);
+  box-shadow: 0 10px 40px var(--app-box-shadow);
+}
+
+.text11.text11 {
+  color: var(--app-text-heading);
+}
+
+.paragraph12.paragraph12 {
+  color: var(--app-text-body);
+}
+
+.surface13.surface13 {
+  background: var(--app-bg);
+  border: 1px solid var(--app-card-border);
+}
+
+.button14.button14 {
+  color: var(--app-text-overlay);
+  background: var(--signup-selected-accent);
+}
+
+.button15.button15 {
+  color: var(--app-text-body);
+  background: transparent;
+}
+
+.button16.button16 {
+  box-shadow: 0 4px 12px var(--app-box-shadow);
+}
+
+.button17.button17 {
+  box-shadow: none;
+}
+
+.button18.button18 {
+  color: var(--app-text-overlay);
+  background: var(--signup-selected-accent);
+}
+
+.button19.button19 {
+  color: var(--app-text-body);
+  background: transparent;
+}
+
+.button20.button20 {
+  box-shadow: 0 4px 12px var(--app-box-shadow);
+}
+
+.button21.button21 {
+  box-shadow: none;
+}
+
+.element22.element22 {
+  margin-top: 24px;
+}
+
+.heading23.heading23 {
+  color: var(--app-text-heading);
+}
+
+.paragraph24.paragraph24 {
+  color: var(--app-text-body);
+}
+
+.surface25.surface25 {
+  background: var(--app-bg-secondary);
+  border: 1px solid var(--app-card-border);
+}
+
+.text26.text26 {
+  color: var(--app-text-secondary);
+}
+
+.surface27.surface27 {
+  background: var(--app-bg-secondary);
+  border: 1px solid var(--app-card-border-secondary);
+}
+
+.text28.text28 {
+  color: var(--app-text-heading);
+}
+
+.text29.text29 {
+  color: var(--app-text-secondary);
+}
+
+.text30.text30 {
+  color: var(--app-text-heading);
+}
+
+.text31.text31 {
+  color: var(--app-text-secondary);
+}
+
+.text32.text32 {
+  color: var(--app-text-heading);
+}
+
+.text33.text33 {
+  color: var(--app-text-secondary);
+}
+
+.element34.element34 {
+  opacity: 1;
+}
+
+.element35.element35 {
+  opacity: 0.4;
+}
+
+.button36.button36 {
+  opacity: 1;
+}
+
+.button37.button37 {
+  opacity: 0.4;
+}
+
+.button38.button38 {
+  cursor: pointer;
+}
+
+.button39.button39 {
+  cursor: not-allowed;
+}
+
+.element40.element40 {
+  border-top: 1px solid var(--app-border);
+}
+
+.button41.button41 {
+  color: var(--app-text-body);
+}
+
+.text42.text42 {
+  color: var(--app-text-body);
+}
+
+.button43.button43 {
+  background: linear-gradient(120deg, var(--app-btn-grad-1), var(--app-btn-grad-2));
+  color: var(--app-text-overlay);
+}
+
+.methodBadge.methodBadge {
+  --method-bg: var(--app-method-get-bg);
+  --method-text: var(--app-method-get-text);
+  --method-border: var(--app-method-get-border);
+  background-color: var(--method-bg);
+  color: var(--method-text);
+  border: 1px solid var(--method-border);
+}
+
+.methodBadge[data-method="POST"] {
+  --method-bg: var(--app-method-post-bg);
+  --method-text: var(--app-method-post-text);
+  --method-border: var(--app-method-post-border);
+}
+
+.methodBadge[data-method="PUT"] {
+  --method-bg: var(--app-method-put-bg);
+  --method-text: var(--app-method-put-text);
+  --method-border: var(--app-method-put-border);
+}
+
+.methodBadge[data-method="PATCH"] {
+  --method-bg: var(--app-method-patch-bg);
+  --method-text: var(--app-method-patch-text);
+  --method-border: var(--app-method-patch-border);
+}
+
+.methodBadge[data-method="DELETE"] {
+  --method-bg: var(--app-method-delete-bg);
+  --method-text: var(--app-method-delete-text);
+  --method-border: var(--app-method-delete-border);
+}
+
+.toggleOn.toggleOn {
+  background-color: var(--signup-selected-accent) !important;
+}
+
+.toggleOff.toggleOff {
+  background-color: var(--app-card-border-secondary);
+}
+
+.inlineIcon.inlineIcon {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}

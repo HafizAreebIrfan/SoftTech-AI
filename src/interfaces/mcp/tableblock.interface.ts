@@ -22,4 +22,6 @@ export interface TableBlockProps {
   actions?: WidgetAction[];
   title?: string;
   audience?: WidgetAudience;
+  semanticRecords?: boolean;
+  onViewRecord?: (record: unknown) => void;
 }

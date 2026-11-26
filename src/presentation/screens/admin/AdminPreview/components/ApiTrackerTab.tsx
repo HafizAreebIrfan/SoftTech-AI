@@ -1,3 +1,6 @@
+import { BoxIcon } from "../../../../../assets/icons";
+import indicators from "../../../../../styles/adminIndicators.module.css";
+import viewStyles from "../../../../../styles/ApiTrackerTab.presentation.module.css";
 import React from "react";
 import styles from "../../../../../styles/adminpreview.module.css";
 import { useThemeStore } from "../../../../../hooks/usetheme";
@@ -44,46 +47,15 @@ const ApiTrackerTab: React.FC<ApiTrackerTabProps> = ({
 }) => {
   const { colors, isDark } = useThemeStore();
 
-  const getMethodBadgeStyle = (method: "GET" | "POST" | "PUT" | "DELETE") => {
-    switch (method) {
-      case "GET":
-        return {
-          color: colors.BrandBlue,
-          backgroundColor: isDark ? "rgba(37, 99, 235, 0.15)" : "rgba(37, 99, 235, 0.1)",
-          borderColor: isDark ? "rgba(37, 99, 235, 0.3)" : "rgba(37, 99, 235, 0.2)"
-        };
-      case "POST":
-        return {
-          color: colors.BrandEmerald,
-          backgroundColor: isDark ? "rgba(5, 150, 105, 0.15)" : "rgba(5, 150, 105, 0.1)",
-          borderColor: isDark ? "rgba(5, 150, 105, 0.3)" : "rgba(5, 150, 105, 0.2)"
-        };
-      case "PUT":
-        return {
-          color: colors.RatingIconColor,
-          backgroundColor: isDark ? "rgba(235, 212, 4, 0.15)" : "rgba(235, 212, 4, 0.1)",
-          borderColor: isDark ? "rgba(235, 212, 4, 0.3)" : "rgba(235, 212, 4, 0.2)"
-        };
-      case "DELETE":
-        return {
-          color: colors.WarningText,
-          backgroundColor: isDark ? "rgba(239, 68, 68, 0.15)" : "rgba(239, 68, 68, 0.1)",
-          borderColor: isDark ? "rgba(239, 68, 68, 0.3)" : "rgba(239, 68, 68, 0.2)"
-        };
-    }
-  };
 
   return (
     <>
       <div className={styles.sectionCard}>
         <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>🔌 Registered API Integrations</h2>
+          <h2 className={styles.cardTitle}><BoxIcon size={18} /> Registered API Integrations</h2>
           <button
-            className={styles.btnPrimary}
-            style={{
-              backgroundColor: colors.TextPrimary,
-              color: colors.Background
-            }}
+            className={[styles.btnPrimary, viewStyles.button1].filter(Boolean).join(" ")}
+
             onClick={() => setIsAddApiOpen(true)}
           >
             + Add API Endpoint
@@ -94,12 +66,8 @@ const ApiTrackerTab: React.FC<ApiTrackerTabProps> = ({
         <div className={styles.formGroup}>
           <input
             type="text"
-            className={styles.formInput}
-            style={{
-              backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-              borderColor: colors.CardBorder,
-              color: colors.TextPrimary
-            }}
+            className={[styles.formInput, viewStyles.text4, (isDark ? viewStyles.surface2 : viewStyles.surface3)].filter(Boolean).join(" ")}
+
             placeholder="Search API Name, Base URL, or Endpoint..."
             value={apiSearchQuery}
             onChange={(e) => setApiSearchQuery(e.target.value)}
@@ -109,56 +77,47 @@ const ApiTrackerTab: React.FC<ApiTrackerTabProps> = ({
         {/* API list Table */}
         <div className={styles.tableContainer}>
           {filteredApis.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "2rem", color: colors.TextSecondary }}>
+            <div className={viewStyles.text5} >
               No API endpoints matched your query.
             </div>
           ) : (
             <table className={styles.customTable}>
               <thead>
                 <tr>
-                  <th style={{ color: colors.TextSecondary }}>API Service</th>
-                  <th style={{ color: colors.TextSecondary }}>Method</th>
-                  <th style={{ color: colors.TextSecondary }}>Target URL</th>
-                  <th style={{ color: colors.TextSecondary }}>Authentication</th>
-                  <th style={{ color: colors.TextSecondary }}>Status</th>
-                  <th style={{ color: colors.TextSecondary }}>Actions</th>
+                  <th className={viewStyles.text6} >API Service</th>
+                  <th className={viewStyles.text7} >Method</th>
+                  <th className={viewStyles.text8} >Target URL</th>
+                  <th className={viewStyles.text9} >Authentication</th>
+                  <th className={viewStyles.text10} >Status</th>
+                  <th className={viewStyles.text11} >Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredApis.map(api => (
-                  <tr key={api.id} style={{ borderBottomColor: colors.CardBorder }}>
-                    <td style={{ fontWeight: "700", color: colors.TextPrimary }}>{api.name}</td>
+                  <tr key={api.id} className={viewStyles.element12} >
+                    <td className={viewStyles.text13} >{api.name}</td>
                     <td>
-                      <span className={styles.badge} style={getMethodBadgeStyle(api.method)}>
+                      <span className={`${styles.badge} ${indicators.methodBadge}`} data-method={api.method}>
                         {api.method}
                       </span>
                     </td>
-                    <td style={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
-                      <span style={{ color: colors.TextSecondary }}>{api.baseUrl}</span>
-                      <span style={{ color: colors.TextPrimary, fontWeight: "600" }}>{api.endpoint}</span>
+                    <td className={viewStyles.element14} >
+                      <span className={viewStyles.text15} >{api.baseUrl}</span>
+                      <span className={viewStyles.text16} >{api.endpoint}</span>
                     </td>
-                    <td style={{ color: colors.TextPrimary }}>{api.authtype}</td>
+                    <td className={viewStyles.text17} >{api.authtype}</td>
                     <td>
-                      <span style={{ display: "flex", alignItems: "center", color: colors.TextPrimary }}>
+                      <span className={viewStyles.layout18} >
                         <span
-                          className={styles.statusDot}
-                          style={{
-                            backgroundColor: api.status === "Active" ? colors.BrandEmerald : colors.RatingIconColor,
-                            boxShadow: `0 0 8px ${api.status === "Active" ? colors.BrandEmerald : colors.RatingIconColor}`
-                          }}
+                          className={[styles.statusDot, (api.status === "Active" ? viewStyles.surface19 : viewStyles.surface20)].filter(Boolean).join(" ")}
                         />
                         {api.status}
                       </span>
                     </td>
                     <td>
                       <button
-                        className={styles.btnSecondary}
-                        style={{
-                          padding: "0.25rem 0.5rem",
-                          fontSize: "0.75rem",
-                          borderColor: colors.WarningBorder,
-                          color: colors.WarningText
-                        }}
+                        className={[styles.btnSecondary, viewStyles.button21].filter(Boolean).join(" ")}
+
                         onClick={() => deleteApi(api.id)}
                       >
                         Delete
@@ -176,35 +135,22 @@ const ApiTrackerTab: React.FC<ApiTrackerTabProps> = ({
       {isAddApiOpen && (
         <div className={styles.modalOverlay}>
           <form
-            className={styles.modalContent}
-            style={{
-              backgroundColor: colors.BackgroundSecondary,
-              borderColor: colors.CardBorder
-            }}
+            className={[styles.modalContent, viewStyles.surface22].filter(Boolean).join(" ")}
+
             onSubmit={handleAddApi}
           >
             <h3
-              style={{
-                fontSize: "1.25rem",
-                fontWeight: "800",
-                borderBottom: `1px solid ${colors.CardBorder}`,
-                paddingBottom: "0.75rem",
-                color: colors.TextPrimary
-              }}
+              className={viewStyles.heading23}
             >
               Register New API Endpoint
             </h3>
 
             <div className={styles.formGroup}>
-              <label className={styles.formLabel} style={{ color: colors.TextSecondary }}>API Integration Name</label>
+              <label className={[styles.formLabel, viewStyles.text24].filter(Boolean).join(" ")} >API Integration Name</label>
               <input
                 type="text"
-                className={styles.formInput}
-                style={{
-                  backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-                  borderColor: colors.CardBorder,
-                  color: colors.TextPrimary
-                }}
+                className={[styles.formInput, viewStyles.text27, (isDark ? viewStyles.surface25 : viewStyles.surface26)].filter(Boolean).join(" ")}
+
                 placeholder="e.g. Sales Inventory Database"
                 value={newApiName}
                 onChange={(e) => setNewApiName(e.target.value)}
@@ -214,14 +160,10 @@ const ApiTrackerTab: React.FC<ApiTrackerTabProps> = ({
 
             <div className={styles.formRow}>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel} style={{ color: colors.TextSecondary }}>HTTP Request Method</label>
+                <label className={[styles.formLabel, viewStyles.text28].filter(Boolean).join(" ")} >HTTP Request Method</label>
                 <select
-                  className={styles.formSelect}
-                  style={{
-                    backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-                    borderColor: colors.CardBorder,
-                    color: colors.TextPrimary
-                  }}
+                  className={[styles.formSelect, viewStyles.text31, (isDark ? viewStyles.surface29 : viewStyles.surface30)].filter(Boolean).join(" ")}
+
                   value={newApiMethod}
                   onChange={(e) => setNewApiMethod(e.target.value as any)}
                 >
@@ -233,14 +175,10 @@ const ApiTrackerTab: React.FC<ApiTrackerTabProps> = ({
               </div>
 
               <div className={styles.formGroup}>
-                <label className={styles.formLabel} style={{ color: colors.TextSecondary }}>Authentication Type</label>
+                <label className={[styles.formLabel, viewStyles.text32].filter(Boolean).join(" ")} >Authentication Type</label>
                 <select
-                  className={styles.formSelect}
-                  style={{
-                    backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-                    borderColor: colors.CardBorder,
-                    color: colors.TextPrimary
-                  }}
+                  className={[styles.formSelect, viewStyles.text35, (isDark ? viewStyles.surface33 : viewStyles.surface34)].filter(Boolean).join(" ")}
+
                   value={newApiAuth}
                   onChange={(e) => setNewApiAuth(e.target.value)}
                 >
@@ -253,15 +191,11 @@ const ApiTrackerTab: React.FC<ApiTrackerTabProps> = ({
             </div>
 
             <div className={styles.formGroup}>
-              <label className={styles.formLabel} style={{ color: colors.TextSecondary }}>Base Host URL</label>
+              <label className={[styles.formLabel, viewStyles.text36].filter(Boolean).join(" ")} >Base Host URL</label>
               <input
                 type="url"
-                className={styles.formInput}
-                style={{
-                  backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-                  borderColor: colors.CardBorder,
-                  color: colors.TextPrimary
-                }}
+                className={[styles.formInput, viewStyles.text39, (isDark ? viewStyles.surface37 : viewStyles.surface38)].filter(Boolean).join(" ")}
+
                 placeholder="e.g. https://api.mycompany.com"
                 value={newApiUrl}
                 onChange={(e) => setNewApiUrl(e.target.value)}
@@ -270,15 +204,11 @@ const ApiTrackerTab: React.FC<ApiTrackerTabProps> = ({
             </div>
 
             <div className={styles.formGroup}>
-              <label className={styles.formLabel} style={{ color: colors.TextSecondary }}>Endpoint Path</label>
+              <label className={[styles.formLabel, viewStyles.text40].filter(Boolean).join(" ")} >Endpoint Path</label>
               <input
                 type="text"
-                className={styles.formInput}
-                style={{
-                  backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-                  borderColor: colors.CardBorder,
-                  color: colors.TextPrimary
-                }}
+                className={[styles.formInput, viewStyles.text43, (isDark ? viewStyles.surface41 : viewStyles.surface42)].filter(Boolean).join(" ")}
+
                 placeholder="e.g. /v2/inventory/items"
                 value={newApiEndpoint}
                 onChange={(e) => setNewApiEndpoint(e.target.value)}
@@ -286,25 +216,19 @@ const ApiTrackerTab: React.FC<ApiTrackerTabProps> = ({
               />
             </div>
 
-            <div style={{ display: "flex", gap: "1rem", justifyContent: "flex-end", marginTop: "1rem" }}>
+            <div className={viewStyles.layout44} >
               <button
                 type="button"
-                className={styles.btnSecondary}
-                style={{
-                  borderColor: colors.CardBorder,
-                  color: colors.TextSecondary
-                }}
+                className={[styles.btnSecondary, viewStyles.button45].filter(Boolean).join(" ")}
+
                 onClick={() => setIsAddApiOpen(false)}
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className={styles.btnPrimary}
-                style={{
-                  backgroundColor: colors.TextPrimary,
-                  color: colors.Background
-                }}
+                className={[styles.btnPrimary, viewStyles.button46].filter(Boolean).join(" ")}
+
               >
                 Register API
               </button>

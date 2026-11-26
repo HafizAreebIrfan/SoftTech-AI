@@ -2,9 +2,9 @@ import React, { FC } from "react";
 import { ReactSVG } from "react-svg";
 import { IconProps } from "../../../types/icontypes";
 
-const PhoneIcon: FC<IconProps> = ({ size, color }) => {
+const PhoneIcon: FC<IconProps> = ({ size = 18, color = "currentColor", focused: _focused, ...svgProps }) => {
   return (
-    <svg
+    <svg aria-hidden={svgProps["aria-label"] ? undefined : true} focusable="false" {...svgProps}
       width={size}
       height={size}
       viewBox="0 0 24 24"

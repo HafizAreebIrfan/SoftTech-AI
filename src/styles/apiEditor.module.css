@@ -1,0 +1,12 @@
+.behavior { display:grid; gap:1rem; padding:1rem; border:1px solid var(--app-card-border); background:var(--app-bg); border-radius:.5rem; }
+.checkboxHelp { display:block; font-size:.75rem; color:var(--app-text-secondary); }
+.endpointFields { display:grid; grid-template-columns:8rem minmax(0,1fr); gap:1rem; }
+.tabs { display:flex; gap:.25rem; border-bottom:1px solid var(--app-card-border); overflow-x:auto; }
+.tab,.tabActive { padding:.75rem 1rem; border:0; border-bottom:2px solid transparent; background:none; color:var(--app-text-secondary); font:inherit; font-size:.8rem; cursor:pointer; white-space:nowrap; }
+.tabActive { border-bottom-color:var(--app-card-active-border); color:var(--app-text-primary); font-weight:600; }
+.tabs button:focus-visible { outline:2px solid var(--app-card-active-border); outline-offset:-3px; }
+.fieldGroups { display:grid; gap:1.5rem; }
+.fieldGroups[hidden] { display:none; }
+.checkbox { display:flex; align-items:flex-start; gap:.6rem; color:var(--app-text-secondary); font-size:.8rem; line-height:1.6; }
+.checkbox input { accent-color:var(--app-card-active-border); margin-top:.25rem; }
+@media(max-width:560px) { .endpointFields { grid-template-columns:minmax(0,1fr); } }
