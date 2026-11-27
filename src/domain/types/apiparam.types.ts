@@ -9,7 +9,8 @@ export type ApiParam = {
    */
   defaultValue?: unknown;
   isDynamic?: boolean;
-  type?: "string" | "number" | "boolean" | "object" | "array";
+  type?: "string" | "number" | "boolean" | "object" | "array" | "file";
+  maxFileBytes?: number;
   inputName?: string;
   description?: string;
   required?: boolean;

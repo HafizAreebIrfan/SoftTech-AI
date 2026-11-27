@@ -3,8 +3,11 @@ import { createCompanyRepository } from "../../../persistence/mongo/companies/re
 import {
   simulateCompanyTool,
   listCompanyMcpTools,
-  SimulateCompanyToolResult,
+  type SimulateCompanyToolParams,
+  type SimulateCompanyToolResult,
 } from "../../../../application/useCases/mcp/simulatecompanytool";
+import { MultipartRequestError } from "../../../../infrastructure/mcp/tools/RegisterCompanyTools/multipartRequestFiles";
+import { isSimulationMultipart, parseSimulationUpload, readExpectedUpdatedAt } from "./simulationUploadTransport";
 
 const companyRepository = createCompanyRepository();
 
@@ -20,7 +23,7 @@ export const toPublicSimulationData = (result: SimulateCompanyToolResult) => ({
 
 /**
  * POST /api/mcp-simulation/:companyId/simulate
- * Body: { toolName, prompt?, args? }
+ * Body: { toolName, prompt?, args? }, or the same control data with request-local files.
  *
  * Runs the company's registered MCP tool once through the real pipeline and
  * returns only the public conversational simulation projection. Raw MCP content,
@@ -31,9 +34,28 @@ export async function simulateMcpToolController(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
+  const contentType = req.get("Content-Type");
+  const multipart = isSimulationMultipart(contentType);
   try {
     const { companyId } = req.params;
-    const { toolName, prompt, args } = req.body ?? {};
+    let params: SimulateCompanyToolParams;
+    if (multipart) {
+      try {
+        params = await parseSimulationUpload(req.body, contentType);
+      } finally {
+        req.body = undefined;
+      }
+    } else {
+      const { toolName, prompt, args, expectedUpdatedAt } = req.body ?? {};
+      if (Object.hasOwn(req.body ?? {}, "files")) throw new MultipartRequestError("Use the file picker to provide files for this run.");
+      if ((toolName != null && (typeof toolName !== "string" || toolName.length > 128)) ||
+          (prompt != null && typeof prompt !== "string") ||
+          (args != null && (typeof args !== "object" || Array.isArray(args)))) {
+        throw new MultipartRequestError("Provide a tool name, a text prompt and an arguments object.");
+      }
+      const revision = readExpectedUpdatedAt(expectedUpdatedAt);
+      params = { toolName, prompt, args, ...(revision && { expectedUpdatedAt: revision }) };
+    }
 
     const company = await companyRepository.findById(companyId as string);
     if (!company) {
@@ -41,11 +63,12 @@ export async function simulateMcpToolController(
       return;
     }
 
-    const result = await simulateCompanyTool(company as any, {
-      toolName,
-      prompt,
-      args,
-    });
+    if (params.expectedUpdatedAt !== undefined && (!company.updatedAt ||
+        new Date(company.updatedAt).getTime() !== Date.parse(params.expectedUpdatedAt))) {
+      res.status(409).json({ success: false, error: "The saved configuration changed. Refresh it before testing again." });
+      return;
+    }
+    const result = await simulateCompanyTool(company, params);
 
     // Deliberately enumerate the contract instead of forwarding the internal
     // use-case object. Future raw fields therefore cannot leak by accident.
@@ -56,7 +79,13 @@ export async function simulateMcpToolController(
       data: publicData,
     });
   } catch (error) {
-    next(error);
+    if (error instanceof MultipartRequestError) {
+      res.status(error.status).json({ success: false, error: error.message });
+    } else if (multipart) {
+      res.status(500).json({ success: false, error: "The simulation upload could not be completed." });
+    } else {
+      next(error);
+    }
   }
 }
 
@@ -78,13 +107,19 @@ export async function listMcpToolsController(
       return;
     }
 
-    const tools = await listCompanyMcpTools(company as any);
+    const revision = readExpectedUpdatedAt(req.query?.expectedUpdatedAt);
+    if (revision && (!company.updatedAt || new Date(company.updatedAt).getTime() !== Date.parse(revision))) {
+      res.status(409).json({ success: false, error: "The saved configuration changed. Refresh it before testing again." });
+      return;
+    }
+    const tools = await listCompanyMcpTools(company);
 
-    res.status(200).json({
+    res.set("Cache-Control", "no-store").status(200).json({
       success: true,
       data: tools,
     });
   } catch (error) {
-    next(error);
+    if (error instanceof MultipartRequestError) res.status(error.status).json({ success: false, error: error.message });
+    else next(error);
   }
 }

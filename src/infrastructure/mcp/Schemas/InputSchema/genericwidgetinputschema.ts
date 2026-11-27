@@ -1,5 +1,42 @@
 import { z } from "zod";
 import { ApiParam } from "../../../../domain/types/apiparam.types";
+import { isSafeMultipartInputName, multipartInputName } from "../../../../domain/utils/multipartApiConfig";
+
+const toolFileSchema = z.object({
+  file_id: z.string().min(1).max(512),
+  download_url: z.string().min(1).max(8192),
+  file_name: z.string().max(255).optional(),
+  mime_type: z.string().max(128).optional(),
+});
+
+function buildMultipartInputSchema(params: ApiParam[], body: ApiParam[], endpoint: string) {
+  const shape: Record<string, z.ZodTypeAny> = Object.create(null);
+  let path = endpoint.split("?", 1)[0];
+  try { path = decodeURIComponent(path); } catch { /* The executor rejects a malformed path. */ }
+  const pathFields = new Set(Array.from(path.matchAll(/\{([a-zA-Z0-9_-]+)\}|(?<=\/):([a-zA-Z0-9_-]+)/g), (match) => match[1] || match[2]));
+  for (const param of params) {
+    const key = String(param?.key || "").replace(/^[{:]|[}]$/g, "").trim();
+    const name = param.inputName?.trim() || key;
+    if (param.isDynamic === false || !isSafeMultipartInputName(name) || param.type === "file") continue;
+    const isPath = pathFields.has(key);
+    const field = isPath
+      ? z.union([z.string(), z.number()]).describe(`The actual ${name} of the upload destination. Do not guess this value.`)
+      : z.union([z.string(), z.number(), z.boolean()]).describe(param.description || `Value for ${name}.`);
+    shape[name] = isPath || param.required ? field : field.optional();
+  }
+  for (const key of pathFields) {
+    if (params.some((param) => String(param?.key || "").replace(/^[{:]|[}]$/g, "").trim() === key) || !isSafeMultipartInputName(key)) continue;
+    shape[key] = z.union([z.string(), z.number()]).describe(`The actual ${key} of the upload destination. Do not guess this value.`);
+  }
+  for (const part of body) {
+    if (part.isDynamic === false) continue;
+    const field = part.type === "file"
+      ? toolFileSchema.describe("Use an actual file selected by the user; never invent a file reference or use a path or generic URL.")
+      : z.union([z.string(), z.number(), z.boolean()]).describe(part.description || `Value for the form part ${part.key}.`);
+    shape[multipartInputName(part)] = part.required ? field : field.optional();
+  }
+  return z.object(shape).strict();
+}
 
 const createField = (param: ApiParam): z.ZodTypeAny => {
   let field: z.ZodTypeAny;
@@ -76,12 +113,14 @@ const createField = (param: ApiParam): z.ZodTypeAny => {
 export interface CustomMcpInputSchemaContext {
   endpoint?: string;
   method?: string;
+  multipartBody?: ApiParam[];
 }
 
 export const buildCustomMcpInputSchema = (
   params: ApiParam[] = [],
   context: CustomMcpInputSchemaContext = {},
 ): z.ZodObject<any> => {
+  if (context.multipartBody) return buildMultipartInputSchema(params, context.multipartBody, context.endpoint || "");
   const shape: Record<string, z.ZodTypeAny> = {};
 
   const dynamicParams = params.filter(

@@ -97,7 +97,12 @@ TOOL USAGE
 • Only call tools that are registered by this company.
 • Never fabricate tool results.
 • Never assume an operation succeeded unless the tool confirms success.
+${company.apis?.some((api) => api.bodyMode === "multipart") ? `
+FORM-DATA ACTIONS
 
+• Ask for the real destination and explicit confirmation before a form-data action. Use only attachments selected by the user through a supported file input, never fabricated references, filenames, paths or arbitrary links.
+• If file handoff is unavailable, direct the workspace owner to SoftTech MCP simulation. Do not retry an unconfirmed upload or switch to another write tool until the user has checked the destination and confirmed a new action.
+` : ""}
 GOAL
 
 Your goal is to make the interaction feel like the user is directly using the company's application through ChatGPT.

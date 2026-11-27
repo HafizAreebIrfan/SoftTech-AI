@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { ICompanyRepository } from "../../../ports/companies/register/companyregisterrepository";
-import { buildInputFieldMap } from "./companyapidetails";
+import { applySavedBodyConfig, previousRequestConfig, savedBodyRows } from "./companyapidetails";
 import { resolveApiUiPreferences } from "../../../../domain/utils/apiUiPreferences";
+import { isMultipartFileType, MultipartApiConfigError } from "../../../../domain/utils/multipartApiConfig";
 
 export class ApiManagementError extends Error {
   constructor(message: string, public status = 422) { super(message); }
 }
-const allowedFields = new Set(["name", "method", "baseUrl", "endpoint", "authType", "authHeader", "apiKey", "bearerToken", "oauth", "requiresAuth", "params", "headers", "body", "mcpDescription", "sampleResponse", "isWidgetEnabled", "isMapViewEnabled", "uiConfig", "clearCredentials", "audience", "platformType", "isCheckout", "webCheckoutUrl", "mobileDeepLinkUrl", "isRealtimeApi", "streamUrl"]);
+const allowedFields = new Set(["name", "method", "baseUrl", "endpoint", "authType", "authHeader", "apiKey", "bearerToken", "oauth", "requiresAuth", "params", "headers", "body", "bodyMode", "mcpDescription", "sampleResponse", "isWidgetEnabled", "isMapViewEnabled", "uiConfig", "clearCredentials", "audience", "platformType", "isCheckout", "webCheckoutUrl", "mobileDeepLinkUrl", "isRealtimeApi", "streamUrl"]);
 const authTypes: Record<string, string> = { "noauth": "NONE", "none": "NONE", "apikey": "API Key", "bearer": "Bearer Token", "bearertoken": "Bearer Token", "basic": "Basic Auth", "basicauth": "Basic Auth", "oauth": "OAuth 2.0", "oauth2.0": "OAuth 2.0", "oauth2": "OAuth 2.0", "useroauth": "oauth_user", "oauthuser": "oauth_user" };
 const text = (value: unknown, label: string, max = 2000) => {
   if (typeof value !== "string" || value.length > max || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) throw new ApiManagementError(`${label} is invalid.`);
@@ -31,7 +32,8 @@ const normalizeRows = (input: unknown, previous: unknown, label: string): any[] 
     const matchKey = label === "Headers" ? key.toLowerCase() : key;
     if (!key || key.split(".").some((part: string) => ["__proto__", "constructor", "prototype"].includes(part)) || seen.has(matchKey)) throw new ApiManagementError(`${label} field names must be nonempty and unique.`);
     seen.add(matchKey);
-    const prior = old.find((row: any) => (label === "Headers" ? String(row?.key || row?.name || "").toLowerCase() : String(row?.key || row?.name || "")) === matchKey);
+    if (isMultipartFileType(entry.type)) throw new ApiManagementError(`File fields are only supported in multipart Body, not ${label}.`);
+    const prior = old.find((row: any) => !isMultipartFileType(row?.type) && (label === "Headers" ? String(row?.key || row?.name || "").toLowerCase() : String(row?.key || row?.name || "")) === matchKey);
     const value = entry.value === undefined ? prior?.value : entry.value;
     if (value === undefined && entry.isDynamic === false) throw new ApiManagementError(`Enter a value for ${key}, or remove the field.`);
     if (value !== undefined && JSON.stringify(value).length > 16000) throw new ApiManagementError(`${key} is too large.`);
@@ -56,10 +58,19 @@ const normalizeRows = (input: unknown, previous: unknown, label: string): any[] 
   });
 };
 
-const configureApi = (previous: any, changes: any, isNew: boolean, allowIncompleteAuth = false): any => {
+const buildApi = (saved: any, changes: any, isNew: boolean, allowIncompleteAuth: boolean): any => {
   if (!changes || typeof changes !== "object" || Array.isArray(changes) || Object.keys(changes).some((key) => !allowedFields.has(key))) throw new ApiManagementError("The API changes contain unsupported fields.");
+  const display: any = resolveApiUiPreferences(changes, saved);
+  if (changes.mcpDescription !== undefined) display.mcpDescription = text(changes.mcpDescription, "mcpDescription", 8000);
+  if (changes.sampleResponse !== undefined) {
+    if (JSON.stringify(changes.sampleResponse).length > 250000) throw new ApiManagementError("Sample response is too large.");
+    display.sampleResponse = changes.sampleResponse;
+  }
+  if (!isNew && Object.keys(changes).every((key) => ["isWidgetEnabled", "isMapViewEnabled", "uiConfig", "mcpDescription", "sampleResponse"].includes(key))) return { ...saved, ...display };
+  const previous = (isNew ? undefined : previousRequestConfig(saved, changes)) || {};
   const next: any = { ...previous };
-  for (const key of ["name", "method", "baseUrl", "endpoint", "authHeader", "mcpDescription"] as const) if (changes[key] !== undefined) next[key] = text(changes[key], key, key === "mcpDescription" ? 8000 : 2000);
+  if (changes.bodyMode !== undefined) next.bodyMode = changes.bodyMode;
+  for (const key of ["name", "method", "baseUrl", "endpoint", "authHeader"] as const) if (changes[key] !== undefined) next[key] = text(changes[key], key);
   if (!next.name || !next.baseUrl || !next.endpoint) throw new ApiManagementError("API name, base URL and endpoint are required.");
   const base = url(next.baseUrl, "Base URL");
   if (!isNew && changes.baseUrl && previous.baseUrl && base.origin !== new URL(previous.baseUrl).origin) {
@@ -89,8 +100,9 @@ const configureApi = (previous: any, changes: any, isNew: boolean, allowIncomple
     if (!oauth || typeof oauth !== "object" || Array.isArray(oauth) || Object.keys(oauth).some((key) => !["authorizationUrl", "tokenUrl", "clientId", "clientSecret", "scopes", "flow"].includes(key))) throw new ApiManagementError("Invalid OAuth configuration.");
     const oldOauth = next.oauth || {};
     const replacement = typeof oauth.clientSecret === "string" && oauth.clientSecret.trim();
-    const changedIdentity = ["clientId", "tokenUrl", "authorizationUrl"].some((key) => oauth[key] !== undefined && oauth[key] !== oldOauth[key]);
-    if (changedIdentity && (oldOauth.clientSecret || next.oauthClientSecret) && !replacement && !changes.clearCredentials) throw new ApiManagementError("Changing the OAuth client or issuer requires a replacement secret or explicit credential removal.");
+    const savedOAuth = saved.oauth || {};
+    const changedIdentity = ["clientId", "tokenUrl", "authorizationUrl"].some((key) => oauth[key] !== undefined && oauth[key] !== savedOAuth[key]);
+    if (changedIdentity && (savedOAuth.clientSecret || saved.oauthClientSecret) && !replacement && !changes.clearCredentials) throw new ApiManagementError("Changing the OAuth client or issuer requires a replacement secret or explicit credential removal.");
     next.oauth = { ...oldOauth };
     for (const key of ["authorizationUrl", "tokenUrl", "clientId", "flow"] as const) if (oauth[key] !== undefined) {
       const value = text(oauth[key], `OAuth ${key}`);
@@ -106,7 +118,11 @@ const configureApi = (previous: any, changes: any, isNew: boolean, allowIncomple
       next.oauth.scopes = oauth.scopes.map((scope: unknown) => text(scope, "Scope", 200));
     }
   }
-  for (const [field, label] of [["params", "Parameters"], ["headers", "Headers"], ["body", "Body"]] as const) if (changes[field] !== undefined) next[field] = normalizeRows(changes[field], changes.clearCredentials && field === "headers" ? next.headers : previous[field], label);
+  for (const [field, label, legacy] of [["params", "Parameters", "apiQueryParams"], ["headers", "Headers", "apiHeaders"]] as const) if (changes[field] !== undefined) {
+    next[field] = normalizeRows(changes[field], next[field], label);
+    delete next[legacy];
+  }
+  if (changes.body !== undefined || changes.bodyMode !== undefined) next.body = savedBodyRows(previous, changes, (rows, old) => normalizeRows(rows, old, "Body"));
   if (changes.requiresAuth !== undefined) next.requiresAuth = changes.requiresAuth === true;
   if (changes.audience !== undefined) {
     if (!["admin", "customer"].includes(changes.audience)) throw new ApiManagementError("Choose a valid API audience.");
@@ -130,13 +146,8 @@ const configureApi = (previous: any, changes: any, isNew: boolean, allowIncomple
     }
     next[key] = value;
   }
-  if (changes.sampleResponse !== undefined) {
-    if (JSON.stringify(changes.sampleResponse).length > 250000) throw new ApiManagementError("Sample response is too large.");
-    next.sampleResponse = changes.sampleResponse;
-  }
-  Object.assign(next, resolveApiUiPreferences(changes, previous));
-  if (isNew || ["params", "body", "headers", "endpoint"].some((field) => changes[field] !== undefined)) next.inputFieldMap = buildInputFieldMap(next);
-  if (isNew || ["baseUrl", "endpoint", "method", "params", "body", "headers", "authType", "oauth", "apiKey", "bearerToken"].some((field) => changes[field] !== undefined)) next.testedonregister = false;
+  Object.assign(next, display);
+  applySavedBodyConfig(next, isNew ? undefined : saved, ["body", "bodyMode", "params", "headers", "endpoint"].some((field) => changes[field] !== undefined));
   for (const field of ["name", "endpoint", "method"]) {
     const legacy = { name: "apiName", endpoint: "apiEndpoint", method: "apiMethod" }[field];
     if (changes[field] !== undefined && legacy in next) next[legacy] = next[field];
@@ -148,6 +159,14 @@ const configureApi = (previous: any, changes: any, isNew: boolean, allowIncomple
     if (["OAuth 2.0", "oauth_user"].includes(next.authType) && (!next.oauth?.tokenUrl || !next.oauth?.clientId || (next.authType === "oauth_user" && !next.oauth.authorizationUrl))) throw new ApiManagementError("Complete the OAuth endpoints and client ID for this new API.");
   }
   return next;
+};
+
+const configureApi = (saved: any, changes: any, isNew: boolean, allowIncompleteAuth = false) => {
+  try { return buildApi(saved, changes, isNew, allowIncompleteAuth); }
+  catch (error) {
+    if (error instanceof MultipartApiConfigError) throw new ApiManagementError(error.message);
+    throw error;
+  }
 };
 
 const withNewIdentity = (api: any, apis: any[]) => {

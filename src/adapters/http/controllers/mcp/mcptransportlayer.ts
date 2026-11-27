@@ -12,6 +12,9 @@ export interface McpRequestContext {
   userId?: string;
   sessionId?: string;
   mcpSlug?: string;
+  savedRevision?: number;
+  savedCompanyId?: string;
+  savedUploadApis?: Array<{ id?: string; endpoint: string; method?: string; mcpToolName?: string }>;
   req?: Request;
 }
 
@@ -157,10 +160,16 @@ const handleExistingSessionRequest = async (
     sendSessionNotFound(res);
     return;
   }
-  if (req.method === "POST" && ["tools/list", "tools/call"].includes(req.body?.method)) {
+  const messages = Array.isArray(req.body) ? req.body : [req.body];
+  if (req.method === "POST" && messages.some((message) => ["tools/list", "tools/call"].includes(message?.method))) {
     const company = await CompanyModel.findOne({ mcpSlug: session.mcpSlug })
-      .select("apis.endpoint apis.method apis.mcpToolName apis.isWidgetEnabled apis.isMapViewEnabled apis.uiConfig")
+      .select("updatedAt apis.id apis.bodyMode apis.endpoint apis.method apis.mcpToolName apis.isWidgetEnabled apis.isMapViewEnabled apis.uiConfig")
       .lean();
+    if (currentContext && company) {
+      currentContext.savedCompanyId = String(company._id);
+      currentContext.savedRevision = company.updatedAt ? new Date(company.updatedAt).getTime() : undefined;
+      currentContext.savedUploadApis = company.apis?.filter((api) => api.bodyMode === "multipart");
+    }
     refreshCompanyToolUiPreferences(session.server, (company || { apis: [] }) as any);
   }
 
@@ -264,8 +273,8 @@ const logMcpError = (req: Request, error: unknown) => {
     path: req.path,
     accept: req.headers.accept,
     sessionId: getSessionIdFromHeader(req),
-    requestBody: req.body,
-    error,
+    rpcMethod: req.body?.method,
+    errorType: error instanceof Error ? error.name : "Unknown Error",
   });
 };
 

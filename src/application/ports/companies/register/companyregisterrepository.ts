@@ -11,7 +11,7 @@ export interface ICompanyRepository {
   update(companyId: string, updates: Partial<ICompany>): Promise<ICompany | null>;
   /** Atomic, timestamp-guarded write; undefined also supports legacy rows without timestamps. */
   updatePlanSelectionIfCurrent?(companyId: string, expectedUpdatedAt: Date | undefined, updates: CompanyPlanSelectionUpdate): Promise<ICompany | null>;
-  updateApisIfCurrent?(companyId: string, expectedUpdatedAt: Date, apis: NonNullable<ICompany["apis"]>): Promise<ICompany | null>;
+  updateApisIfCurrent?(companyId: string, expectedUpdatedAt: Date | undefined, apis: NonNullable<ICompany["apis"]>, updates?: Partial<Pick<ICompany, "onboardingStep" | "authStrategy" | "googleMapsApiKey">>): Promise<ICompany | null>;
   advanceDashboardOnboarding?(companyId: string, step: number): Promise<ICompany | null>;
   findTopCompanies?(limit: number): Promise<ICompany[] | null>;
   findLatestCompanies(limit: number): Promise<ICompany[] | null>;

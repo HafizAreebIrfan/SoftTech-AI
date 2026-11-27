@@ -1,4 +1,7 @@
 import { IApi } from "../../../../domain/types/company.types";
+import { MultipartApiConfigError, validateMultipartApiConfig } from "../../../../domain/utils/multipartApiConfig";
+import { buildMultipartApiUrl, buildMultipartForm, multipartHeaders } from "./multipartForm";
+import { MultipartRequestError, requireMultipartWorkspaceAccess } from "./multipartRequestFiles";
 import {
   NormalizedAuthType,
   IUserAuthRequiredNotice,
@@ -100,7 +103,9 @@ export const callRegisteredApi = async (
   input: any,
   req?: any,
   recovery?: SearchRecoveryInfo,
+  signal?: AbortSignal,
 ) => {
+  if (api.bodyMode === "multipart") return executeMultipartCall(companyId, api, input, req, signal);
   const method = (api.method || "GET").toUpperCase();
 
   // First attempt: exactly what the model asked for.
@@ -293,6 +298,118 @@ const withFilterValue = (
   }
   return base;
 };
+
+const multipartResponseLimit = 256 * 1024;
+
+async function checkMultipartResponse(response: Response) {
+  if (response.status === 202) {
+    await response.body?.cancel().catch(() => {});
+    throw new MultipartRequestError("The upstream API accepted the request (HTTP 202), but completion is not confirmed. Check the destination before sending it again.", 202);
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw new MultipartRequestError(`The upstream API rejected the upload (HTTP ${response.status}). Check the saved credentials and request fields before trying again.`, response.status);
+  }
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.body) return;
+  if (!/\bjson\b/i.test(contentType)) {
+    await response.body.cancel().catch(() => {});
+    return;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  let result: unknown;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      size += chunk.value.byteLength;
+      if (size > multipartResponseLimit) throw new Error();
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    text += decoder.decode();
+    if (!text.trim()) return;
+    result = JSON.parse(text);
+  } catch {
+    throw new MultipartRequestError("The upload response could not be verified. Check the destination before sending it again.", 502);
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  if (result && typeof result === "object" && !Array.isArray(result)) {
+    const { success, ok, error, errors, status } = result as Record<string, unknown>;
+    const hasErrors = Array.isArray(errors) ? errors.length > 0 : Boolean(errors);
+    if (success === false || ok === false || Boolean(error) || hasErrors || /^(failed|failure|error)$/i.test(String(status || ""))) {
+      throw new MultipartRequestError("The upstream API reported an unsuccessful upload. Check the destination and request fields before trying again.", 422);
+    }
+  }
+}
+
+async function multipartUpstreamHeaders(api: IApi, signal: AbortSignal) {
+  const headers: Record<string, string> = Object.create(null);
+  headers.Accept = "application/json";
+  for (const row of normalizeConfiguredParameters(api.headers)) {
+    if (row.isDynamic === true) throw new MultipartRequestError("Multipart requests require saved, static headers.");
+    if (typeof row.key === "string" && typeof row.value === "string" && row.value.trim()) headers[row.key.trim()] = row.value.trim();
+  }
+  const result = multipartHeaders(headers);
+  const auth = normalizeAuthType(api.authType, (api.oauth as any)?.flow);
+  const setHeader = (name: string, value: string) => {
+    for (const key of Object.keys(result)) if (key.toLowerCase() === name.toLowerCase()) delete result[key];
+    result[name] = value;
+  };
+  const savedAuthorization = Object.entries(result).find(([key]) => key.toLowerCase() === "authorization")?.[1];
+  const basic = /^basic(?:\s*auth)?$/i.test(api.authType || "");
+  if (auth === "OAUTH_USER" || api.requiresAuth && auth === "NONE" && !basic) {
+    throw new MultipartRequestError("This upload requires per-user upstream authorization, which isn’t supported for Form data yet. Use an API with saved workspace credentials.", 403);
+  }
+  if (auth === "BEARER") {
+    if (api.bearerToken) setHeader("Authorization", `Bearer ${api.bearerToken}`);
+    else if (!savedAuthorization || !/^Bearer\s+\S+$/i.test(savedAuthorization)) throw new MultipartRequestError("Save the API’s upstream Bearer token before uploading.");
+  } else if (auth === "API_KEY") {
+    const name = api.authHeader?.trim() || "x-api-key";
+    if (!Object.hasOwn(multipartHeaders({ [name]: "" }), name)) throw new MultipartRequestError("Choose a valid API key header for the upload.");
+    if (api.apiKey) setHeader(name, api.apiKey);
+    else if (!Object.entries(result).some(([key, value]) => key.toLowerCase() === name.toLowerCase() && value)) throw new MultipartRequestError("Save the API’s upstream key before uploading.");
+  } else if (auth === "OAUTH") {
+    let token: string;
+    try { token = await getAccessToken(api.oauth, false, api.name, signal); }
+    catch { throw new MultipartRequestError("The saved upstream OAuth credentials could not authorize this upload.", 403); }
+    setHeader("Authorization", `Bearer ${token}`);
+  } else if (basic) {
+    if (api.apiKey && /^Basic\s+\S+$/i.test(api.apiKey) && !savedAuthorization) setHeader("Authorization", api.apiKey);
+    else if (!/^Basic\s+\S+$/i.test(savedAuthorization || "")) throw new MultipartRequestError("Save the API’s Basic credentials before uploading.");
+  }
+  if (Object.values(result).some((value) => /\{\{[^}]+\}\}|\$\{[^}]+\}/.test(value))) {
+    throw new MultipartRequestError("Resolve the placeholder in the saved headers or credentials before uploading.");
+  }
+  return result;
+}
+
+async function executeMultipartCall(companyId: string, api: IApi, input: unknown, req?: any, requestSignal?: AbortSignal) {
+  requireMultipartWorkspaceAccess(companyId, req?.headers?.authorization, env.JWT_SECRET);
+  let fields: NonNullable<ReturnType<typeof validateMultipartApiConfig>>;
+  try { fields = validateMultipartApiConfig(api) || []; }
+  catch (error) {
+    if (error instanceof MultipartApiConfigError) throw new MultipartRequestError(error.message);
+    throw error;
+  }
+  const url = buildMultipartApiUrl(api, normalizeConfiguredParameters(api.params), input);
+  const timeout = AbortSignal.timeout(25_000);
+  const signal = requestSignal ? AbortSignal.any([requestSignal, timeout]) : timeout;
+  const headers = await multipartUpstreamHeaders(api, signal);
+  const body = await buildMultipartForm(companyId, fields, input, signal);
+  let response: Response;
+  try {
+    response = await fetch(url, { method: String(api.method).trim().toUpperCase(), headers, body, signal, redirect: "error" });
+  } catch {
+    throw new MultipartRequestError("The upload outcome is unknown. SoftTech did not retry. Check the destination before sending it again.", 502);
+  }
+  await checkMultipartResponse(response);
+  return { httpStatus: response.status };
+}
 
 const executeApiCall = async (
   companyId: string,

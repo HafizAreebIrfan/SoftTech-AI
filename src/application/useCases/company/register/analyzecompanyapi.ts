@@ -1,23 +1,35 @@
 import { ICompanyRepository } from "../../../ports/companies/register/companyregisterrepository";
 import { analyzeApiResponse } from "../../../../infrastructure/mcp/schema_analyzer/analyzer";
 import { isStaleOrInvalidDescription } from "../../../../infrastructure/mcp/tools/RegisterCompanyTools/mcpDescriptionGenerator";
-import { buildInputFieldMap, buildOutputFieldMap } from "./companyapidetails";
+import { ApiDetailsConflictError, buildInputFieldMap, buildOutputFieldMap } from "./companyapidetails";
 
 export async function analyzeSingleApi(
   companyRepository: ICompanyRepository,
   companyId: string,
   apiIndex: number,
-  sampleResponse?: any
+  sampleResponse?: any,
+  apiId?: unknown,
 ): Promise<any> {
   const company = await companyRepository.findById(companyId);
-  if (!company || !company.apis || !company.apis[apiIndex]) {
+  const apis = company?.apis;
+  const targetApi = Number.isSafeInteger(apiIndex) && apiIndex >= 0 ? apis?.[apiIndex] : undefined;
+  const guarded = apiId !== undefined;
+
+  if (guarded) {
+    const savedId = targetApi?.id ?? (targetApi as { _id?: unknown })?._id;
+    if (typeof apiId !== "string" || !apiId.trim() || savedId == null || String(savedId) !== apiId) {
+      throw new ApiDetailsConflictError();
+    }
+    // Guarded callers must not fall back to saving an unchecked snapshot.
+    if (!companyRepository.updateApisIfCurrent) throw new ApiDetailsConflictError();
+  }
+  if (!targetApi) {
     throw new Error(`API at index ${apiIndex} not found for company ${companyId}`);
   }
 
-  const targetApi = company.apis[apiIndex];
-  let sample = sampleResponse || (targetApi as any).sampleResponse || (targetApi as any).sampleresponse;
+  let sample = sampleResponse || targetApi.sampleResponse || (targetApi as any).sampleresponse;
 
-  if (!sample && (targetApi.method || "GET").toUpperCase() === "GET" && targetApi.baseUrl && targetApi.endpoint) {
+  if (!sample && targetApi.bodyMode !== "multipart" && (targetApi.method || "GET").toUpperCase() === "GET" && targetApi.baseUrl && targetApi.endpoint) {
     try {
       const fullUrl = targetApi.baseUrl.replace(/\/+$/, "") + "/" + targetApi.endpoint.replace(/^\/+/, "").replace(/\{[^}]+\}/g, "1");
       const resp = await fetch(fullUrl, {
@@ -40,38 +52,37 @@ export async function analyzeSingleApi(
   }
 
   const parsedSample = typeof sample === "string" ? JSON.parse(sample) : sample;
-  (company.apis[apiIndex] as any).sampleresponse = parsedSample;
-  (company.apis[apiIndex] as any).sampleResponse = parsedSample;
-
   const generatedSchema = await analyzeApiResponse(parsedSample, {
     apiName: targetApi.name,
     endpoint: targetApi.endpoint,
   });
 
-  company.apis[apiIndex].apiSchema = generatedSchema as any;
-  company.apis[apiIndex].inputFieldMap = buildInputFieldMap(company.apis[apiIndex]);
-  company.apis[apiIndex].outputFieldMap = buildOutputFieldMap({
-    ...company.apis[apiIndex],
-    apiSchema: generatedSchema,
-  });
-
-  if (
-    (generatedSchema as any)?.toolDescription &&
-    !isStaleOrInvalidDescription((generatedSchema as any).toolDescription)
-  ) {
-    company.apis[apiIndex].mcpDescription = (generatedSchema as any).toolDescription;
+  const analyzedApi = {
+    ...targetApi,
+    sampleresponse: parsedSample,
+    sampleResponse: parsedSample,
+    apiSchema: generatedSchema as any,
+    inputFieldMap: buildInputFieldMap(targetApi),
+    outputFieldMap: buildOutputFieldMap({ ...targetApi, apiSchema: generatedSchema }),
+    isAnalyzed: true,
+    ...(targetApi.bodyMode !== "multipart" ? { isTested: true } : {}),
+  };
+  if (generatedSchema?.toolDescription && !isStaleOrInvalidDescription(generatedSchema.toolDescription)) {
+    analyzedApi.mcpDescription = generatedSchema.toolDescription;
   }
-  (company.apis[apiIndex] as any).isAnalyzed = true;
-  (company.apis[apiIndex] as any).isTested = true;
 
-  await companyRepository.update(companyId, {
-    apis: company.apis,
+  const updatedApis = apis.map((api, index) => index === apiIndex ? analyzedApi : api);
+  if (companyRepository.updateApisIfCurrent && (guarded || apis.some((api) => api.bodyMode === "multipart"))) {
+    // Analysis can outlive a bulk save or reorder. Never write back a stale snapshot.
+    if (!await companyRepository.updateApisIfCurrent(companyId, company.updatedAt, updatedApis)) throw new ApiDetailsConflictError();
+  } else await companyRepository.update(companyId, {
+    apis: updatedApis,
     updatedAt: new Date(),
   });
 
   return {
     apiIndex,
     apiSchema: generatedSchema,
-    api: company.apis[apiIndex],
+    api: analyzedApi,
   };
 }

@@ -49,6 +49,7 @@ export interface ICompanyAuthStrategy {
 }
 
 export interface IApi {
+  id?: string;
   name: string;
   mcpToolName?: string;
   mcpDescription?: string;
@@ -59,6 +60,7 @@ export interface IApi {
   requiresAuth?: boolean;
   headers?: any[];
   params?: ApiParam[];
+  bodyMode?: "json" | "multipart";
   body?: ApiParam[];
   apiKey?: string;
   authHeader?: string;

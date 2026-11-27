@@ -83,6 +83,26 @@ export const validateConfig = (oauth?: IOAuth, apiName?: string): void => {
   }
 };
 
+async function readUploadTokenResponse(response: Response): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      bytes += value.byteLength;
+      if (bytes > 64 * 1024) throw new Error("OAuth token response exceeded the size limit.");
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 /**
  * Performs the HTTP request to obtain a client_credentials token.
  */
@@ -91,6 +111,7 @@ const requestNewToken = async (
   clientId: string,
   clientSecret: string,
   apiName?: string,
+  uploadSignal?: AbortSignal,
 ): Promise<TokenCacheEntry> => {
   const name = apiName || "API";
   const credentials = Buffer.from(
@@ -113,6 +134,7 @@ const requestNewToken = async (
         Accept: "application/json",
       },
       body: bodyParams.toString(),
+      ...(uploadSignal && { signal: uploadSignal, redirect: "error" }),
     });
   } catch (error: any) {
     throw new Error(
@@ -120,13 +142,12 @@ const requestNewToken = async (
     );
   }
 
-  const responseText = await response.text();
-
-  if (!response.ok) {
-    throw new Error(
-      `OAuth token request for "${name}" failed with status ${response.status}.`,
-    );
+  if (!response.ok && uploadSignal) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error(`OAuth token request for "${name}" failed with status ${response.status}.`);
   }
+  const responseText = uploadSignal ? await readUploadTokenResponse(response) : await response.text();
+  if (!response.ok) throw new Error(`OAuth token request for "${name}" failed with status ${response.status}.`);
 
   let data: any;
 
@@ -167,12 +188,21 @@ export const getAccessToken = async (
   oauth?: IOAuth,
   forceRefresh = false,
   apiName?: string,
+  uploadSignal?: AbortSignal,
 ): Promise<string> => {
   validateConfig(oauth, apiName);
 
   const tokenUrl = oauth!.tokenUrl!.trim();
   const clientId = oauth!.clientId!.trim();
   const clientSecret = oauth!.clientSecret!.trim();
+  if (uploadSignal) {
+    const url = new URL(tokenUrl);
+    if (url.protocol !== "https:" || url.username || url.password || url.hash) {
+      throw new Error("The upload token endpoint must use HTTPS without embedded credentials.");
+    }
+    // Upload credentials must not share a cached token across workspaces or credential rotations.
+    return (await requestNewToken(tokenUrl, clientId, clientSecret, apiName, uploadSignal)).accessToken;
+  }
   const cacheKey = getCacheKey(tokenUrl, clientId);
 
   if (!forceRefresh) {

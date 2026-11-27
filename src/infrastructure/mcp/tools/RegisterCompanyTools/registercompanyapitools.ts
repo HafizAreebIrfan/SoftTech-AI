@@ -2,6 +2,8 @@ import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ICompany } from "../../../../domain/types/company.types";
 import { resolveApiUiPreferences } from "../../../../domain/utils/apiUiPreferences";
+import { DEFAULT_MULTIPART_FILE_BYTES, multipartInputName, validateMultipartApiConfig } from "../../../../domain/utils/multipartApiConfig";
+import { MultipartRequestError } from "./multipartRequestFiles";
 import { genericWidgetOutputSchema } from "../../Schemas/OutputSchema/genericwidgetoutputschema";
 import {
   normalizeApiResponseToWidget,
@@ -173,6 +175,53 @@ export const refreshCompanyToolUiPreferences = (server: McpServer, company: ICom
   for (const refresh of uiPreferenceRefreshers.get(server) || []) refresh(company);
 };
 
+const revisionTime = (company: ICompany) => company.updatedAt ? new Date(company.updatedAt).getTime() : NaN;
+
+const registerMultipartTool = (server: McpServer, company: ICompany, api: NonNullable<ICompany["apis"]>[number], toolName: string) => {
+  const inputSchema = (() => {
+    try {
+      const body = validateMultipartApiConfig(api);
+      if (!body || !api.endpoint || !api.baseUrl) return;
+      const schema = buildCustomMcpInputSchema(normalizeConfiguredParameters(api.params), { endpoint: api.endpoint, multipartBody: body });
+      return { schema, files: body.filter((field) => field.type === "file") };
+    } catch { return; }
+  })();
+  const companyId = String(company._id || company.id || "");
+  if (!inputSchema || !companyId) return;
+  const apiId = String(api.id || (api as { _id?: unknown })._id || "");
+  const { schema, files } = inputSchema;
+  const registeredRevision = revisionTime(company);
+  server.registerTool(toolName, {
+    title: api.name,
+    description: `${api.name}: run the registered form-data action on the specified destination. Ask for the actual destination inputs and explicit confirmation before running. ${files.length ? "Use only files selected by the user, never guessed file references or paths. " : ""}Requires a verified workspace connection. If this client cannot supply files or authenticate, use SoftTech MCP simulation.`,
+    inputSchema: schema,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    _meta: {
+      "softtech/bodyMode": "multipart",
+      ...(apiId && { "softtech/apiId": apiId }),
+      "openai/fileParams": files.map(multipartInputName),
+      "softtech/fileMaxBytes": Object.fromEntries(files.map((field) => [multipartInputName(field), field.maxFileBytes ?? DEFAULT_MULTIPART_FILE_BYTES])),
+    },
+  }, async (input, extra) => {
+    const receipt = (text: string, httpStatus?: number, isError = false) => ({
+      content: [{ type: "text" as const, text }],
+      structuredContent: { title: "Form-data action", data: httpStatus === undefined ? {} : { httpStatus } },
+      ...(isError && { isError: true }),
+    });
+    try {
+      const request = mcpRequestContext.getStore();
+      if (request?.req && (request.savedCompanyId !== companyId || !Number.isFinite(registeredRevision) || request.savedRevision !== registeredRevision)) {
+        throw new MultipartRequestError("The saved configuration changed. Reconnect to load the current tool before sending files.", 409);
+      }
+      const result = await callRegisteredApi(companyId, apiId, api, input, request?.req, undefined, extra.signal);
+      return receipt(`The registered action completed (HTTP ${result.httpStatus}).`, result.httpStatus);
+    } catch (error) {
+      if (error instanceof MultipartRequestError) return receipt(error.message, error.status, true);
+      return receipt("The upload outcome was not confirmed. SoftTech did not retry. Check the destination before sending it again.", undefined, true);
+    }
+  });
+};
+
 export const registerCompanyApiTools = (
   server: McpServer,
   company: ICompany,
@@ -207,13 +256,17 @@ export const registerCompanyApiTools = (
   const toolDirectory = buildEntityToolDirectory(apis, apiToolNames);
 
   apis.forEach((api, index) => {
-    const apiId = String((api as any)._id || api.name || `api_${index + 1}`);
     const toolName = apiToolNames[index];
+    if (api.bodyMode === "multipart") {
+      registerMultipartTool(server, company, api, toolName);
+      return;
+    }
+    const apiId = String((api as any)._id || api.name || `api_${index + 1}`);
 
     const actionTools = { ...resolveActionTools(api, toolDirectory) };
     const currentRoute = recordRouteFor(api);
     const matchingUpdates = apis.map((candidate, index) => ({ api: candidate, index, route: recordRouteFor(candidate) })).filter((candidate) =>
-      ["PUT", "PATCH"].includes(String(candidate.api.method).toUpperCase()) && candidate.route?.endsWith("/{}") &&
+      candidate.api.bodyMode !== "multipart" && ["PUT", "PATCH"].includes(String(candidate.api.method).toUpperCase()) && candidate.route?.endsWith("/{}") &&
       (candidate.route === currentRoute || candidate.route.replace(/\/\{\}$/, "") === currentRoute));
     if (matchingUpdates.length === 1) {
       const update = matchingUpdates[0];
@@ -312,6 +365,12 @@ export const registerCompanyApiTools = (
     const toolHandler = async (input: any, extra: any) => {
         try {
           const store = mcpRequestContext.getStore();
+          if (store?.savedUploadApis?.some((saved) =>
+            api.id ? saved.id === api.id : api.mcpToolName ? saved.mcpToolName === api.mcpToolName :
+              saved.endpoint === api.endpoint && saved.method === api.method,
+          )) {
+            return { content: [{ type: "text" as const, text: "This tool now uses Form data. Reconnect to load its current inputs before running it." }], isError: true };
+          }
           const req = extra?.req || store?.req;
           const authHeader = store?.authHeader || req?.headers?.authorization;
 
@@ -1958,6 +2017,7 @@ const buildEntityToolDirectory = (
   // 1. First pass: find optionsTool (e.g. call_product_categories or call_product_category_list)
   let globalOptionsTool: string | undefined;
   apis.forEach((api, index) => {
+    if (api?.bodyMode === "multipart") return;
     const endpoint = String(api?.endpoint || "").toLowerCase();
     const name = String(api?.name || "").toLowerCase();
     const method = String(api?.method || "GET").toUpperCase();
@@ -1978,6 +2038,7 @@ const buildEntityToolDirectory = (
 
   // 2. Second pass: map CRUD and facet roles per entity
   apis.forEach((api, index) => {
+    if (api?.bodyMode === "multipart") return;
     const key = entityKeyFor(api);
     if (!key) return;
 

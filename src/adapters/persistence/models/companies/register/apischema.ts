@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 export const ApiSchema = new mongoose.Schema(
   {
+    id: { type: String },
     name: { type: String, required: true },
 
     mcpToolName: { type: String },
@@ -18,6 +19,7 @@ export const ApiSchema = new mongoose.Schema(
 
     params: { type: [mongoose.Schema.Types.Mixed], default: [] },
 
+    bodyMode: { type: String, enum: ["json", "multipart"], default: "json" },
     body: { type: [mongoose.Schema.Types.Mixed], default: [] },
 
     apiKey: { type: String },

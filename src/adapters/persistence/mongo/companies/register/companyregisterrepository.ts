@@ -38,10 +38,10 @@ export function createCompanyRepository(): ICompanyRepository {
       ).lean();
     },
 
-    async updateApisIfCurrent(companyId: string, expectedUpdatedAt: Date, apis): Promise<any> {
+    async updateApisIfCurrent(companyId, expectedUpdatedAt, apis, updates): Promise<any> {
       return await CompanyModel.findOneAndUpdate(
-        { _id: companyId, updatedAt: expectedUpdatedAt },
-        { $set: { apis, updatedAt: new Date(Math.max(Date.now(), expectedUpdatedAt.getTime() + 1)) } },
+        { _id: companyId, updatedAt: expectedUpdatedAt ?? null },
+        { $set: { ...updates, apis, updatedAt: new Date(Math.max(Date.now(), (expectedUpdatedAt?.getTime() ?? 0) + 1)) } },
         { returnDocument: "after", runValidators: true, timestamps: false },
       ).lean();
     },

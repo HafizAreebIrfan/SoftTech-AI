@@ -51,6 +51,7 @@ export const generateMcpDescription = (
   const endpoint = String(api.endpoint || api.apiEndpoint || "").trim();
   const method = String(api.method || api.apiMethod || "GET").toUpperCase();
   const apiName = String(api.name || api.apiName || "").trim();
+  if (api.bodyMode === "multipart") return `${apiName || "Registered action"}: sends Form data to the registered destination and returns a status receipt.`;
   const rawEntity = api.apiSchema?.entity;
   const isInvalidEntity = !rawEntity || typeof rawEntity !== "string" || rawEntity.includes("{") || rawEntity.includes("%7");
   const entity = String(!isInvalidEntity ? rawEntity : inferEntityFromEndpoint(endpoint, apiName)).toLowerCase();
