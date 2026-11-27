@@ -4,6 +4,7 @@ export interface ApiFieldRow {
   isDynamic?: boolean;
   type?: string;
   required?: boolean;
+  maxFileBytes?: number;
   description?: string;
   location?: string;
   [key: string]: unknown;

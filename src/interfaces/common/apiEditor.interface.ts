@@ -1,5 +1,6 @@
 import type { SavedApi } from "../../domain/company/companySnapshot";
 import type { ApiFieldRow } from "../../utils/mcp/apiFieldRows";
+import type { ApiBodyMode } from "../../types/apiBody.types";
 
 export interface ApiEditorProps {
   api?: SavedApi;
@@ -16,4 +17,6 @@ export interface ApiFieldsEditorProps {
   onChange: (rows: ApiFieldRow[]) => void;
   dynamic?: boolean;
   onPendingChange?: (pending: boolean) => void;
+  bodyMode?: ApiBodyMode;
+  onBodyModeChange?: (mode: ApiBodyMode) => void;
 }

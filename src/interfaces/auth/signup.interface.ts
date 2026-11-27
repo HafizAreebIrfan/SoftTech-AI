@@ -1,4 +1,7 @@
 import type { ToolUiConfig } from "./auth.interface";
+import type { ApiBodyMode } from "../../types/apiBody.types";
+import type { SignupResonse } from "../../domain/entities/CompanyRegister";
+import type { SignupApiFailure } from "./signupRecovery.interface";
 import {
   PlatformType,
   WidgetAudience,
@@ -25,6 +28,7 @@ export interface CompanyAuthStrategy {
 
 export interface ApiConnection {
   id: string;
+  mcpToolName?: string;
   apiName: string;
   apiMethod: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   apiEndpoint: string;
@@ -32,6 +36,7 @@ export interface ApiConnection {
   apiCredentials?: string;
   apiQueryParams?: string;
   apiRequestBody?: string;
+  bodyMode?: ApiBodyMode;
   platformType?: PlatformType;
   audience?: WidgetAudience;
   webCheckoutUrl?: string;
@@ -105,6 +110,8 @@ export interface SignupStore {
     }
   >;
   saveStatus: "idle" | "saving" | "saved" | "error";
+  apiSaveFailure: SignupApiFailure | null;
+  saveApiConfiguration: (options?: { forProvisioning?: boolean }) => Promise<SignupResonse>;
   isStepTwoPending: boolean;
   isSignupOnboardingDone: boolean;
   signupOnboardingStep: number;
@@ -119,7 +126,7 @@ export interface SignupStore {
   ) => void;
   updateApiField: (id: string, field: keyof ApiConnection, value: any) => void;
   handleAddApi: () => void;
-  handleDeleteApi: (id: string) => void;
+  handleDeleteApi: (id: string, index?: number) => void;
   handleDeleteAllApis?: () => Promise<void> | void;
   importApisBatch: (
     apis: ApiConnection[],
@@ -141,9 +148,10 @@ export interface SignupStore {
   autoGenerateAllMockSamples: () => void;
   syncFromUser?: (user: any) => void;
   handleTestApi: (api: ApiConnection) => Promise<void>;
+  prepareMultipartTest: (apiId: string) => Promise<{ companyId: string; apiId: string; expectedUpdatedAt: string }>;
   handleSaveSampleResponse: (apiId: string, sampleJson: string) => void;
   triggerAutoSave: () => void;
-  saveOnboardingProgress: () => Promise<void>;
+  saveOnboardingProgress: () => Promise<boolean>;
   handleStepTwoSubmit: (
     navigate: (opts: { to: string }) => void,
   ) => Promise<void>;

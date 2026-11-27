@@ -1,0 +1,14 @@
+.summary { margin: 0 0 1rem; padding: 1rem; border: 1px solid var(--app-error-badge-border); border-radius: .65rem; background: var(--app-error-badge-bg); color: var(--app-text-primary); }
+.summary h3 { margin: 0 0 .35rem; font-size: 1rem; color: var(--app-text-heading); }
+.summary > p { margin: 0; color: var(--app-text-body); font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
+.issueList { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; gap: .55rem; }
+.issue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; min-width: 0; padding: .75rem; border: 1px solid var(--app-card-border); border-radius: .45rem; background: var(--app-bg); color: var(--app-text-primary); }
+.issueContent { flex: 1 1 15rem; min-width: 0; display: grid; gap: .25rem; font-size: .85rem; overflow-wrap: anywhere; }
+.issueContent p { margin: 0; color: var(--app-text-body); line-height: 1.5; }
+.issueContent code { color: var(--app-text-secondary); font-size: .78rem; }
+.editApi { min-height: 2.75rem; padding: .4rem .7rem; border-radius: .4rem; border: 1px solid var(--app-btn-secondary-border); color: var(--app-btn-secondary-text); background: var(--app-btn-secondary-bg); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.editApi:hover { background: var(--app-btn-secondary-hover); }
+.editApi:focus-visible, .summary h3:focus-visible, .rowTarget:focus-visible { outline: 2px solid var(--app-card-active-border); outline-offset: 3px; }
+.rowTarget { scroll-margin-block-start: 1.5rem; }
+.rowIssue { margin: .4rem .9rem .9rem; font-size: .85rem; color: var(--app-error-badge-text); overflow-wrap: anywhere; }
+.saveStatus { margin: 0; font-size: .8rem; color: var(--app-text-secondary); }

@@ -1,6 +1,6 @@
 import viewStyles from "../../../../../styles/OnboardingStep1.presentation.module.css";
 import React, { FC, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useThemeStore, useAuthStore } from "../../../../../hooks";
 import { verifySession } from "../../../../../adapters/api/authApi";
@@ -38,9 +38,14 @@ import { showToast } from "../../../../../utils/toast";
 import styles from "../../../../../styles/signup.module.css";
 import { PostmanTableEditor } from "../../../../components/auth/PostmanTableEditor";
 import { ApiImportModal } from "../../../../components/auth/ApiImportModal";
+import { MultipartApiTest } from "../../../../components/api/MultipartApiTest";
+import { SignupApiIssueList } from "../../../../components/auth/SignupApiIssueList";
+import { signupApiAnchor } from "../../../../../domain/company/signupApiConfigurationError";
+import recoveryStyles from "../../../../../styles/signupApiRecovery.module.css";
 
 const OnboardingStep1: FC = () => {
   const navigate = useNavigate();
+  const recoveryTarget = useLocation({ select: (location) => location.hash });
   const { triggerExitModal } = useSignupContext();
   const { colors } = useThemeStore();
   const {
@@ -50,6 +55,8 @@ const OnboardingStep1: FC = () => {
     handleAddApi,
     handleDeleteApi,
     apiTestStates,
+    apiSaveFailure,
+    saveStatus,
     clearApiTestLogs,
     isStepTwoPending,
     handleTestApi,
@@ -158,6 +165,21 @@ const OnboardingStep1: FC = () => {
     };
   }, [uploadingSampleApiId]);
 
+  const targetIndex = /^signup-api-[1-9]\d*$/.test(recoveryTarget) ? Number(recoveryTarget.slice("signup-api-".length)) - 1 : -1;
+  const targetApiId = apisList[targetIndex]?.id;
+  const focusApi = (apiIndex: number) => {
+    const api = apisList[apiIndex];
+    if (!api) return;
+    setCollapsedApiIds((previous) => ({ ...previous, [api.id]: false }));
+    document.getElementById(signupApiAnchor(apiIndex))?.focus();
+  };
+
+  React.useEffect(() => {
+    if (targetApiId === undefined) return;
+    setCollapsedApiIds((previous) => ({ ...previous, [targetApiId]: false }));
+    document.getElementById(signupApiAnchor(targetIndex))?.focus();
+  }, [targetApiId, targetIndex]);
+
   const toggleCollapse = (id: string) => {
     setCollapsedApiIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -249,17 +271,30 @@ const OnboardingStep1: FC = () => {
               Postman.
             </p>
           </div>
+          <p className={recoveryStyles.saveStatus} role="status">{saveStatus === "saving" ? "Saving API configuration…" : saveStatus === "saved" ? "API configuration saved" : saveStatus === "error" ? "Latest changes aren’t saved to the workspace" : ""}</p>
         </div>
+
+        {apiSaveFailure && <section className={recoveryStyles.summary} aria-labelledby="signup-api-save-error">
+          <h3 id="signup-api-save-error">Could not save API configuration</h3>
+          <p role="alert">{apiSaveFailure.message}</p>
+          <SignupApiIssueList issues={apiSaveFailure.issues} apis={apisList} onSelect={focusApi} />
+        </section>}
 
         {apisList.map((api, index) => {
           const activeTab = getActiveTab(api.id);
           const isCollapsed = Boolean(collapsedApiIds[api.id]);
+          const issue = apiSaveFailure?.issues.find(({ apiIndex }) => apiIndex === index);
+          const anchor = signupApiAnchor(index);
 
           return (
             <div
-              key={api.id}
-              className={[styles.apiBlock, viewStyles.surface4].filter(Boolean).join(" ")}
-
+              key={`${api.id}-${index}`}
+              id={anchor}
+              role="group"
+              tabIndex={-1}
+              aria-label={`API #${index + 1}${api.apiName ? ` — ${api.apiName}` : ""}`}
+              aria-describedby={issue ? `${anchor}-error` : undefined}
+              className={[styles.apiBlock, viewStyles.surface4, recoveryStyles.rowTarget].filter(Boolean).join(" ")}
             >
               {/* Top Block Header */}
               <div
@@ -306,7 +341,7 @@ const OnboardingStep1: FC = () => {
                     onClick={() => toggleCollapse(api.id)}
                     className={styles.apiAccordionButton}
                     aria-expanded={!isCollapsed}
-                    aria-controls={`api-panel-${api.id}`}
+                    aria-controls={`${anchor}-panel`}
                   >
                     <span>{isCollapsed ? "Expand" : "Collapse"}</span>
                     <span
@@ -326,7 +361,7 @@ const OnboardingStep1: FC = () => {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleDeleteApi(api.id);
+                        handleDeleteApi(api.id, index);
                       }}
                       className={styles.deleteBtn}
                     >
@@ -337,8 +372,9 @@ const OnboardingStep1: FC = () => {
                 </div>
               </div>
 
+              {issue && <p id={`${anchor}-error`} className={recoveryStyles.rowIssue}>{issue.message}</p>}
               {!isCollapsed && (
-                <div id={`api-panel-${api.id}`} className={styles.apiBlockBody}>
+                <div id={`${anchor}-panel`} className={styles.apiBlockBody}>
                   {/* Section 1: API Name */}
                   <div>
                     <label
@@ -469,11 +505,11 @@ const OnboardingStep1: FC = () => {
                             setUploadingSampleApiId(api.id);
                             setSampleInputText(formatted);
                           }}
-                          disabled={
+                          disabled={api.bodyMode !== "multipart" && (
                             api.isTested ||
                             api.isAnalyzed ||
                             apiTestStates[api.id]?.status === "success"
-                          }
+                          )}
                           className={[styles.testBtn, viewStyles.button31, (api.isTested ||
                               api.isAnalyzed ||
                               apiTestStates[api.id]?.status === "success" ? viewStyles.button25 : viewStyles.button26), (api.isTested ||
@@ -481,7 +517,12 @@ const OnboardingStep1: FC = () => {
                               apiTestStates[api.id]?.status === "success" ? viewStyles.button27 : viewStyles.button28), (api.isTested || api.isAnalyzed ? viewStyles.button29 : viewStyles.button30)].filter(Boolean).join(" ")}
 
                         >
-                          {api.isTested ||
+                          {api.bodyMode === "multipart" ? (
+                            <>
+                              <UploadIcon size={13} color={colors.UploadSampleBtnText} />
+                              <span>{api.sampleResponse ? "Edit Response Sample" : "Upload Sample"}</span>
+                            </>
+                          ) : api.isTested ||
                           api.isAnalyzed ||
                           apiTestStates[api.id]?.status === "success" ? (
                             <>
@@ -1432,14 +1473,14 @@ const OnboardingStep1: FC = () => {
                         )}
 
                         {activeTab === "body" &&
-                          (api.apiMethod === "POST" ||
+                          (api.bodyMode === "multipart" || api.apiMethod === "POST" ||
                           api.apiMethod === "PUT" ||
                           api.apiMethod === "PATCH" ? (
                             <PostmanTableEditor
                               api={api}
                               field="apiRequestBody"
-                              title="Request Body Parameters (JSON)"
-                              description="Define the JSON payload or body fields expected by this POST/PUT/PATCH endpoint."
+                              title="Request Body"
+                              description="Choose Raw (JSON) or Form data for this POST, PUT or PATCH endpoint."
                               showDynamicToggle={true}
                               colors={colors}
                               updateApiField={updateApiField}
@@ -1459,6 +1500,7 @@ const OnboardingStep1: FC = () => {
 
                     {/* Right Column (5 Cols): Response Visualizer & AI Schema Analyzer */}
                     <div className={styles.responseCol}>
+                      {api.bodyMode === "multipart" ? <MultipartApiTest api={api} companyId={companyId} /> : <>
                       <div
                         className={[styles.responseHeader, viewStyles.element135].filter(Boolean).join(" ")}
 
@@ -1636,6 +1678,7 @@ const OnboardingStep1: FC = () => {
                           )}
                         </div>
                       </div>
+                      </>}
                     </div>
                   </div>
                 </div>
@@ -1682,7 +1725,7 @@ const OnboardingStep1: FC = () => {
             type="button"
             onClick={autoGenerateAllMockSamples}
             className={[styles.btnSecondaryImport, viewStyles.button157].filter(Boolean).join(" ")}
-            title="Auto-fill realistic sample responses for all APIs with one click"
+            title="Auto-fill sample responses for Raw (JSON) APIs"
 
           >
             <div className={styles.secondaryImportIconBg}>
@@ -1773,8 +1816,9 @@ const OnboardingStep1: FC = () => {
               className={styles.uploadModalDescription}
             >
               Upload a <code>.json</code> file from your device or paste an
-              expected sample JSON response. AI Schema Engine will analyze its
-              schema risk-free without triggering live requests.
+              expected sample JSON response. {apisList.some((api) => api.id === uploadingSampleApiId && api.bodyMode === "multipart")
+                  ? "This saves an example response. It does not upload an attachment or test the endpoint."
+                  : "The sample can be analyzed without making a live request."}
             </p>
 
             {/* File Upload / Drag & Drop Dropzone */}
@@ -1896,7 +1940,7 @@ const OnboardingStep1: FC = () => {
                 }}
                 className={`${styles.uploadModalButton} ${styles.uploadModalSave}`}
               >
-                Save & Analyze Sample
+                {apisList.some((api) => api.id === uploadingSampleApiId && api.bodyMode === "multipart") ? "Save response sample" : "Save & Analyze Sample"}
               </button>
             </div>
           </div>

@@ -12,49 +12,9 @@ import {
 } from "../../adapters/api/authApi";
 import { showToast } from "../../utils/toast";
 import { resolveApiUiPreferences } from "../../utils/mcp/apiUiPreferences";
-
-const getBaseUrl = (urlStr: string): string => {
-  try {
-    const url = new URL(urlStr);
-    return `${url.protocol}//${url.host}`;
-  } catch (e) {
-    return urlStr;
-  }
-};
-
-const getEndpointPath = (urlStr: string): string => {
-  try {
-    const url = new URL(urlStr);
-    return url.pathname + url.search;
-  } catch (e) {
-    return "/";
-  }
-};
-
-/**
- * Maps raw save-failure messages onto user-friendly auto-save toasts.
- * The signup draft always lives in localStorage (softtech-signup-store),
- * so these failures never mean data loss — the DB sync can be retried
- * after re-login or once connectivity is restored.
- */
-const mapAutoSaveError = (raw: string): string => {
-  const msg = String(raw || "");
-  if (
-    /\b(401|403)\b/.test(msg) ||
-    /unauthor|forbidden|not authenticated|invalid or expired|refresh token|authentication required|permission to access or modify/i.test(
-      msg,
-    )
-  ) {
-    return "Your session expired. Please log in again — your changes are saved locally and won't be lost.";
-  }
-  if (/already been configured|contact support/i.test(msg)) {
-    return "Your API details are already saved. No data was lost — your latest changes are kept locally and will be synced.";
-  }
-  if (/failed to fetch|load failed|networkerror|unreachable/i.test(msg)) {
-    return "Couldn't reach the server. Your changes are saved locally and will sync automatically once the connection is back.";
-  }
-  return msg;
-};
+import { signupMultipartConfig, signupMultipartUrl } from "../../utils/mcp/signupMultipartConfig";
+import type { ApisInformation, SignupResonse } from "../../domain/entities/CompanyRegister";
+import { SignupApiConfigurationError, signupApiFailure } from "../../domain/company/signupApiConfigurationError";
 
 export function trimSampleJson(jsonStr: string, maxLen = 8000): string {
   if (!jsonStr || typeof jsonStr !== "string") return jsonStr;
@@ -630,12 +590,99 @@ export const generateMockForApi = (
   );
 };
 
-let autoSaveTimer: any = null;
-let stepThreeAutoSaveTimer: any = null;
+let autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
+let stepThreeAutoSaveTimer: ReturnType<typeof setTimeout> | undefined;
+const pendingApiSaves = new Map<string, Promise<SignupResonse>>();
+const pendingUiSaves = new Map<string, Promise<unknown>>();
+
+function persistSignupApis(draft: SignupStore, apis: ApisInformation[]) {
+  const { companyId, authStrategy } = draft;
+  if (!companyId) throw new Error("Sign in to the workspace before saving APIs.");
+  const previous = pendingApiSaves.get(companyId);
+  const save = async () => {
+    if (previous) await previous.catch(() => {});
+    if (useSignupStore.getState().companyId !== companyId || useSignupStore.getState().apisList !== draft.apisList) {
+      throw new Error("The API draft changed. Save the current configuration again.");
+    }
+    const response = await saveCompanyApiDetails(companyId, { apis, authStrategy });
+    if (!response?.success || response.data?._id !== companyId || !Array.isArray(response.data.apis)) {
+      throw new Error(response?.message || "The saved API configuration could not be verified.");
+    }
+    return response.data;
+  };
+  const current = save();
+  pendingApiSaves.set(companyId, current);
+  return current.finally(() => { if (pendingApiSaves.get(companyId) === current) pendingApiSaves.delete(companyId); });
+}
+
+function buildSignupApiPayload(apis: ApiConnection[], tests: SignupStore["apiTestStates"]): ApisInformation[] {
+  const invalid = apis.flatMap((api, apiIndex) => {
+    if (!api.apiName.trim()) return [{ apiIndex, message: "Enter an API name." }];
+    try { signupMultipartUrl(api.apiEndpoint); }
+    catch { return [{ apiIndex, message: "Enter a complete HTTPS endpoint without credentials or a fragment." }]; }
+    return [];
+  });
+  if (!apis.length || invalid.length) throw new SignupApiConfigurationError("Review the API configuration before continuing.", invalid);
+  return apis.map((api, apiIndex) => {
+    const url = new URL(api.apiEndpoint);
+    const multipart = api.bodyMode === "multipart";
+    const isBodyMethod = ["POST", "PUT", "PATCH"].includes(api.apiMethod);
+    const rows = (value: string | undefined, dynamic: boolean) => parseJsonToRows(value, dynamic)
+      .filter((row) => row.key.trim()).map((row) => ({ key: row.key.trim(), value: row.value.trim(), isDynamic: row.isDynamic }));
+    let settings: ReturnType<typeof signupMultipartConfig> | undefined;
+    try { settings = multipart ? signupMultipartConfig(api, url) : undefined; }
+    catch {
+      const message = isBodyMethod ? "Check the Form data fields and request parameters." : "Form data requires POST, PUT or PATCH.";
+      throw new SignupApiConfigurationError("Review the API configuration before continuing.", [{ apiIndex, message }]);
+    }
+    const headers = settings?.headers ?? rows(api.apiHeaders, false).map(({ key, value }) => ({ key, value: value || undefined, isDynamic: false }));
+    const basic = ["Basic Auth", "basic"].includes(api.apiAuthType);
+    const hasCreds = api.basicUsername || api.basicPassword ? `${api.basicUsername || ""}:${api.basicPassword || ""}` : api.apiCredentials;
+    if (basic && hasCreds && !headers.some((header) => /^authorization$/i.test(header.key) && header.value)) {
+      let value: string;
+      try { value = /^Basic\s/i.test(hasCreds) ? hasCreds : `Basic ${btoa(hasCreds)}`; }
+      catch { throw new SignupApiConfigurationError("Review the API credentials before continuing.", [{ apiIndex, message: "The Basic credentials contain unsupported characters." }]); }
+      const index = headers.findIndex((header) => /^authorization$/i.test(header.key));
+      if (index >= 0) headers[index] = { key: "Authorization", value, isDynamic: false };
+      else headers.push({ key: "Authorization", value, isDynamic: false });
+    }
+    const userOAuth = api.apiAuthType === "User OAuth";
+    const oauth = userOAuth || api.apiAuthType === "OAuth 2.0" ? {
+      tokenUrl: api.oauthTokenUrl, clientId: api.oauthClientId, clientSecret: api.apiCredentials || undefined,
+      flow: userOAuth ? "authorization_code" : "client_credentials",
+      ...(userOAuth && { authorizationUrl: api.oauthAuthorizationUrl }),
+    } : undefined;
+    const authType = userOAuth ? "oauth_user" : basic ? "basic" : api.apiAuthType;
+    const schema = api.apiSchema || api.schema || tests[api.id]?.apiSchema;
+    return {
+      id: api.id,
+      ...(api.mcpToolName && { mcpToolName: api.mcpToolName }),
+      ...(api.bodyMode !== undefined && { bodyMode: api.bodyMode }),
+      name: api.apiName, method: api.apiMethod,
+      baseUrl: url.origin, endpoint: url.pathname + url.search,
+      authType, authtype: authType,
+      ...(api.apiAuthType === "Bearer Token" && { bearerToken: api.apiCredentials || undefined }),
+      ...(api.apiAuthType === "API Key" && { apiKey: api.apiCredentials || undefined, authHeader: api.apiAuthHeader || undefined }),
+      ...(oauth && { oauth, oauthTokenUrl: oauth.tokenUrl, oauthClientId: oauth.clientId, oauthClientSecret: oauth.clientSecret }),
+      params: multipart ? [] : rows(api.apiQueryParams, true),
+      body: !multipart && isBodyMethod ? rows(api.apiRequestBody, true) : [],
+      ...settings,
+      headers,
+      sampleResponse: tests[api.id]?.sampleResponse || api.sampleResponse || (api as any).sampleresponse || "",
+      testedonregister: !multipart && tests[api.id]?.status === "success",
+      platformType: api.platformType || "web", audience: api.audience || "customer",
+      webCheckoutUrl: api.webCheckoutUrl || api.apiCheckoutTemplate || undefined,
+      mobileDeepLink: api.mobileDeepLink || undefined,
+      isRealtimeApi: Boolean(api.isRealtimeApi), streamUrl: api.streamUrl || undefined,
+      apiSchema: schema, schema, mcpDescription: api.mcpDescription || undefined,
+      ...resolveApiUiPreferences(api),
+    };
+  });
+}
 
 export const useSignupStore = create<SignupStore>()(
   persist(
-    (set, get) => ({
+    (set, get): SignupStore => ({
       companyId: null,
       stepOneData: {
         companyName: "",
@@ -669,6 +716,7 @@ export const useSignupStore = create<SignupStore>()(
       selectedAudienceDefault: "customer",
       apiTestStates: {},
       saveStatus: "idle",
+      apiSaveFailure: null,
       isStepTwoPending: false,
       isSignupOnboardingDone: false,
       signupOnboardingStep: 1,
@@ -696,26 +744,27 @@ export const useSignupStore = create<SignupStore>()(
       },
 
       triggerStepThreeAutoSave: () => {
-        const {
-          companyId,
-          selectedLayout,
-          selectedThemeColor,
-          selectedAudienceDefault,
-        } = get();
+        const { companyId, selectedLayout, selectedThemeColor, selectedAudienceDefault } = get();
+        clearTimeout(stepThreeAutoSaveTimer);
         if (!companyId) return;
 
-        if (stepThreeAutoSaveTimer) clearTimeout(stepThreeAutoSaveTimer);
-
-        stepThreeAutoSaveTimer = setTimeout(async () => {
-          try {
+        stepThreeAutoSaveTimer = setTimeout(() => {
+          if (get().companyId !== companyId) return;
+          const previous = pendingUiSaves.get(companyId);
+          const save = async () => {
+            if (previous) await previous.catch(() => {});
+            if (get().companyId !== companyId) return;
             await saveCompanyUiSelection(companyId, {
               layout: selectedLayout || "auto",
               themeColor: selectedThemeColor || "#6366f1",
               audienceDefault: selectedAudienceDefault || "customer",
             });
-          } catch (e) {
-            console.error("Step 3 auto-save failed:", e);
-          }
+          };
+          const current = save();
+          pendingUiSaves.set(companyId, current);
+          void current.catch(() => showToast("Widget preferences could not be saved yet.", "warning")).finally(() => {
+            if (pendingUiSaves.get(companyId) === current) pendingUiSaves.delete(companyId);
+          });
         }, 800);
       },
 
@@ -745,24 +794,27 @@ export const useSignupStore = create<SignupStore>()(
 
               return {
                 id: api.id || api._id || `api-${index + 1}`,
+                mcpToolName: api.mcpToolName,
                 apiName: api.name || "",
                 apiMethod: api.method || "GET",
                 apiEndpoint: endpointStr,
                 apiAuthType: api.authType || "No Auth",
                 apiCredentials: "",
-                apiAuthHeader: "",
+                apiAuthHeader: api.authHeader || "",
                 hasApiKey: Boolean(api.hasApiKey),
                 hasBearerToken: Boolean(api.hasBearerToken),
                 hasOAuthSecret: Boolean(api.hasOAuthSecret),
                 hasBasicCredentials: Boolean(api.hasBasicCredentials),
                 oauthTokenUrl: api.oauth?.tokenUrl || api.oauthTokenUrl || "",
                 oauthClientId: api.oauth?.clientId || api.oauthClientId || "",
+                oauthAuthorizationUrl: api.oauth?.authorizationUrl || api.oauthAuthorizationUrl || "",
                 apiQueryParams: Array.isArray(api.params)
                   ? JSON.stringify(api.params)
                   : api.params || "",
                 apiHeaders: Array.isArray(api.headers)
                   ? JSON.stringify(api.headers)
                   : api.headers || "",
+                bodyMode: api.bodyMode,
                 apiRequestBody: Array.isArray(api.body)
                   ? JSON.stringify(api.body)
                   : api.body || "",
@@ -814,22 +866,25 @@ export const useSignupStore = create<SignupStore>()(
       setApisList: (apis) =>
         set((state) => ({
           apisList: typeof apis === "function" ? apis(state.apisList) : apis,
+          apiSaveFailure: null,
         })),
       updateApiField: (id, field, value) => {
-        set((state) => ({
-          apisList: state.apisList.map((api) =>
-            api.id === id
-              ? {
-                  ...api,
-                  [field]: value,
-                  ...((field === "isWidgetEnabled" || field === "isMapViewEnabled")
-                    ? resolveApiUiPreferences({ [field]: value }, api)
-                    : {}),
-                }
-              : api,
-          ),
-        }));
-        // Trigger auto save whenever a field is updated
+        set((state) => {
+          const current = state.apisList.find((api) => api.id === id);
+          const changedUpload = current && current[field] !== value && (current.bodyMode === "multipart" || field === "bodyMode" && value === "multipart") &&
+            ["bodyMode", "apiMethod", "apiEndpoint", "apiRequestBody", "apiQueryParams", "apiHeaders", "apiAuthType", "apiCredentials", "apiAuthHeader", "oauthTokenUrl", "oauthClientId", "basicUsername", "basicPassword"].includes(field);
+          const tests = { ...state.apiTestStates };
+          if (changedUpload) delete tests[id];
+          return {
+            ...(changedUpload && { apiTestStates: tests }),
+            apisList: state.apisList.map((api) => api.id === id ? {
+              ...api,
+              [field]: value,
+              ...(changedUpload && { isTested: false, isAnalyzed: false }),
+              ...((field === "isWidgetEnabled" || field === "isMapViewEnabled") ? resolveApiUiPreferences({ [field]: value }, api) : {}),
+            } : api),
+          };
+        });
         get().triggerAutoSave();
       },
       handleAddApi: () =>
@@ -856,13 +911,11 @@ export const useSignupStore = create<SignupStore>()(
             },
           ],
         })),
-      handleDeleteApi: (id) =>
-        set((state) => ({
-          apisList:
-            state.apisList.length > 1
-              ? state.apisList.filter((api) => api.id !== id)
-              : state.apisList,
-        })),
+      handleDeleteApi: (id, index) => set((state) => ({
+        apisList: state.apisList.length > 1 ? state.apisList.filter((api, i) => index === undefined ? api.id !== id : i !== index) : state.apisList,
+        apiSaveFailure: null,
+        saveStatus: "idle",
+      })),
       clearSignupProgress: () =>
         set({
           companyId: null,
@@ -896,6 +949,7 @@ export const useSignupStore = create<SignupStore>()(
           selectedAudienceDefault: "customer",
           apiTestStates: {},
           saveStatus: "idle",
+          apiSaveFailure: null,
           isStepTwoPending: false,
         }),
 
@@ -918,6 +972,7 @@ export const useSignupStore = create<SignupStore>()(
 
         let generatedCount = 0;
         const updatedApis = apisList.map((api, idx) => {
+          if (api.bodyMode === "multipart") return api;
           const rawSample = api.sampleResponse || (api as any).sampleresponse;
           if (
             rawSample &&
@@ -946,6 +1001,7 @@ export const useSignupStore = create<SignupStore>()(
 
         const updatedStates = { ...get().apiTestStates };
         updatedApis.forEach((api) => {
+          if (api.bodyMode === "multipart") return;
           updatedStates[api.id] = {
             status: "success",
             sampleResponse: api.sampleResponse,
@@ -958,12 +1014,56 @@ export const useSignupStore = create<SignupStore>()(
         showToast(
           generatedCount > 0
             ? `⚡ Auto-generated sample responses for ${generatedCount} API${generatedCount > 1 ? "s" : ""}!`
-            : "All APIs already have verified sample responses!",
-          "success",
+            : "No additional Raw (JSON) response samples were needed. Form data uploads are tested separately.",
+          generatedCount > 0 ? "success" : "info",
         );
       },
 
+      saveApiConfiguration: async (options) => {
+        const draft = get();
+        clearTimeout(autoSaveTimer);
+        set({ saveStatus: "saving" });
+        const isCurrent = () => get().companyId === draft.companyId && get().apisList === draft.apisList;
+        try {
+          if (options?.forProvisioning && draft.companyId) {
+            clearTimeout(stepThreeAutoSaveTimer);
+            await pendingUiSaves.get(draft.companyId)?.catch(() => {});
+          }
+          const saved = await persistSignupApis(draft, buildSignupApiPayload(draft.apisList, draft.apiTestStates));
+          if (!isCurrent()) throw new Error("The API draft changed while saving. Save the current configuration again.");
+          set({ saveStatus: "saved", apiSaveFailure: null });
+          return saved;
+        } catch (error) {
+          if (isCurrent()) {
+            const message = error instanceof Error && /\b(?:401|403)\b|unauthori[sz]ed|authentication required/i.test(error.message)
+              ? "Sign in to this workspace again. Your API draft is still in this browser."
+              : "The API configuration could not be saved. Review the draft and try again.";
+            set({ saveStatus: "error", apiSaveFailure: signupApiFailure(error, draft.apisList.length, message) });
+          }
+          throw error;
+        }
+      },
+
+      prepareMultipartTest: async (apiId) => {
+        const { companyId, apisList, isStepTwoPending } = get();
+        if (!companyId) throw new Error("Sign in to the workspace before testing.");
+        if (isStepTwoPending) throw new Error("Wait for the API configuration to finish saving.");
+        if (!apisList.some((api) => api.id === apiId && api.bodyMode === "multipart")) {
+          throw new Error("Choose a Form data API to test.");
+        }
+        const saved = await get().saveApiConfiguration();
+        if (!Number.isFinite(Date.parse(saved.updatedAt)) ||
+            saved.apis?.filter((api) => api.id === apiId && api.bodyMode === "multipart").length !== 1) {
+          throw new Error("The saved upload configuration could not be verified. No file was sent.");
+        }
+        return { companyId, apiId, expectedUpdatedAt: saved.updatedAt };
+      },
+
       handleTestApi: async (api) => {
+        if (api.bodyMode === "multipart") {
+          showToast("Save the API and use MCP simulation to choose a file and test this request.", "warning");
+          return;
+        }
         const apiId = api.id;
         if (!api.apiEndpoint || api.apiEndpoint === "https://") {
           showToast("Please enter a valid API URL first.", "error");
@@ -1262,6 +1362,14 @@ export const useSignupStore = create<SignupStore>()(
         }
 
         const trimmedJson = trimSampleJson(formattedJson);
+        if (get().apisList.some((api) => api.id === apiId && api.bodyMode === "multipart")) {
+          set((state) => ({
+            apisList: state.apisList.map((api) => api.id === apiId ? { ...api, sampleResponse: trimmedJson } : api),
+          }));
+          get().triggerAutoSave();
+          showToast("Response sample saved to the draft. No upload was tested.", "success");
+          return;
+        }
 
         set((state) => ({
           apisList: state.apisList.map((a) =>
@@ -1355,640 +1463,66 @@ export const useSignupStore = create<SignupStore>()(
       },
 
       triggerAutoSave: () => {
+        clearTimeout(autoSaveTimer);
         const { companyId, apisList } = get();
-        if (!companyId) return;
-        if (apisList.length === 0) return;
-
-        const allValid = apisList.every((api) => {
-          const hasName = api.apiName.trim().length > 0;
-          let hasValidUrl = false;
-          try {
-            const url = new URL(api.apiEndpoint);
-            hasValidUrl = url.protocol === "https:" && url.hostname.length > 0;
-          } catch (e) {
-            hasValidUrl = false;
-          }
-          return hasName && hasValidUrl;
-        });
-
-        if (!allValid) {
-          return;
-        }
-
-        if (autoSaveTimer) clearTimeout(autoSaveTimer);
-
-        autoSaveTimer = setTimeout(async () => {
-          set({ saveStatus: "saving" });
-          try {
-            const apisPayload = apisList.map((api) => {
-              const isbearertoken =
-                api.apiAuthType === "Bearer Token"
-                  ? { bearerToken: api.apiCredentials }
-                  : {};
-              const isapikey =
-                api.apiAuthType === "API Key"
-                  ? {
-                      apiKey: api.apiCredentials,
-                      authHeader: api.apiAuthHeader,
-                    }
-                  : {};
-              const isoauth =
-                api.apiAuthType === "OAuth 2.0"
-                  ? {
-                      oauthTokenUrl: api.oauthTokenUrl,
-                      oauthClientId: api.oauthClientId,
-                      oauthClientSecret: api.apiCredentials,
-                      oauth: {
-                        tokenUrl: api.oauthTokenUrl,
-                        clientId: api.oauthClientId,
-                        clientSecret: api.apiCredentials,
-                        flow: "client_credentials",
-                      },
-                    }
-                  : {};
-              const isuseroauth =
-                api.apiAuthType === "User OAuth"
-                  ? {
-                      authType: "oauth_user",
-                      authtype: "oauth_user",
-                      oauthAuthorizationUrl: api.oauthAuthorizationUrl,
-                      oauthTokenUrl: api.oauthTokenUrl,
-                      oauthClientId: api.oauthClientId,
-                      oauthClientSecret: api.apiCredentials,
-                      oauth: {
-                        authorizationUrl: api.oauthAuthorizationUrl,
-                        tokenUrl: api.oauthTokenUrl,
-                        clientId: api.oauthClientId,
-                        clientSecret: api.apiCredentials,
-                        flow: "authorization_code",
-                      },
-                    }
-                  : {};
-
-              const paramRows = parseJsonToRows(
-                api.apiQueryParams,
-                true,
-              ).filter((r) => r.key.trim() !== "");
-              const paramsArray = paramRows.map((r) => ({
-                key: r.key.trim(),
-                value: r.value.trim(),
-                isDynamic: Boolean(r.isDynamic),
-              }));
-
-              const bodyRows = parseJsonToRows(api.apiRequestBody, true).filter(
-                (r) => r.key.trim() !== "",
-              );
-              const bodyArray = bodyRows.map((r) => ({
-                key: r.key.trim(),
-                value: r.value.trim(),
-                isDynamic: Boolean(r.isDynamic),
-              }));
-
-              const headerRows = parseJsonToRows(api.apiHeaders, false).filter(
-                (r) => r.key.trim() !== "",
-              );
-              const headersArray = headerRows.map((r) => ({
-                key: r.key.trim(),
-                value: r.value.trim(),
-              }));
-
-              const sampleResp =
-                get().apiTestStates[api.id]?.sampleResponse ||
-                api.sampleResponse ||
-                (api as any).sampleresponse ||
-                "";
-
-              const isBodyMethod =
-                api.apiMethod === "POST" ||
-                api.apiMethod === "PUT" ||
-                api.apiMethod === "PATCH";
-
-              return {
-                name: api.apiName,
-                method: api.apiMethod,
-                baseUrl: getBaseUrl(api.apiEndpoint),
-                endpoint: getEndpointPath(api.apiEndpoint),
-                authType: api.apiAuthType,
-                authtype: api.apiAuthType,
-                headers: headersArray,
-                params: paramsArray,
-                body: isBodyMethod ? bodyArray : [],
-                sampleResponse: sampleResp,
-                testedonregister:
-                  get().apiTestStates[api.id]?.status === "success",
-                platformType: api.platformType || "web",
-                audience: api.audience || "customer",
-                webCheckoutUrl:
-                  api.webCheckoutUrl || api.apiCheckoutTemplate || undefined,
-                mobileDeepLink: api.mobileDeepLink || undefined,
-                isRealtimeApi: Boolean(api.isRealtimeApi),
-                streamUrl: api.streamUrl || undefined,
-                apiSchema:
-                  api.apiSchema ||
-                  api.schema ||
-                  get().apiTestStates[api.id]?.apiSchema ||
-                  undefined,
-                schema:
-                  api.apiSchema ||
-                  api.schema ||
-                  get().apiTestStates[api.id]?.apiSchema ||
-                  undefined,
-                ...resolveApiUiPreferences(api),
-                ...isbearertoken,
-                ...isapikey,
-                ...isoauth,
-                ...isuseroauth,
-                mcpDescription: api.mcpDescription || undefined,
-              };
-            });
-
-            const res = await saveCompanyApiDetails(companyId, apisPayload);
-            if (res && res.success) {
-              set((state) => {
-                const next = { ...state.apiTestStates };
-                let cleaned = false;
-                for (const id in next) {
-                  if (next[id]?.logs?.includes("Auto-Save Error")) {
-                    const newLogs = next[id].logs
-                      .split("\n")
-                      .filter((l: string) => !l.includes("Auto-Save Error"))
-                      .join("\n")
-                      .trim();
-                    if (!newLogs) {
-                      delete next[id];
-                    } else {
-                      next[id] = {
-                        ...next[id],
-                        logs: newLogs,
-                        status:
-                          next[id].status === "error" ? "idle" : next[id].status,
-                      };
-                    }
-                    cleaned = true;
-                  }
-                }
-                return cleaned
-                  ? { saveStatus: "saved", apiTestStates: next }
-                  : { saveStatus: "saved" };
-              });
-              showToast("Auto saved successfully!", "success");
-            } else {
-              set({ saveStatus: "error" });
-              const errMsg = mapAutoSaveError(
-                res?.message || "Failed to save API details.",
-              );
-              showToast(`Auto-save failed: ${errMsg}`, "error");
-            }
-          } catch (err: any) {
-            set({ saveStatus: "error" });
-            const errMsg = mapAutoSaveError(
-              err?.message || "Network / Server Error during API auto-save.",
-            );
-            showToast(`Auto-save failed: ${errMsg}`, "error");
-          }
+        if (!companyId || !apisList.length || !apisList.every((api) => {
+          try { return Boolean(api.apiName.trim() && signupMultipartUrl(api.apiEndpoint).hostname); }
+          catch { return false; }
+        })) return;
+        autoSaveTimer = setTimeout(() => {
+          if (get().companyId !== companyId || get().apisList !== apisList || get().isStepTwoPending) return;
+          void get().saveApiConfiguration().catch(() => {});
         }, 3000);
       },
 
       saveOnboardingProgress: async () => {
-        const {
-          companyId,
-          apisList,
-          selectedLayout,
-          selectedThemeColor,
-          selectedAudienceDefault,
-          signupOnboardingStep,
-        } = get();
-        if (!companyId) return;
-
-        // 1. If APIs exist, save API details to backend
-        if (apisList && apisList.length > 0) {
-          const apisPayload = apisList.map((api) => {
-            const isbearertoken =
-              api.apiAuthType === "Bearer Token"
-                ? { bearerToken: api.apiCredentials }
-                : {};
-            const isapikey =
-              api.apiAuthType === "API Key"
-                ? { apiKey: api.apiCredentials, authHeader: api.apiAuthHeader }
-                : {};
-            const isoauth =
-              api.apiAuthType === "OAuth 2.0"
-                ? {
-                    oauthTokenUrl: api.oauthTokenUrl,
-                    oauthClientId: api.oauthClientId,
-                    oauthClientSecret: api.apiCredentials,
-                    oauth: {
-                      tokenUrl: api.oauthTokenUrl,
-                      clientId: api.oauthClientId,
-                      clientSecret: api.apiCredentials,
-                      flow: "client_credentials",
-                    },
-                  }
-                : {};
-            const isuseroauth =
-              api.apiAuthType === "User OAuth"
-                ? {
-                    authType: "oauth_user",
-                    authtype: "oauth_user",
-                    oauthAuthorizationUrl: api.oauthAuthorizationUrl,
-                    oauthTokenUrl: api.oauthTokenUrl,
-                    oauthClientId: api.oauthClientId,
-                    oauthClientSecret: api.apiCredentials,
-                    oauth: {
-                      authorizationUrl: api.oauthAuthorizationUrl,
-                      tokenUrl: api.oauthTokenUrl,
-                      clientId: api.oauthClientId,
-                      clientSecret: api.apiCredentials,
-                      flow: "authorization_code",
-                    },
-                  }
-                : {};
-            const isbasicauth =
-              api.apiAuthType === "Basic Auth"
-                ? (() => {
-                    const rawCreds =
-                      api.basicUsername || api.basicPassword
-                        ? `${api.basicUsername || ""}:${api.basicPassword || ""}`
-                        : api.apiCredentials || "";
-                    let b64 = "";
-                    try {
-                      b64 = rawCreds.startsWith("Basic ")
-                        ? rawCreds
-                        : `Basic ${btoa(rawCreds)}`;
-                    } catch {
-                      b64 = rawCreds.startsWith("Basic ")
-                        ? rawCreds
-                        : `Basic ${rawCreds}`;
-                    }
-                    return {
-                      authType: "basic",
-                      authtype: "basic",
-                      authHeader: "Authorization",
-                      apiKey: b64,
-                    };
-                  })()
-                : {};
-
-            const paramRows = parseJsonToRows(api.apiQueryParams, true).filter(
-              (r) => r.key.trim() !== "",
-            );
-            const paramsArray = paramRows.map((r) => ({
-              key: r.key.trim(),
-              value: r.value.trim(),
-              isDynamic: Boolean(r.isDynamic),
-            }));
-
-            const bodyRows = parseJsonToRows(api.apiRequestBody, true).filter(
-              (r) => r.key.trim() !== "",
-            );
-            const bodyArray = bodyRows.map((r) => ({
-              key: r.key.trim(),
-              value: r.value.trim(),
-              isDynamic: Boolean(r.isDynamic),
-            }));
-
-            const headerRows = parseJsonToRows(api.apiHeaders, false).filter(
-              (r) => r.key.trim() !== "",
-            );
-            const headersArray = headerRows.map((r) => ({
-              key: r.key.trim(),
-              value: r.value.trim(),
-            }));
-
-            if (api.apiAuthType === "Basic Auth") {
-              const rawCreds =
-                api.basicUsername || api.basicPassword
-                  ? `${api.basicUsername || ""}:${api.basicPassword || ""}`
-                  : api.apiCredentials || "";
-              let b64 = "";
-              try {
-                b64 = rawCreds.startsWith("Basic ")
-                  ? rawCreds
-                  : `Basic ${btoa(rawCreds)}`;
-              } catch {
-                b64 = rawCreds.startsWith("Basic ")
-                  ? rawCreds
-                  : `Basic ${rawCreds}`;
-              }
-              const hasAuth = headersArray.some(
-                (h) => h.key.toLowerCase() === "authorization",
-              );
-              if (!hasAuth && b64) {
-                headersArray.push({ key: "Authorization", value: b64 });
-              }
-            }
-
-            const sampleResp =
-              get().apiTestStates[api.id]?.sampleResponse ||
-              api.sampleResponse ||
-              (api as any).sampleresponse ||
-              "";
-
-            const isBodyMethod =
-              api.apiMethod === "POST" ||
-              api.apiMethod === "PUT" ||
-              api.apiMethod === "PATCH";
-
-            return {
-              name: api.apiName,
-              method: api.apiMethod,
-              baseUrl: getBaseUrl(api.apiEndpoint),
-              endpoint: getEndpointPath(api.apiEndpoint),
-              authType: api.apiAuthType,
-              authtype: api.apiAuthType,
-              headers: headersArray,
-              params: paramsArray,
-              body: isBodyMethod ? bodyArray : [],
-              sampleResponse: sampleResp,
-              testedonregister:
-                get().apiTestStates[api.id]?.status === "success",
-              platformType: api.platformType || "web",
-              audience: api.audience || "customer",
-              webCheckoutUrl:
-                api.webCheckoutUrl || api.apiCheckoutTemplate || undefined,
-              mobileDeepLink: api.mobileDeepLink || undefined,
-              isRealtimeApi: Boolean(api.isRealtimeApi),
-              streamUrl: api.streamUrl || undefined,
-              apiSchema:
-                api.apiSchema ||
-                api.schema ||
-                get().apiTestStates[api.id]?.apiSchema ||
-                undefined,
-              schema:
-                api.apiSchema ||
-                api.schema ||
-                get().apiTestStates[api.id]?.apiSchema ||
-                undefined,
-              ...isbearertoken,
-              ...isapikey,
-              ...isbasicauth,
-              ...isoauth,
-              ...isuseroauth,
-              mcpDescription: api.mcpDescription || undefined,
-              ...resolveApiUiPreferences(api),
-            };
-          });
-
-          try {
-            await saveCompanyApiDetails(companyId, apisPayload);
-          } catch (e) {
-            console.warn("Auto save API details error on exit:", e);
-          }
-        }
-
-        // 2. If at step 2 or later, save UI selection
-        if (signupOnboardingStep >= 2) {
-          try {
-            await saveCompanyUiSelection(companyId, {
+        const { companyId, apisList, selectedLayout, selectedThemeColor, selectedAudienceDefault, signupOnboardingStep } = get();
+        if (!companyId) return false;
+        try {
+          if (apisList.length) await get().saveApiConfiguration({ forProvisioning: true });
+          if (get().companyId !== companyId) return false;
+          if (signupOnboardingStep >= 2) {
+            const result = await saveCompanyUiSelection(companyId, {
               layout: selectedLayout || "auto",
               themeColor: selectedThemeColor || "#6366f1",
               audienceDefault: selectedAudienceDefault || "customer",
             });
-          } catch (e) {
-            console.warn("Auto save UI preferences error on exit:", e);
+            if (!result?.success) return false;
           }
+          return true;
+        } catch {
+          return false;
         }
       },
 
       handleStepTwoSubmit: async (navigate) => {
-        const { companyId, apisList } = get();
+        const { companyId, isStepTwoPending } = get();
+        if (isStepTwoPending) return;
         if (!companyId) {
           showToast("Company ID is missing. Please restart signup.", "error");
           navigate({ to: "/signup/company" });
           return;
         }
-
         set({ isStepTwoPending: true });
-
         try {
-          const apisPayload = apisList.map((api) => {
-            const isbearertoken =
-              api.apiAuthType === "Bearer Token"
-                ? { bearerToken: api.apiCredentials }
-                : {};
-            const isapikey =
-              api.apiAuthType === "API Key"
-                ? { apiKey: api.apiCredentials, authHeader: api.apiAuthHeader }
-                : {};
-            const isoauth =
-              api.apiAuthType === "OAuth 2.0"
-                ? {
-                    oauthTokenUrl: api.oauthTokenUrl,
-                    oauthClientId: api.oauthClientId,
-                    oauthClientSecret: api.apiCredentials,
-                    oauth: {
-                      tokenUrl: api.oauthTokenUrl,
-                      clientId: api.oauthClientId,
-                      clientSecret: api.apiCredentials,
-                      flow: "client_credentials",
-                    },
-                  }
-                : {};
-            const isuseroauth =
-              api.apiAuthType === "User OAuth"
-                ? {
-                    authType: "oauth_user",
-                    authtype: "oauth_user",
-                    oauthAuthorizationUrl: api.oauthAuthorizationUrl,
-                    oauthTokenUrl: api.oauthTokenUrl,
-                    oauthClientId: api.oauthClientId,
-                    oauthClientSecret: api.apiCredentials,
-                    oauth: {
-                      authorizationUrl: api.oauthAuthorizationUrl,
-                      tokenUrl: api.oauthTokenUrl,
-                      clientId: api.oauthClientId,
-                      clientSecret: api.apiCredentials,
-                      flow: "authorization_code",
-                    },
-                  }
-                : {};
-            const isbasicauth =
-              api.apiAuthType === "Basic Auth"
-                ? (() => {
-                    const rawCreds =
-                      api.basicUsername || api.basicPassword
-                        ? `${api.basicUsername || ""}:${api.basicPassword || ""}`
-                        : api.apiCredentials || "";
-                    let b64 = "";
-                    try {
-                      b64 = rawCreds.startsWith("Basic ")
-                        ? rawCreds
-                        : `Basic ${btoa(rawCreds)}`;
-                    } catch {
-                      b64 = rawCreds.startsWith("Basic ")
-                        ? rawCreds
-                        : `Basic ${rawCreds}`;
-                    }
-                    return {
-                      authType: "basic",
-                      authtype: "basic",
-                      authHeader: "Authorization",
-                      apiKey: b64,
-                    };
-                  })()
-                : {};
-
-            const paramRows = parseJsonToRows(api.apiQueryParams, true).filter(
-              (r) => r.key.trim() !== "",
-            );
-            const paramsArray = paramRows.map((r) => ({
-              key: r.key.trim(),
-              value: r.value.trim(),
-              isDynamic: Boolean(r.isDynamic),
-            }));
-
-            const bodyRows = parseJsonToRows(api.apiRequestBody, true).filter(
-              (r) => r.key.trim() !== "",
-            );
-            const bodyArray = bodyRows.map((r) => ({
-              key: r.key.trim(),
-              value: r.value.trim(),
-              isDynamic: Boolean(r.isDynamic),
-            }));
-
-            const headerRows = parseJsonToRows(api.apiHeaders, false).filter(
-              (r) => r.key.trim() !== "",
-            );
-            const headersArray = headerRows.map((r) => ({
-              key: r.key.trim(),
-              value: r.value.trim(),
-            }));
-
-            if (api.apiAuthType === "Basic Auth") {
-              const rawCreds =
-                api.basicUsername || api.basicPassword
-                  ? `${api.basicUsername || ""}:${api.basicPassword || ""}`
-                  : api.apiCredentials || "";
-              let b64 = "";
-              try {
-                b64 = rawCreds.startsWith("Basic ")
-                  ? rawCreds
-                  : `Basic ${btoa(rawCreds)}`;
-              } catch {
-                b64 = rawCreds.startsWith("Basic ")
-                  ? rawCreds
-                  : `Basic ${rawCreds}`;
-              }
-              const hasAuth = headersArray.some(
-                (h) => h.key.toLowerCase() === "authorization",
-              );
-              if (!hasAuth && b64) {
-                headersArray.push({ key: "Authorization", value: b64 });
-              }
-            }
-
-            const sampleResp =
-              get().apiTestStates[api.id]?.sampleResponse ||
-              api.sampleResponse ||
-              (api as any).sampleresponse ||
-              "";
-
-            const isBodyMethod =
-              api.apiMethod === "POST" ||
-              api.apiMethod === "PUT" ||
-              api.apiMethod === "PATCH";
-
-            return {
-              name: api.apiName,
-              method: api.apiMethod,
-              baseUrl: getBaseUrl(api.apiEndpoint),
-              endpoint: getEndpointPath(api.apiEndpoint),
-              authType: api.apiAuthType,
-              authtype: api.apiAuthType,
-              headers: headersArray,
-              params: paramsArray,
-              body: isBodyMethod ? bodyArray : [],
-              sampleResponse: sampleResp,
-              testedonregister:
-                get().apiTestStates[api.id]?.status === "success",
-              platformType: api.platformType || "web",
-              audience: api.audience || "customer",
-              webCheckoutUrl:
-                api.webCheckoutUrl || api.apiCheckoutTemplate || undefined,
-              mobileDeepLink: api.mobileDeepLink || undefined,
-              isRealtimeApi: Boolean(api.isRealtimeApi),
-              streamUrl: api.streamUrl || undefined,
-              apiSchema:
-                api.apiSchema ||
-                api.schema ||
-                get().apiTestStates[api.id]?.apiSchema ||
-                undefined,
-              schema:
-                api.apiSchema ||
-                api.schema ||
-                get().apiTestStates[api.id]?.apiSchema ||
-                undefined,
-              ...isbearertoken,
-              ...isapikey,
-              ...isbasicauth,
-              ...isoauth,
-              ...isuseroauth,
-              mcpDescription: api.mcpDescription || undefined,
-              ...resolveApiUiPreferences(api),
-            };
-          });
-
-          const res = await saveCompanyApiDetails(companyId, apisPayload);
-          set({ isStepTwoPending: false });
-          if (res && res.success) {
-            set({ signupOnboardingStep: 2 });
-            showToast(
-              "API configurations & AI schemas saved successfully!",
-              "success",
-            );
-            navigate({ to: "/signup/onboarding-step2" });
-          } else {
-            const rawErrorMsg = mapAutoSaveError(
-              res?.message || "AI Schema Analysis Failed.",
-            );
-            const toastMsg = `API Save Failed: ${rawErrorMsg}`;
-            showToast(toastMsg, "error");
-
-            set((state) => {
-              const updatedStates = { ...state.apiTestStates };
-              apisList.forEach((api, idx) => {
-                const apiNum = idx + 1;
-                const apiLabel = api.apiName
-                  ? `API #${apiNum} ("${api.apiName}")`
-                  : `API #${apiNum}`;
-                updatedStates[api.id] = {
-                  status: "error",
-                  logs:
-                    (updatedStates[api.id]?.logs || "") +
-                    `\n[${new Date().toLocaleTimeString()}] ❌ ${apiLabel} Error: ${rawErrorMsg}\n` +
-                    `[${new Date().toLocaleTimeString()}] Reason: Backend/Gemini failed to process this configuration. Please verify sample JSON and click "Retry AI Analysis" above.\n`,
-                };
-              });
-              return { apiTestStates: updatedStates };
-            });
-          }
-        } catch (err: any) {
-          set({ isStepTwoPending: false });
-          const rawErrorMsg =
-            err.message || "An error occurred during Step 2 API registration.";
-          showToast(`API Registration Error: ${rawErrorMsg}`, "error");
-          set((state) => {
-            const updatedStates = { ...state.apiTestStates };
-            apisList.forEach((api, idx) => {
-              const apiNum = idx + 1;
-              const apiLabel = api.apiName
-                ? `API #${apiNum} ("${api.apiName}")`
-                : `API #${apiNum}`;
-              updatedStates[api.id] = {
-                status: "error",
-                logs:
-                  (updatedStates[api.id]?.logs || "") +
-                  `\n[${new Date().toLocaleTimeString()}] ❌ ${apiLabel} Network/Backend Error: ${rawErrorMsg}\n`,
-              };
-            });
-            return { apiTestStates: updatedStates };
-          });
+          await get().saveApiConfiguration();
+          set({ signupOnboardingStep: 2 });
+          showToast("API configurations saved.", "success");
+          navigate({ to: "/signup/onboarding-step2" });
+        } catch {
+          if (get().companyId === companyId) showToast(get().apiSaveFailure?.message || "The API draft changed. Save again before continuing.", "error");
+        } finally {
+          if (get().companyId === companyId) set({ isStepTwoPending: false });
         }
       },
       handleEndpointUrlChange: (apiId: string, inputUrl: string) => {
         const { apisList, updateApiField } = get();
         const api = apisList.find((a) => a.id === apiId);
         if (!api) return;
+        if (api.bodyMode === "multipart") {
+          updateApiField(apiId, "apiEndpoint", "https://" + inputUrl.replace(/^https?:\/\//, ""));
+          return;
+        }
 
         if (inputUrl.includes("?")) {
           const [baseUrl, queryString] = inputUrl.split("?");
@@ -2071,6 +1605,10 @@ export const useSignupStore = create<SignupStore>()(
 
           const updatedTestStates = { ...state.apiTestStates };
           processedImported.forEach((api) => {
+            if (api.bodyMode === "multipart") {
+              delete updatedTestStates[api.id];
+              return;
+            }
             const sample = api.sampleResponse || (api as any).sampleresponse;
             if (sample) {
               updatedTestStates[api.id] = {
@@ -2084,6 +1622,7 @@ export const useSignupStore = create<SignupStore>()(
           return {
             apisList: updatedList,
             apiTestStates: updatedTestStates,
+            apiSaveFailure: null,
           };
         });
 

@@ -36,6 +36,7 @@ import { showToast } from "../../../../utils/toast";
 import styles from "../../../../styles/signup.module.css";
 import { PostmanTableEditor } from "../../../components/auth/PostmanTableEditor";
 import { ApiImportModal } from "../../../components/auth/ApiImportModal";
+import { MultipartApiTest } from "../../../components/api/MultipartApiTest";
 
 const SignupStep2: FC = () => {
   const navigate = useNavigate();
@@ -405,11 +406,11 @@ const SignupStep2: FC = () => {
                             setUploadingSampleApiId(api.id);
                             setSampleInputText(formatted);
                           }}
-                          disabled={
+                          disabled={api.bodyMode !== "multipart" && (
                             api.isTested ||
                             api.isAnalyzed ||
                             apiTestStates[api.id]?.status === "success"
-                          }
+                          )}
                           className={[styles.testBtn, viewStyles.button38, (api.isTested ||
                               api.isAnalyzed ||
                               apiTestStates[api.id]?.status === "success" ? viewStyles.button32 : viewStyles.button33), (api.isTested ||
@@ -417,7 +418,12 @@ const SignupStep2: FC = () => {
                               apiTestStates[api.id]?.status === "success" ? viewStyles.button34 : viewStyles.button35), (api.isTested || api.isAnalyzed ? viewStyles.button36 : viewStyles.button37)].filter(Boolean).join(" ")}
 
                         >
-                          {api.isTested ||
+                          {api.bodyMode === "multipart" ? (
+                            <>
+                              <UploadIcon size={13} color={colors.UploadSampleBtnText} />
+                              <span>{api.sampleResponse ? "Edit Response Sample" : "Upload Sample"}</span>
+                            </>
+                          ) : api.isTested ||
                           api.isAnalyzed ||
                           apiTestStates[api.id]?.status === "success" ? (
                             <>
@@ -1216,14 +1222,14 @@ const SignupStep2: FC = () => {
                         )}
 
                         {activeTab === "body" &&
-                          (api.apiMethod === "POST" ||
+                          (api.bodyMode === "multipart" || api.apiMethod === "POST" ||
                           api.apiMethod === "PUT" ||
                           api.apiMethod === "PATCH" ? (
                             <PostmanTableEditor
                               api={api}
                               field="apiRequestBody"
-                              title="Request Body Parameters (JSON)"
-                              description="Define the JSON payload or body fields expected by this POST/PUT/PATCH endpoint."
+                              title="Request Body"
+                              description="Choose Raw (JSON) or Form data for this POST, PUT or PATCH endpoint."
                               showDynamicToggle={true}
                               colors={colors}
                               updateApiField={updateApiField}
@@ -1243,6 +1249,7 @@ const SignupStep2: FC = () => {
 
                     {/* Right Column (5 Cols): Response Visualizer & AI Schema Analyzer */}
                     <div className={styles.responseCol}>
+                      {api.bodyMode === "multipart" ? <MultipartApiTest api={api} companyId={companyId} /> : <>
                       <div
                         className={[styles.responseHeader, viewStyles.element134].filter(Boolean).join(" ")}
 
@@ -1420,6 +1427,7 @@ const SignupStep2: FC = () => {
                           )}
                         </div>
                       </div>
+                      </>}
                     </div>
                   </div>
                 </div>
@@ -1462,7 +1470,7 @@ const SignupStep2: FC = () => {
             type="button"
             onClick={autoGenerateAllMockSamples}
             className={[styles.btnSecondaryImport, viewStyles.button156].filter(Boolean).join(" ")}
-            title="Auto-fill realistic sample responses for all APIs with one click"
+            title="Auto-fill sample responses for Raw (JSON) APIs"
 
           >
             <div className={styles.secondaryImportIconBg}>
@@ -1541,8 +1549,9 @@ const SignupStep2: FC = () => {
               className={viewStyles.paragraph172}
             >
               Upload a <code>.json</code> file from your device or paste an
-              expected sample JSON response. AI Schema Engine will analyze its
-              schema risk-free without triggering live requests.
+              expected sample JSON response. {apisList.some((api) => api.id === uploadingSampleApiId && api.bodyMode === "multipart")
+                ? "This saves an example response. It does not upload an attachment or test the endpoint."
+                : "The sample can be analyzed without making a live request."}
             </p>
 
             {/* File Upload / Drag & Drop Dropzone */}
@@ -1644,7 +1653,7 @@ const SignupStep2: FC = () => {
                 }}
                 className={viewStyles.button181}
               >
-                Save & Analyze Sample
+                {apisList.some((api) => api.id === uploadingSampleApiId && api.bodyMode === "multipart") ? "Save response sample" : "Save & Analyze Sample"}
               </button>
             </div>
           </div>

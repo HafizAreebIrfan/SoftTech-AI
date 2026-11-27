@@ -1,7 +1,16 @@
 import YAML from "yaml";
 import { ApiConnection } from "../../interfaces/auth/signup.interface";
 import { WidgetAudience } from "../../domain/entities/GenericWidget";
+import type { ApiFieldRow } from "../mcp/apiFieldRows";
 import { schemaToMock } from "./schemaToMock";
+import {
+  addMultipartPathFields,
+  assertMultipartMethod,
+  isMultipartFramingHeader,
+  isStructuredPartMediaType,
+  multipartScalarType,
+  normalizeMultipartRows,
+} from "./multipartImportFields";
 
 export interface ExtendedApiConnection extends ApiConnection {
   isInternalAuthRoute?: boolean;
@@ -137,10 +146,9 @@ function dereferenceSchema(schema: any, rootDoc: any, visited = new Set<string>(
     if (visited.has(schema.$ref)) {
       return { type: "object", description: "Circular reference" };
     }
-    visited.add(schema.$ref);
     const resolved = resolveRef(schema.$ref, rootDoc);
     if (resolved) {
-      return dereferenceSchema(resolved, rootDoc, new Set(visited));
+      return dereferenceSchema(resolved, rootDoc, new Set(visited).add(schema.$ref));
     }
     return schema;
   }
@@ -149,11 +157,54 @@ function dereferenceSchema(schema: any, rootDoc: any, visited = new Set<string>(
     return schema.map((item) => dereferenceSchema(item, rootDoc, visited));
   }
 
-  const result: Record<string, any> = {};
-  for (const key of Object.keys(schema)) {
-    result[key] = dereferenceSchema(schema[key], rootDoc, visited);
+  return Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, dereferenceSchema(value, rootDoc, visited)]));
+}
+
+function isMultipartMediaType(mediaType: unknown): boolean {
+  return typeof mediaType === "string" && mediaType.split(";", 1)[0].trim().toLowerCase() === "multipart/form-data";
+}
+
+function composed(schema: any): boolean {
+  return Boolean(schema?.$ref || schema?.allOf || schema?.oneOf || schema?.anyOf);
+}
+
+function multipartSchemaRow(key: string, schema: any, required: boolean, encoding?: any) {
+  if (schema?.type === "array" || schema?.items || schema?.multiple === true) {
+    throw new Error(`Multipart array or multiple values for "${key}" are not supported. Declare separately named single parts.`);
   }
-  return result;
+  if (!schema || composed(schema) || schema.type === "object" || schema.properties || Array.isArray(schema.type)) {
+    throw new Error(`Unsupported structured multipart part "${key}". Declare a scalar or a single binary file.`);
+  }
+  if (encoding?.headers && Object.keys(encoding.headers).length) {
+    throw new Error(`Custom part headers on "${key}" are not supported. Use a plain scalar or single file part.`);
+  }
+  if (schema.format === "byte" || schema.format === "base64" || (schema.contentEncoding && schema.contentEncoding !== "binary")) {
+    throw new Error(`Encoded multipart part "${key}" is not supported. Declare a single binary file instead.`);
+  }
+  const mediaType = encoding?.contentType || schema.contentMediaType;
+  if (typeof mediaType === "string" && /\bmultipart\//i.test(mediaType)) {
+    throw new Error(`Nested multipart part "${key}" is not supported. Declare separately named scalar or single-file parts.`);
+  }
+  const binary = schema.format === "binary" || schema.contentEncoding === "binary" ||
+    (typeof mediaType === "string" && /^application\/octet-stream\s*(?:;|$)/i.test(mediaType));
+  if (schema.type === "file" || (binary && (!schema.type || schema.type === "string"))) {
+    return { key, required, type: "file", maxFileBytes: schema.maxFileBytes ?? schema["x-max-file-bytes"] ?? schema.maxLength };
+  }
+  const type = multipartScalarType(schema.type);
+  if (binary || !type || isStructuredPartMediaType(encoding?.contentType) || isStructuredPartMediaType(schema.contentMediaType)) {
+    throw new Error(`Unsupported multipart part "${key}". Use a scalar text field or a single binary file, not a structured part.`);
+  }
+  return { key, type, required, isDynamic: true, value: schema.default ?? schema.example };
+}
+
+function openApiMultipartRows(media: any) {
+  const schema = media?.schema;
+  if (!schema || composed(schema) || (schema.type && schema.type !== "object") || !schema.properties ||
+      typeof schema.properties !== "object" || Array.isArray(schema.properties) || schema.additionalProperties || schema.patternProperties) {
+    throw new Error("Declare the multipart schema as an object with explicitly named scalar or single-file properties; arrays and free-form objects are not supported.");
+  }
+  const required = new Set(Array.isArray(schema.required) ? schema.required : []);
+  return Object.entries(schema.properties).map(([key, prop]) => multipartSchemaRow(key, prop, required.has(key), media.encoding?.[key]));
 }
 
 /**
@@ -275,7 +326,7 @@ export function parseOpenApiDocument(
 
   const apis: ExtendedApiConnection[] = [];
   const paths = doc.paths || {};
-  const httpMethods = ["get", "post", "put", "patch", "delete"] as const;
+  const httpMethods = ["get", "post", "put", "patch", "delete", "head", "options", "trace"] as const;
 
   for (const [pathKey, pathItem] of Object.entries<any>(paths)) {
     if (!pathItem || typeof pathItem !== "object") continue;
@@ -294,7 +345,21 @@ export function parseOpenApiDocument(
       ];
 
       const parameters = rawParams.map((p) => dereferenceSchema(p, doc));
+      const reqBody = isOpenApi3 && operation.requestBody ? dereferenceSchema(operation.requestBody, doc) : undefined;
+      const content = reqBody?.content;
+      const multipartKey = Object.keys(content || {}).find(isMultipartMediaType);
+      const formParams = parameters.filter((p) => p?.in === "formData");
+      const consumes = operation.consumes ?? doc.consumes;
+      const declaresMultipart = Array.isArray(consumes) && consumes.some(isMultipartMediaType);
+      const swaggerFile = formParams.some((p) => p.type === "file" || p.items?.type === "file");
+      const swaggerMultipart = isSwagger2 && (swaggerFile || (declaresMultipart && (formParams.length > 0 || operation.consumes)));
+      // Keep explicit JSON as the default when the operation offers both representations.
+      const multipart = Boolean((multipartKey && !content["application/json"]) || swaggerMultipart);
 
+      if (["head", "options", "trace"].includes(method)) {
+        if (multipart) warnings.push(`Skipped ${upperMethod} ${pathKey}: use POST, PUT or PATCH for a multipart body.`);
+        continue;
+      }
       const apiName =
         operation.summary ||
         operation.operationId ||
@@ -324,26 +389,18 @@ export function parseOpenApiDocument(
 
       // Query Parameters
       const queryParamsList = parameters.filter((p) => p && p.in === "query");
-      let apiQueryParams = "";
-      if (queryParamsList.length > 0) {
-        const rows = queryParamsList.map((p) => {
-          let defaultVal = "";
-          if (p.schema) {
-            defaultVal = p.schema.default !== undefined ? String(p.schema.default) : (p.schema.example !== undefined ? String(p.schema.example) : "");
-          } else if (p.default !== undefined) {
-            defaultVal = String(p.default);
-          }
-          return {
-            key: p.name || "",
-            value: defaultVal,
-            isDynamic: true,
-          };
-        });
-        apiQueryParams = JSON.stringify(rows, null, 2);
-      }
+      let queryRows: ApiFieldRow[] = queryParamsList.map((p) => {
+        let defaultVal = "";
+        if (p.schema) {
+          defaultVal = p.schema.default !== undefined ? String(p.schema.default) : (p.schema.example !== undefined ? String(p.schema.example) : "");
+        } else if (p.default !== undefined) {
+          defaultVal = String(p.default);
+        }
+        return { key: p.name || "", value: defaultVal, isDynamic: true };
+      });
 
       // Headers
-      const headerParamsList = parameters.filter((p) => p && p.in === "header");
+      const headerParamsList = parameters.filter((p) => p?.in === "header" && !(multipart && isMultipartFramingHeader(p.name || "")));
       let apiHeaders = "";
       if (headerParamsList.length > 0) {
         const rows = headerParamsList.map((p) => {
@@ -362,9 +419,23 @@ export function parseOpenApiDocument(
 
       // Request Body
       let apiRequestBody = "";
-      if (isOpenApi3 && operation.requestBody) {
-        const reqBody = dereferenceSchema(operation.requestBody, doc);
-        const jsonContent = reqBody?.content?.["application/json"] || reqBody?.content?.["*/*"];
+      if (multipart) {
+        try {
+          assertMultipartMethod(upperMethod);
+          if (isSwagger2 && consumes?.length && !declaresMultipart) throw new Error("Declare multipart/form-data in consumes for file uploads.");
+          if (isSwagger2 && parameters.some((p) => p?.in === "body")) throw new Error("Use formData parameters instead of mixing body and formData in one operation.");
+          const parts = swaggerMultipart
+            ? formParams.map((p) => multipartSchemaRow(p.name, p, p.required === true))
+            : openApiMultipartRows(content[multipartKey!]);
+          queryRows = addMultipartPathFields(formattedPath, queryRows);
+          const rows = normalizeMultipartRows(parts, (message) => warnings.push(`${upperMethod} ${pathKey}: ${message}`));
+          apiRequestBody = JSON.stringify(rows, null, 2);
+        } catch (error) {
+          warnings.push(`Skipped ${upperMethod} ${pathKey}: ${error instanceof Error ? error.message : "Invalid multipart definition."}`);
+          continue;
+        }
+      } else if (isOpenApi3 && reqBody) {
+        const jsonContent = content?.["application/json"] || content?.["*/*"];
         if (jsonContent?.schema) {
           const mockBody = schemaToMock(jsonContent.schema);
           apiRequestBody = JSON.stringify(mockBody, null, 2);
@@ -381,7 +452,8 @@ export function parseOpenApiDocument(
 
       // Sample Response
       let sampleResponse = "";
-      if (operation.responses) {
+      // An upload import describes inputs only; neither a response example nor a mock verifies it.
+      if (!multipart && operation.responses) {
         const successRespKey =
           Object.keys(operation.responses).find((k) => k.startsWith("2") || k === "default") ||
           "200";
@@ -410,7 +482,7 @@ export function parseOpenApiDocument(
       }
 
       // Auto-fill mock response for mutation methods (POST, PUT, PATCH, DELETE)
-      if (!sampleResponse && upperMethod !== "GET") {
+      if (!multipart && !sampleResponse && upperMethod !== "GET") {
         sampleResponse = JSON.stringify(
           upperMethod === "POST"
             ? {
@@ -446,7 +518,14 @@ export function parseOpenApiDocument(
         ? operation.security
         : globalSecurity;
 
-      if (opSecurity.length > 0) {
+      // An empty security requirement is an anonymous alternative (including security: []).
+      if (multipart && (!opSecurity.length || opSecurity.some((entry: object) => entry && !Object.keys(entry).length))) {
+        apiAuthType = "No Auth";
+        apiAuthHeader = "";
+        isUserOAuth = false;
+        oauthAuthorizationUrl = "";
+        oauthTokenUrl = "";
+      } else if (opSecurity.length > 0) {
         const firstSecObj = opSecurity[0];
         const secSchemeKey = Object.keys(firstSecObj)[0];
         if (secSchemeKey && securitySchemes[secSchemeKey]) {
@@ -509,8 +588,9 @@ export function parseOpenApiDocument(
         isUserOAuth,
         oauthAuthorizationUrl,
         oauthTokenUrl,
-        apiQueryParams,
+        apiQueryParams: queryRows.length ? JSON.stringify(queryRows, null, 2) : "",
         apiHeaders,
+        bodyMode: multipart ? "multipart" : "json",
         apiRequestBody,
         audience,
         isInternalAuthRoute,
@@ -523,13 +603,13 @@ export function parseOpenApiDocument(
           opSecurity.length > 0,
         ),
         sampleResponse: sampleResponse || undefined,
-        isTested: Boolean(sampleResponse) || upperMethod !== "GET",
-        isAnalyzed: Boolean(sampleResponse) || upperMethod !== "GET",
+        isTested: !multipart && (Boolean(sampleResponse) || upperMethod !== "GET"),
+        isAnalyzed: !multipart && (Boolean(sampleResponse) || upperMethod !== "GET"),
       });
     }
   }
 
-  if (apis.length === 0) {
+  if (apis.length === 0 && !warnings.length) {
     warnings.push("Document was parsed successfully but no HTTP operations were discovered under 'paths'.");
   }
 

@@ -1,0 +1,12 @@
+.fields { display:grid; gap:.85rem; min-width:0; margin:0; padding:0; border:0; }
+.fields legend { margin-bottom:.55rem; font-size:.9rem; font-weight:600; color:var(--app-text-primary); }
+.field { display:grid; gap:.35rem; min-width:0; }
+.field label { display:flex; flex-wrap:wrap; align-items:baseline; gap:.4rem; color:var(--app-text-primary); font-size:.82rem; font-weight:500; overflow-wrap:anywhere; }
+.field p { margin:0; }
+.field > button { justify-self:start; }
+.fileInput { width:100%; min-width:0; }
+.fileInput::file-selector-button { font:inherit; margin-right:.55rem; color:var(--app-text-primary); background:var(--app-bg); border:1px solid var(--app-card-border); border-radius:.3rem; cursor:pointer; }
+.error { margin:0; color:var(--app-error-badge-text); font-size:.82rem; }
+.confirmation { display:flex; align-items:flex-start; gap:.6rem; font-size:.83rem; color:var(--app-text-primary); overflow-wrap:anywhere; }
+.confirmation input { flex:none; margin-top:.2rem; accent-color:var(--app-accent); }
+.testPanel { display:grid; gap:.9rem; min-width:0; }

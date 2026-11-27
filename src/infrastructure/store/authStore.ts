@@ -63,12 +63,13 @@ export const useAuthStore = create<AuthStore>()(
             headers: api.headers || [],
             params: api.params || [],
             body: api.body || [],
+            bodyMode: api.bodyMode,
             apiSchema: api.apiSchema,
             sampleResponse:
               api.sampleResponse || api.sampleresponse || undefined,
             isTested:
-              api.isTested !== undefined
-                ? Boolean(api.isTested)
+              api.bodyMode === "multipart" ? api.testedonregister === true
+                : api.isTested !== undefined ? Boolean(api.isTested)
                 : Boolean(api.sampleResponse || api.sampleresponse),
             isAnalyzed:
               api.isAnalyzed !== undefined

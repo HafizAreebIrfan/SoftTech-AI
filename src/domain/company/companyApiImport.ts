@@ -1,6 +1,7 @@
 import type { CompanySnapshot } from "./companySnapshot";
 import type { ApiConnection } from "../../interfaces/auth/signup.interface";
 import { parseApiFields, type ApiFieldRow } from "../../utils/mcp/apiFieldRows";
+import { addMultipartPathFields, assertMultipartMethod, isMultipartFramingHeader, normalizeMultipartRows } from "../../utils/importers/multipartImportFields";
 
 export interface CompanyApiImportPreview {
   apis: Record<string, unknown>[];
@@ -56,14 +57,28 @@ export function prepareCompanyApiImport(company: CompanySnapshot, selected: ApiC
     if (placeholder(path)) throw new Error("Replace unresolved URL variables or use {id} path parameters before importing.");
     const identity = pathIdentity({ method, baseUrl: endpoint.origin, endpoint: path });
     if (identities.has(identity)) { skipped++; continue; }
-    const params = importFields(api.apiQueryParams, "params");
-    const headers = importFields(api.apiHeaders, "headers");
-    const body = importFields(api.apiRequestBody, "body");
-    for (const [key, value] of endpoint.searchParams) if (!params.some((row) => row.key === key)) params.push({ key, ...(value && !placeholder(value) ? { value } : {}), isDynamic: true, type: "string" });
-    const configuredKeys = new Set(params.map((field) => field.key.toLowerCase()));
-    for (const match of path.matchAll(/\{([a-zA-Z0-9_-]+)\}|(?:^|\/)\:([a-zA-Z0-9_-]+)/g)) {
-      const key = match[1] || match[2];
-      if (!configuredKeys.has(key.toLowerCase())) { params.push({ key, isDynamic: true, type: "string", required: true, location: "path" }); configuredKeys.add(key.toLowerCase()); }
+    const bodyMode = api.bodyMode ?? "json";
+    if (bodyMode !== "json" && bodyMode !== "multipart") throw new Error("Use JSON or multipart for the imported body mode.");
+    const multipart = bodyMode === "multipart";
+    if (multipart) assertMultipartMethod(method);
+    let params = importFields(api.apiQueryParams, "params");
+    const headers = importFields(api.apiHeaders, "headers").filter((row) => !multipart || !isMultipartFramingHeader(row.key));
+    const body = multipart
+      ? normalizeMultipartRows(api.apiRequestBody, (message) => warnings.add(message))
+      : importFields(api.apiRequestBody, "body");
+    for (const [key, value] of endpoint.searchParams) {
+      if (!params.some((row) => row.key === key && (!multipart || row.location !== "path"))) {
+        params.push({ key, ...(value && !placeholder(value) ? { value } : {}), isDynamic: true, type: "string" });
+      }
+    }
+    if (multipart) {
+      params = addMultipartPathFields(path, params);
+    } else {
+      const configuredKeys = new Set(params.map((field) => field.key.toLowerCase()));
+      for (const match of path.matchAll(/\{([a-zA-Z0-9_-]+)\}|(?:^|\/)\:([a-zA-Z0-9_-]+)/g)) {
+        const key = match[1] || match[2];
+        if (!configuredKeys.has(key.toLowerCase())) { params.push({ key, isDynamic: true, type: "string", required: true, location: "path" }); configuredKeys.add(key.toLowerCase()); }
+      }
     }
     const auth = normalizedAuth(api.apiAuthType || "No Auth");
     if (!supportedAuth.has(auth)) throw new Error("The import contains an unsupported authentication type.");
@@ -71,7 +86,7 @@ export function prepareCompanyApiImport(company: CompanySnapshot, selected: ApiC
     const changes: Record<string, unknown> = {
       name: api.apiName.trim(), method, baseUrl: endpoint.origin, endpoint: path,
       authType: api.apiAuthType || "No Auth",
-      params, headers, body,
+      params, headers, bodyMode, body,
       requiresAuth: Boolean(api.isUserOAuth || ["oauthuser", "useroauth"].includes(auth)),
       audience: api.audience === "admin" ? "admin" : "customer",
       platformType: api.platformType || "web",
@@ -101,7 +116,7 @@ export function prepareCompanyApiImport(company: CompanySnapshot, selected: ApiC
       warnings.add("Complete each imported OAuth configuration before enabling its tools.");
     }
     if (!["noauth", "none"].includes(auth) && !credential && !headers.some((row) => /authorization|api[-_]?key/i.test(row.key) && Boolean(row.value))) warnings.add("Some imported APIs still need credentials. Existing API credentials are never copied to new endpoints.");
-    if (api.sampleResponse || api.isTested || api.isAnalyzed) warnings.add("Imported examples are not live verification. Test or analyze each API after importing.");
+    if (multipart || api.sampleResponse || api.isTested || api.isAnalyzed) warnings.add("Imported examples are not live verification. Test or analyze each API after importing.");
     identities.add(identity);
     apis.push(changes);
   }

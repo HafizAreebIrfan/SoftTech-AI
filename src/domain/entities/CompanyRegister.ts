@@ -1,4 +1,5 @@
 import { PlatformType, WidgetAudience } from "./GenericWidget";
+import type { ApiBodyMode } from "../../types/apiBody.types";
 
 export interface CompanyInformation {
   id: string;
@@ -13,6 +14,10 @@ export interface CompanyApiInformation {
 }
 
 export interface ApisInformation {
+  id?: string;
+  _id?: string;
+  mcpToolName?: string;
+  bodyMode?: ApiBodyMode;
   name: string;
   method: string;
   baseUrl: string;

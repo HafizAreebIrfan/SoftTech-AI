@@ -78,7 +78,7 @@ const Signup: FC = () => {
     setIsSaving(true);
     try {
       // 1. Save progress to database & localStorage
-      await saveOnboardingProgress();
+      const saved = await saveOnboardingProgress();
 
       // 2. Call backend logout
       try {
@@ -91,8 +91,8 @@ const Signup: FC = () => {
       clearAuth();
 
       showToast(
-        "Progress saved successfully. You have been logged out.",
-        "success",
+        saved ? "Progress saved. You have been logged out." : "The latest draft is kept in this browser; saving it to the workspace was not confirmed.",
+        saved ? "success" : "warning",
       );
       setIsExitModalOpen(false);
 

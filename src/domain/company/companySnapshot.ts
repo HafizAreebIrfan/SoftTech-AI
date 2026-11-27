@@ -1,4 +1,5 @@
 import type { ToolUiType } from "../../interfaces/auth/auth.interface";
+import type { ApiBodyMode } from "../../types/apiBody.types";
 import { resolveApiUiPreferences } from "../../utils/mcp/apiUiPreferences";
 
 export interface SavedApi {
@@ -18,6 +19,7 @@ export interface SavedApi {
   params?: unknown[];
   headers?: unknown[];
   body?: unknown[];
+  bodyMode?: ApiBodyMode;
   oauth?: { authorizationUrl?: string; tokenUrl?: string; clientId?: string; scopes?: string[]; flow?: string; hasOAuthSecret?: boolean };
   hasApiKey?: boolean;
   hasBearerToken?: boolean;
@@ -120,8 +122,10 @@ export function summarizeCompany(apis: SavedApi[]) {
   let authConfigured = 0;
   for (const api of apis) {
     const preferences = resolveApiUiPreferences(api);
-    if (preferences.isWidgetEnabled) widgets++;
-    if (preferences.isWidgetEnabled && preferences.isMapViewEnabled) maps++;
+    if (api.bodyMode !== "multipart") {
+      if (preferences.isWidgetEnabled) widgets++;
+      if (preferences.isWidgetEnabled && preferences.isMapViewEnabled) maps++;
+    }
     const method = String(api.method || "Unknown").toUpperCase();
     methods[method] = (methods[method] || 0) + 1;
     const auth = authenticationLabel(api.authType);

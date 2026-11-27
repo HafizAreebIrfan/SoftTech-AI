@@ -1,4 +1,5 @@
 import { User } from "../../domain/entities/CompanyLogin";
+import type { ApiBodyMode } from "../../types/apiBody.types";
 
 export type ToolUiType =
   | "auto"
@@ -53,6 +54,7 @@ export interface ApiConnection {
   isTested?: boolean;
   params?: any[];
   body?: any[];
+  bodyMode?: ApiBodyMode;
   rawIndex?: number;
 }
 

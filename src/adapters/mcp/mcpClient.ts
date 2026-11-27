@@ -1,5 +1,18 @@
 import { env } from "../../infrastructure/config/env";
-import { post } from "../api/httpClient";
+import { get, HttpStatusError, post } from "../api/httpClient";
+
+export interface RegisteredSimulationTool {
+  name: string;
+  title?: string;
+  description?: string;
+  inputSchema: {
+    type: "object";
+    properties?: Record<string, { description?: string; [key: string]: unknown }>;
+    required?: string[];
+  };
+  _meta?: Record<string, unknown>;
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+}
 
 export interface McpExecutionResult {
   success: boolean;
@@ -16,15 +29,32 @@ export interface McpToolCallParams {
   toolName: string;
   prompt: string;
   args?: Record<string, unknown>;
+  files?: ReadonlyMap<string, File>;
+  expectedUpdatedAt?: string;
 }
 
 const getBaseUrl = (): string => {
   return env.isDev ? env.apiBaseUrlLocal : env.apiBaseUrl;
 };
 
-/**
- * Extracts key-value parameter pairs from tool query params or prompt text
- */
+const simulationUrl = (companyId: string) => `${getBaseUrl()}/api/mcp-simulation/${encodeURIComponent(companyId)}`;
+
+/** Protected GET only; never register, test, or call a tool to discover its schema. */
+export async function listRegisteredSimulationTools(companyId: string, expectedUpdatedAt?: string): Promise<RegisteredSimulationTool[]> {
+  if (!companyId.trim()) throw new Error("Sign in to load registered tools.");
+  const query = expectedUpdatedAt ? `?expectedUpdatedAt=${encodeURIComponent(expectedUpdatedAt)}` : "";
+  const response = await get(`${simulationUrl(companyId)}/tools${query}`, { silent: true, skipRedirect: true, statusOnly: true })
+    .catch((error) => { throw new Error(error instanceof HttpStatusError && error.status === 409
+      ? "The saved configuration changed. Reopen the test to load the current tool."
+      : "The registered tools could not be loaded. Check your workspace session."); });
+  if (response?.success !== true || !Array.isArray(response.data) || !response.data.every((tool: RegisteredSimulationTool) =>
+    tool && typeof tool.name === "string" && tool.inputSchema?.type === "object")) {
+    throw new Error("The registered tools could not be verified.");
+  }
+  return response.data;
+}
+
+/** The legacy JSON tool path supplies prompt context; multipart tools take explicit schema fields only. */
 const buildToolArguments = (
   prompt: string,
   args?: Record<string, unknown>,
@@ -48,9 +78,7 @@ export const runLiveMcpSimulation = async (
   params: McpToolCallParams,
 ): Promise<McpExecutionResult> => {
   const startTime = Date.now();
-  const baseUrl = getBaseUrl();
-
-  const toolArguments = buildToolArguments(params.prompt, params.args);
+  const toolArguments = params.files === undefined ? buildToolArguments(params.prompt, params.args) : params.args ?? {};
 
   const companyId = (params.companyId || "").trim();
 
@@ -71,41 +99,51 @@ export const runLiveMcpSimulation = async (
   }
 
   try {
-    const res = await post(
-      `${baseUrl}/api/mcp-simulation/${encodeURIComponent(companyId)}/simulate`,
-      {
-        toolName: params.toolName,
-        prompt: params.prompt,
-        args: toolArguments,
-      },
-      { silent: true, skipRedirect: true },
-    );
+    const control = {
+      toolName: params.toolName, prompt: params.prompt, args: toolArguments,
+      ...(params.expectedUpdatedAt !== undefined && { expectedUpdatedAt: params.expectedUpdatedAt }),
+    };
+    let payload: FormData | typeof control = control;
+    if (params.files !== undefined) {
+      const form = new FormData();
+      form.append("request", JSON.stringify(control));
+      for (const [name, file] of params.files) {
+        if (!(file instanceof File) || Object.hasOwn(toolArguments, name)) return emptyResult("Choose an actual file for each file input; do not also enter a file argument.");
+        form.append(`file:${name}`, file);
+      }
+      payload = form;
+    }
+    const res = await post(`${simulationUrl(companyId)}/simulate`, payload, {
+      silent: true, skipRedirect: true, noReplay: true,
+      ...(params.files !== undefined && { headers: { "X-SoftTech-Upload": "1" } }),
+    });
 
-    const data = res?.data ?? {};
-    const latencyMs = Number(data.latencyMs ?? Date.now() - startTime);
-    const error = String(data.error || "The simulation did not complete successfully.");
+    const data = res?.data;
+    if (typeof res?.success !== "boolean" || typeof data?.success !== "boolean" || data.success !== res.success ||
+        typeof data.answer !== "string" || !data.answer.trim() || data.toolName !== params.toolName.trim() ||
+        !["ai", "fallback"].includes(data.answerSource) || (params.files !== undefined && data.answerSource !== "fallback")) {
+      return emptyResult("The simulation outcome was not confirmed. Check the destination before sending it again.");
+    }
+    const error = typeof data.error === "string" ? data.error : "The simulation did not complete successfully.";
     return {
-      success: Boolean(res?.success && data.success),
-      latencyMs,
-      toolName: String(data.toolName || params.toolName),
-      recordCount: Number(data.recordCount || 0),
-      answer: String(data.answer || error),
-      answerSource: data.answerSource === "ai" ? "ai" : "fallback",
-      ...(res?.success && data.success ? {} : { error }),
+      success: data.success,
+      latencyMs: Number.isFinite(data.latencyMs) ? Math.max(0, data.latencyMs) : Date.now() - startTime,
+      toolName: data.toolName,
+      recordCount: Number.isSafeInteger(data.recordCount) ? Math.max(0, data.recordCount) : 0,
+      answer: data.answer,
+      answerSource: data.answerSource,
+      ...(data.success ? {} : { error }),
     };
-  } catch (simulationEndpointError: any) {
-    console.warn("[MCP Client] Protected simulation endpoint failed:", simulationEndpointError);
-    const error =
-      "The secure MCP simulation could not be completed. No direct upstream retry was attempted. " +
-      (simulationEndpointError?.message ? `(${simulationEndpointError.message})` : "");
-    return {
-      success: false,
-      latencyMs: Date.now() - startTime,
-      toolName: params.toolName,
-      recordCount: 0,
-      answer: error,
-      answerSource: "fallback",
-      error,
-    };
+  } catch (cause) {
+    const status = cause instanceof HttpStatusError ? cause.status : 0;
+    const message = status === 202 ? "The request was accepted, but completion is not confirmed. Check the destination before sending it again."
+      : status === 409 ? "The saved configuration changed. Refresh it before testing again."
+      : status === 401 || status === 403 ? "Your session cannot run this tool. Sign in to the owning workspace."
+      : status === 404 ? "The registered tool or workspace was not found. Refresh the tool list."
+      : status === 413 ? "The selected files or request details exceed the upload limit."
+      : status === 400 || status === 415 || status === 422 ? "The simulation request was rejected. Check the registered fields and choose the files again."
+      : status === 429 ? "The simulation rate limit was reached. Wait before starting another run."
+      : "The simulation outcome was not confirmed. Check the destination before sending it again.";
+    return { ...emptyResult(message), latencyMs: Date.now() - startTime };
   }
 };

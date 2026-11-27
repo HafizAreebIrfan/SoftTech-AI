@@ -367,57 +367,41 @@
 
 /* Error / Retry Box */
 .errorCard {
-  margin-top: 1.5rem;
-  padding: 1.25rem;
-  border-radius: 12px;
-  border: 1px solid var(--app-border-error);
-  background: rgb(var(--palette-ef4444) / 0.08);
-  text-align: center;
+  margin-bottom: 1.25rem;
+  padding: clamp(.85rem, 3vw, 1.25rem);
+  border-radius: .75rem;
+  border: 1px solid var(--app-error-badge-border);
+  background: var(--app-error-badge-bg);
 }
 
 .errorTitle {
-  color: var(--app-border-error);
-  font-size: 1rem;
+  margin: 0 0 .35rem;
+  color: var(--app-text-heading);
+  font-size: 1.125rem;
   font-weight: 700;
-  margin-bottom: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
+}
+
+.errorTitle:focus-visible {
+  outline: 2px solid var(--app-card-active-border);
+  outline-offset: 3px;
 }
 
 .errorText {
-  font-size: 0.8125rem;
-  color: rgb(var(--palette-f87171));
-  margin-bottom: 1rem;
-  font-family: monospace;
-  background: rgb(var(--palette-000000) / 0.2);
-  padding: 0.75rem;
-  border-radius: 6px;
-  text-align: left;
-  white-space: pre-wrap;
-  word-break: break-all;
+  margin: 0;
+  color: var(--app-text-body);
+  font-size: .875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
-.retryBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1.5rem;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: rgb(var(--palette-ffffff));
-  background: rgb(var(--palette-dc2626));
-  border: none;
-  cursor: pointer;
-  transition: all 0.2s ease;
+.errorActions {
+  display: flex;
+  gap: .65rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
 }
 
-.retryBtn:hover {
-  background: rgb(var(--palette-dc2626));
-  transform: translateY(-1px);
-}
+.errorActions button { min-height: 2.75rem; }
 
 /* Success Celebration View */
 .successWrapper {

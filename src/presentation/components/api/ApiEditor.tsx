@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { SaveIcon as Save } from "../../../assets/icons";
 import type { ApiEditorProps } from "../../../interfaces/common/apiEditor.interface";
+import type { ApiBodyMode } from "../../../types/apiBody.types";
 import { parseApiFields, type ApiFieldRow } from "../../../utils/mcp/apiFieldRows";
 import { ApiFieldsEditor } from "./ApiFieldsEditor";
 import { WorkspaceDialog } from "../company/WorkspaceDialog";
@@ -36,7 +37,9 @@ export function ApiEditor({ api, initialDescription, onClose, onSave, saving, er
   const [localError, setLocalError] = useState("");
   const [tab, setTab] = useState(initialDescription === undefined ? "request" : "description");
   const [discard, setDiscard] = useState(false);
-  const changed = !api || JSON.stringify(form) !== JSON.stringify(original) || dirtyFields.length > 0 || secret !== "" || basicUsername !== "" || clearCredentials;
+  const initialBodyMode = api?.bodyMode || "json";
+  const [bodyMode, setBodyMode] = useState<ApiBodyMode>(initialBodyMode);
+  const changed = !api || bodyMode !== initialBodyMode || JSON.stringify(form) !== JSON.stringify(original) || dirtyFields.length > 0 || secret !== "" || basicUsername !== "" || clearCredentials;
   const close = () => { if (saving) return; if (changed) setDiscard(true); else onClose(); };
   const edit = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const save = () => {
@@ -51,7 +54,9 @@ export function ApiEditor({ api, initialDescription, onClose, onSave, saving, er
       } catch { setLocalError("Remove the stored credentials explicitly before replacing an invalid saved API URL."); return; }
     }
     if (Object.values(pendingJson).some(Boolean)) { setLocalError("Apply the open JSON editor before saving."); return; }
+    if (bodyMode === "multipart" && !["POST", "PUT", "PATCH"].includes(form.method)) { setLocalError("Form data requires POST, PUT or PATCH."); return; }
     const changes: Record<string, unknown> = {};
+    if (bodyMode !== initialBodyMode || !api && bodyMode === "multipart") changes.bodyMode = bodyMode;
     if (!api || form.name !== original.name) changes.name = form.name;
     if (!api || form.method !== original.method) changes.method = form.method;
     if (!api || form.endpoint !== original.endpoint) { changes.baseUrl = endpoint.origin; changes.endpoint = endpoint.pathname.replace(/%7B/gi, "{").replace(/%7D/gi, "}") + endpoint.search; }
@@ -72,7 +77,7 @@ export function ApiEditor({ api, initialDescription, onClose, onSave, saving, er
     for (const [field, key] of [["checkoutUrl", "webCheckoutUrl"], ["mobileLink", "mobileDeepLinkUrl"], ["streamUrl", "streamUrl"]] as const) if (!api || form[field] !== original[field]) changes[key] = form[field];
     if (form.realtime && !form.streamUrl.trim()) { setLocalError("Enter the WebSocket or event-stream URL."); return; }
     if (form.partialUpdates !== original.partialUpdates) changes.uiConfig = { ...api?.uiConfig, inlineEdit: { partialUpdates: form.partialUpdates } };
-    for (const key of ["params", "headers", "body"] as const) if (!api || dirtyFields.includes(key)) changes[key] = fields[key].filter((row) => row.key.trim());
+    for (const key of ["params", "headers", "body"] as const) if (!api || dirtyFields.includes(key) || key === "body" && bodyMode !== initialBodyMode) changes[key] = fields[key].filter((row) => row.key.trim());
     if (form.auth === "Basic Auth" && (basicUsername || secret)) {
       if (!basicUsername || !secret) { setLocalError("Enter both the Basic username and password or API token."); return; }
       try { changes.headers = [...fields.headers.filter((row) => !/^authorization$/i.test(row.key)), { key: "Authorization", value: `Basic ${btoa(`${basicUsername}:${secret}`)}`, isDynamic: false }]; }
@@ -95,8 +100,8 @@ export function ApiEditor({ api, initialDescription, onClose, onSave, saving, er
       </div>
       <div className={styles.tabs} aria-label="API editor sections">{[["request", "Request"], ["auth", "Authentication"], ["description", "Tool description"]].map(([key, label]) => <button type="button" key={key} className={tab === key ? styles.tabActive : styles.tab} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
       <div hidden={tab !== "request"} className={styles.fieldGroups}>
-        {form.method === "PUT" && <label className={styles.checkbox}><input type="checkbox" checked={form.partialUpdates} onChange={(event) => setForm((current) => ({ ...current, partialUpdates: event.target.checked }))} /><span>This PUT endpoint preserves omitted fields. Allow partial inline edits only when the upstream API documents this behavior.</span></label>}
-        {(["params", "headers", "body"] as const).map((key) => <div key={key}>{initialFields[key].error && <p className={ui.notice}>{initialFields[key].error}</p>}<ApiFieldsEditor label={key === "params" ? "Parameters" : key === "headers" ? "Headers" : "Body"} rows={fields[key]} dynamic={key !== "headers"} onPendingChange={(pending) => setPendingJson((current) => ({ ...current, [key]: pending }))} onChange={(rows) => { setFields((current) => ({ ...current, [key]: rows })); setDirtyFields((current) => current.includes(key) ? current : [...current, key]); }} /></div>)}</div>
+        {form.method === "PUT" && bodyMode !== "multipart" && <label className={styles.checkbox}><input type="checkbox" checked={form.partialUpdates} onChange={(event) => setForm((current) => ({ ...current, partialUpdates: event.target.checked }))} /><span>This PUT endpoint preserves omitted fields. Allow partial inline edits only when the upstream API documents this behavior.</span></label>}
+        {(["params", "headers", "body"] as const).map((key) => <div key={key}>{initialFields[key].error && <p className={ui.notice}>{initialFields[key].error}</p>}<ApiFieldsEditor label={key === "params" ? "Parameters" : key === "headers" ? "Headers" : "Body"} rows={fields[key]} dynamic={key !== "headers"} bodyMode={key === "body" ? bodyMode : undefined} onBodyModeChange={key === "body" ? setBodyMode : undefined} onPendingChange={(pending) => setPendingJson((current) => ({ ...current, [key]: pending }))} onChange={(rows) => { setFields((current) => ({ ...current, [key]: rows })); setDirtyFields((current) => current.includes(key) ? current : [...current, key]); }} /></div>)}</div>
       <div hidden={tab !== "auth"} className={styles.fieldGroups}>
         <label className={ui.field}><span className={ui.label}>Authentication type</span><select className={ui.select} value={form.auth} onChange={(event) => { edit("auth", event.target.value); setSecret(""); setBasicUsername(""); }}>{!authOptions.includes(form.auth) && <option>{form.auth}</option>}{authOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
         {form.auth === "API Key" && <label className={ui.field}><span className={ui.label}>API key header</span><input className={ui.input} value={form.authHeader} onChange={(event) => edit("authHeader", event.target.value)} /></label>}

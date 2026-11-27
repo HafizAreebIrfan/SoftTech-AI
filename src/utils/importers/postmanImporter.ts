@@ -1,6 +1,16 @@
 import { ApiConnection } from "../../interfaces/auth/signup.interface";
 import { WidgetAudience } from "../../domain/entities/GenericWidget";
 import { isInternalAuthPath, inferRequiresAuth } from "./openApiImporter";
+import {
+  addMultipartPathFields,
+  assertMultipartMethod,
+  hasImportPlaceholder,
+  isMultipartFramingHeader,
+  isStructuredPartMediaType,
+  multipartScalarType,
+  normalizeMultipartRows,
+} from "./multipartImportFields";
+import type { ApiFieldRow } from "../mcp/apiFieldRows";
 
 export interface ExtendedPostmanApiConnection extends ApiConnection {
   isInternalAuthRoute?: boolean;
@@ -32,24 +42,53 @@ function replacePostmanVariables(text: string, varMap: Record<string, string>): 
   });
 }
 
+// Resolve the server (including a collection variable containing a base path), never an example ID in the path.
+const urlParts = /^((?:(?:[a-z][a-z\d+.-]*|\{\{[^{}]+\}\}):\/\/|\/\/)[^/?#]*|\{\{[^{}]+\}\}(?=[/?#]|$))?([^?#]*)([\s\S]*)$/i;
+
+function resolveMultipartUrl(raw: string, varMap: Record<string, string>): string {
+  const [, server = "", path, suffix] = raw.match(urlParts)!;
+  const template = path.replace(/\{\{\s*([a-zA-Z0-9_-]+)\s*\}\}/g, "{$1}")
+    .replace(/(^|\/):([a-zA-Z0-9_-]+)(?=\/|$)/g, "$1{$2}");
+  return replacePostmanVariables(server, varMap).replace(/\/$/, "") + template + replacePostmanVariables(suffix, varMap);
+}
+
+function postmanMultipartRows(input: unknown) {
+  if (!Array.isArray(input)) throw new Error("Declare multipart formdata as a list of named parts.");
+  return input.filter((part) => !part?.disabled).map((part) => {
+    if (!part || typeof part !== "object") throw new Error("Give each multipart part a literal name and a scalar or file type.");
+    if (typeof part.contentType === "string" && /\bmultipart\//i.test(part.contentType)) {
+      throw new Error("Nested multipart parts are not supported. Use separately named scalar or single-file parts.");
+    }
+    if (part.type !== "file" && isStructuredPartMediaType(part.contentType)) {
+      throw new Error("Structured multipart text parts are not supported. Use separate scalar fields or a single file.");
+    }
+    const type = part.type === "text" || part.type === undefined
+      ? multipartScalarType(typeof part.value) || "string"
+      : multipartScalarType(part.type) || part.type;
+    return { ...part, type, required: part.required === true };
+  });
+}
+
 /**
  * Extracts and formats URL from Postman request URL representation.
  */
 function extractPostmanUrl(
   urlField: any,
-  varMap: Record<string, string>
+  varMap: Record<string, string>,
+  multipart: boolean,
 ): {
   fullUrl: string;
-  queryParams: Array<{ key: string; value: string; isDynamic: boolean }>;
+  queryParams: ApiFieldRow[];
 } {
-  const queryParams: Array<{ key: string; value: string; isDynamic: boolean }> = [];
+  const queryParams: ApiFieldRow[] = [];
+  const resolveUrl = (raw: string) => multipart ? resolveMultipartUrl(raw, varMap) : replacePostmanVariables(raw, varMap);
 
   if (!urlField) {
     return { fullUrl: "", queryParams };
   }
 
   if (typeof urlField === "string") {
-    const replaced = replacePostmanVariables(urlField, varMap);
+    const replaced = resolveUrl(urlField);
     try {
       const urlObj = new URL(replaced.startsWith("http") ? replaced : `https://${replaced}`);
       urlObj.searchParams.forEach((val, key) => {
@@ -63,7 +102,13 @@ function extractPostmanUrl(
 
   if (typeof urlField === "object") {
     let raw = urlField.raw || "";
-    raw = replacePostmanVariables(raw, varMap);
+    if (multipart && !raw) {
+      const host = Array.isArray(urlField.host) ? urlField.host.join(".") : urlField.host || "";
+      const path = Array.isArray(urlField.path) ? urlField.path.join("/") : urlField.path || "";
+      raw = `${urlField.protocol ? `${urlField.protocol}://` : ""}${host}${urlField.port ? `:${urlField.port}` : ""}/${path}`;
+    }
+    if (multipart && !Array.isArray(urlField.query)) return extractPostmanUrl(raw, varMap, true);
+    raw = resolveUrl(raw);
 
     if (Array.isArray(urlField.query)) {
       urlField.query.forEach((q: any) => {
@@ -237,7 +282,7 @@ export function parsePostmanCollection(
   const description = collection.info?.description || "";
 
   // Build variable dictionary
-  const varMap: Record<string, string> = {};
+  const varMap: Record<string, string> = Object.create(null);
   if (Array.isArray(collection.variable)) {
     collection.variable.forEach((v: any) => {
       if (v.key && v.value !== undefined) {
@@ -269,10 +314,12 @@ export function parsePostmanCollection(
       const rawMethod = typeof request === "string" ? "GET" : request.method || "GET";
       const upperMethod = rawMethod.toUpperCase() as "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+      const multipart = request.body?.mode === "formdata";
       const { fullUrl, queryParams } = extractPostmanUrl(
         typeof request === "string" ? request : request.url,
-        varMap
+        varMap, multipart,
       );
+      let params = queryParams;
 
       const apiName = item.name || fullUrl || `${upperMethod} Request`;
 
@@ -295,8 +342,10 @@ export function parsePostmanCollection(
       if (request.header && Array.isArray(request.header)) {
         request.header.forEach((h: any) => {
           if (!h.disabled && h.key) {
+            const key = replacePostmanVariables(String(h.key), varMap);
+            if (multipart && isMultipartFramingHeader(key)) return;
             headerList.push({
-              key: replacePostmanVariables(String(h.key), varMap),
+              key,
               value: replacePostmanVariables(String(h.value ?? ""), varMap),
               isDynamic: false,
             });
@@ -320,23 +369,26 @@ export function parsePostmanCollection(
             }
           });
           apiRequestBody = JSON.stringify(bodyObj, null, 2);
-        } else if (
-          request.body.mode === "formdata" &&
-          Array.isArray(request.body.formdata)
-        ) {
-          const bodyObj: Record<string, string> = {};
-          request.body.formdata.forEach((param: any) => {
-            if (!param.disabled && param.key) {
-              bodyObj[param.key] = replacePostmanVariables(String(param.value ?? ""), varMap);
-            }
-          });
-          apiRequestBody = JSON.stringify(bodyObj, null, 2);
+        } else if (multipart) {
+          try {
+            assertMultipartMethod(upperMethod);
+            if (!fullUrl) throw new Error("Provide an endpoint URL for the upload.");
+            const [, server = "", path] = fullUrl.match(urlParts)!;
+            if (hasImportPlaceholder(server)) throw new Error("Set the collection's base URL before importing the upload.");
+            if (hasImportPlaceholder(path)) throw new Error("Use named {id} or {{id}} placeholders for multipart path parameters.");
+            params = addMultipartPathFields(path, queryParams);
+            const rows = normalizeMultipartRows(postmanMultipartRows(request.body.formdata), (message) => warnings.push(`${apiName}: ${message}`));
+            apiRequestBody = JSON.stringify(rows, null, 2);
+          } catch (error) {
+            warnings.push(`Skipped ${apiName} (${upperMethod}): ${error instanceof Error ? error.message : "Invalid multipart formdata."}`);
+            continue;
+          }
         }
       }
 
       // Sample Response (from saved examples in Postman)
       let sampleResponse = "";
-      if (Array.isArray(item.response) && item.response.length > 0) {
+      if (!multipart && Array.isArray(item.response) && item.response.length > 0) {
         const firstResp = item.response[0];
         if (firstResp?.body) {
           try {
@@ -349,7 +401,7 @@ export function parsePostmanCollection(
       }
 
       // Auto-fill mock response for mutation methods (POST, PUT, PATCH, DELETE)
-      if (!sampleResponse && upperMethod !== "GET") {
+      if (!multipart && !sampleResponse && upperMethod !== "GET") {
         sampleResponse = JSON.stringify(
           upperMethod === "POST"
             ? {
@@ -399,7 +451,7 @@ export function parsePostmanCollection(
         apiMethod: upperMethod,
         apiEndpoint: fullUrl,
         apiAuthType: authInfo.apiAuthType,
-        apiAuthHeader: authInfo.apiAuthHeader || "Authorization",
+        apiAuthHeader: authInfo.apiAuthHeader || (multipart ? undefined : "Authorization"),
         apiCredentials: authInfo.apiCredentials || "",
         basicUsername: authInfo.basicUsername || "",
         basicPassword: authInfo.basicPassword || "",
@@ -407,8 +459,9 @@ export function parsePostmanCollection(
         oauthAuthorizationUrl: authInfo.oauthAuthorizationUrl,
         oauthTokenUrl: authInfo.oauthTokenUrl,
         oauthClientId: authInfo.oauthClientId,
-        apiQueryParams: queryParams.length > 0 ? JSON.stringify(queryParams, null, 2) : "",
+        apiQueryParams: params.length > 0 ? JSON.stringify(params, null, 2) : "",
         apiHeaders: headerList.length > 0 ? JSON.stringify(headerList, null, 2) : "",
+        bodyMode: multipart ? "multipart" : "json",
         apiRequestBody: apiRequestBody || "",
         audience,
         isInternalAuthRoute,
@@ -421,15 +474,15 @@ export function parsePostmanCollection(
           Boolean(request.auth),
         ),
         sampleResponse: sampleResponse || undefined,
-        isTested: Boolean(sampleResponse) || upperMethod !== "GET",
-        isAnalyzed: Boolean(sampleResponse) || upperMethod !== "GET",
+        isTested: !multipart && (Boolean(sampleResponse) || upperMethod !== "GET"),
+        isAnalyzed: !multipart && (Boolean(sampleResponse) || upperMethod !== "GET"),
       });
     }
   }
 
   traverseItems(collection.item || []);
 
-  if (apis.length === 0) {
+  if (apis.length === 0 && !warnings.length) {
     warnings.push("No API requests found inside the Postman Collection items.");
   }
 

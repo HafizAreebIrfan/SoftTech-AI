@@ -8,6 +8,20 @@ export interface RequestOptions {
   skipRedirect?: boolean;
   silent?: boolean;
   _isRetry?: boolean;
+  statusOnly?: boolean;
+}
+
+interface PostOptions extends RequestOptions {
+  /** A live action must not be sent twice, even after a 401 or a redirect. */
+  noReplay?: boolean;
+  headers?: Record<string, string>;
+  decodeError?: (body: unknown) => Error | undefined;
+}
+
+export class HttpStatusError extends Error {
+  constructor(public readonly status: number) {
+    super(`HTTP request failed (${status}).`);
+  }
 }
 
 const handleHttpError = (res: Response, url: string, options?: RequestOptions) => {
@@ -169,6 +183,7 @@ export const get = async (
     }
 
     if (!res.ok) {
+      if (options?.statusOnly) throw new HttpStatusError(res.status);
       handleHttpError(res, url, options);
       const errorData = await res.json().catch(() => ({}));
       throw new Error(
@@ -197,19 +212,23 @@ export const get = async (
 export const post = async (
   url: string,
   payload: unknown,
-  options?: RequestOptions,
+  options?: PostOptions,
 ): Promise<any> => {
   try {
+    const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
     const res = await fetch(url, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
+        ...options?.headers,
         ...getAuthHeaders(),
       },
-      body: JSON.stringify(payload),
+      body: isFormData ? payload : JSON.stringify(payload),
       credentials: "include",
+      ...(options?.noReplay ? { redirect: "error" } : {}),
     });
     syncNewToken(res);
+    if (options?.noReplay && (!res.ok || res.status === 202)) throw new HttpStatusError(res.status);
 
     if (
       res.status === 401 &&
@@ -226,6 +245,8 @@ export const post = async (
     if (!res.ok) {
       handleHttpError(res, url, options);
       const errorData = await res.json().catch(() => ({}));
+      const decoded = options?.decodeError?.(errorData);
+      if (decoded) throw decoded;
       throw new Error(
         errorData.error ||
           errorData.message ||

@@ -4,6 +4,8 @@ import {
   CompanyUIInformation,
   SignupResonse,
 } from "../../domain/entities/CompanyRegister";
+import { readSignupApiConfigurationError } from "../../domain/company/signupApiConfigurationError";
+import type { CompanyAuthStrategy } from "../../interfaces/auth/signup.interface";
 import { env } from "../../infrastructure/config/env";
 import { get, post, put } from "./httpClient";
 
@@ -38,11 +40,14 @@ export const saveCompanyApiDetails = async (
   companyId: string,
   payload:
     | ApisInformation[]
-    | { apis: ApisInformation[]; authStrategy?: any; MapsApiKey?: string },
+    | { apis: ApisInformation[]; authStrategy?: CompanyAuthStrategy; MapsApiKey?: string },
 ): Promise<{ success: boolean; message: string; data: SignupResonse }> => {
   const url = `${isDev}/api/companies/${companyId}/apidetailsstep`;
   const body = Array.isArray(payload) ? { apis: payload } : payload;
-  return post(url, body, { skipRedirect: true });
+  const response = await post(url, body, { skipRedirect: true, silent: true, decodeError: readSignupApiConfigurationError });
+  const failure = readSignupApiConfigurationError(response);
+  if (failure) throw failure;
+  return response;
 };
 
 export const updateCompanyApis = async (
@@ -82,13 +87,14 @@ export const analyzeSingleCompanyApi = async (
   companyId: string,
   apiIndex: number,
   sampleResponse?: string,
+  apiId?: string,
 ): Promise<{
   success: boolean;
   message: string;
-  data: { apiIndex: number; apiSchema: any; api: any };
+  data: { apiIndex: number; apiSchema: any; api: ApisInformation };
 }> => {
   const url = `${isDev}/api/companies/${companyId}/apis/${apiIndex}/analyze`;
-  return post(url, { sampleResponse }, { skipRedirect: true });
+  return post(url, { sampleResponse, ...(apiId && { apiId }) }, { skipRedirect: true, silent: Boolean(apiId) });
 };
 
 export const saveCompanyUiSelection = async (
