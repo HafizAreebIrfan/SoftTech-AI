@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ICompany } from "../../../../domain/types/company.types";
 import { resolveApiUiPreferences } from "../../../../domain/utils/apiUiPreferences";
 import { DEFAULT_MULTIPART_FILE_BYTES, multipartInputName, validateMultipartApiConfig } from "../../../../domain/utils/multipartApiConfig";
-import { MultipartRequestError } from "./multipartRequestFiles";
+import { getRequestApiTest, MultipartRequestError } from "./multipartRequestFiles";
 import { genericWidgetOutputSchema } from "../../Schemas/OutputSchema/genericwidgetoutputschema";
 import {
   normalizeApiResponseToWidget,
@@ -27,6 +27,7 @@ import {
   isUserAuthRequiredNotice,
   normalizeConfiguredParameters,
   sanitizeResponseBody,
+  testRegisteredApi,
 } from "./apihandler";
 import { SearchRecoveryInfo, STOPWORDS, toggleNumber, isEmptyResult } from "./searchrecovery";
 
@@ -46,7 +47,7 @@ const getRecordsArray = (
   if (data === null || data === undefined) return null;
   if (Array.isArray(data)) return { array: data };
   if (typeof data !== "object") return null;
-  if (inferSemanticKind(data, widgetContent?.collection?.fields || [])) return null;
+  if (widgetContent?.collection?.purpose === "weather" || inferSemanticKind(data, widgetContent?.collection?.fields || [])) return null;
 
   // (a) analyzer-declared data path — leaf segment as a top-level array key
   const dataPath = String(widgetContent?.collection?.dataPath || "").trim();
@@ -177,6 +178,14 @@ export const refreshCompanyToolUiPreferences = (server: McpServer, company: ICom
 
 const revisionTime = (company: ICompany) => company.updatedAt ? new Date(company.updatedAt).getTime() : NaN;
 
+type SavedApi = NonNullable<ICompany["apis"]>[number] & { _id?: unknown };
+const savedApiId = (api: SavedApi) => String(api.id || api._id || "");
+const apiTestMetadata = (apiId: string) => apiId && apiId === apiId.trim() && apiId.length <= 128
+  ? { "softtech/apiTest": true }
+  : {};
+
+const apiTestReceipt = () => ({ content: [], structuredContent: {} });
+
 const registerMultipartTool = (server: McpServer, company: ICompany, api: NonNullable<ICompany["apis"]>[number], toolName: string) => {
   const inputSchema = (() => {
     try {
@@ -188,7 +197,7 @@ const registerMultipartTool = (server: McpServer, company: ICompany, api: NonNul
   })();
   const companyId = String(company._id || company.id || "");
   if (!inputSchema || !companyId) return;
-  const apiId = String(api.id || (api as { _id?: unknown })._id || "");
+  const apiId = savedApiId(api);
   const { schema, files } = inputSchema;
   const registeredRevision = revisionTime(company);
   server.registerTool(toolName, {
@@ -199,6 +208,7 @@ const registerMultipartTool = (server: McpServer, company: ICompany, api: NonNul
     _meta: {
       "softtech/bodyMode": "multipart",
       ...(apiId && { "softtech/apiId": apiId }),
+      ...apiTestMetadata(apiId),
       "openai/fileParams": files.map(multipartInputName),
       "softtech/fileMaxBytes": Object.fromEntries(files.map((field) => [multipartInputName(field), field.maxFileBytes ?? DEFAULT_MULTIPART_FILE_BYTES])),
     },
@@ -212,6 +222,11 @@ const registerMultipartTool = (server: McpServer, company: ICompany, api: NonNul
       const request = mcpRequestContext.getStore();
       if (request?.req && (request.savedCompanyId !== companyId || !Number.isFinite(registeredRevision) || request.savedRevision !== registeredRevision)) {
         throw new MultipartRequestError("The saved configuration changed. Reconnect to load the current tool before sending files.", 409);
+      }
+      const apiTest = getRequestApiTest(companyId, toolName);
+      if (apiTest) {
+        await testRegisteredApi(companyId, api, input, apiTest, extra.signal);
+        return apiTestReceipt();
       }
       const result = await callRegisteredApi(companyId, apiId, api, input, request?.req, undefined, extra.signal);
       return receipt(`The registered action completed (HTTP ${result.httpStatus}).`, result.httpStatus);
@@ -230,6 +245,7 @@ export const registerCompanyApiTools = (
   uiPreferenceRefreshers.set(server, refreshers);
   const apis = company.apis ?? [];
   const companyId = String((company as any)._id || company.companyName || "");
+  const dashboardCompanyId = String(company._id || company.id || "");
 
   // Resolve which registered tool implements each CRUD role per entity, so the
   // widget's action buttons can target the real sibling tool (e.g. a list tool
@@ -262,6 +278,12 @@ export const registerCompanyApiTools = (
       return;
     }
     const apiId = String((api as any)._id || api.name || `api_${index + 1}`);
+    const diagnosticApiId = savedApiId(api);
+    const diagnosticMetadata = diagnosticApiId ? {
+      "softtech/apiId": diagnosticApiId,
+      "softtech/bodyMode": "json",
+      ...apiTestMetadata(diagnosticApiId),
+    } : {};
 
     const actionTools = { ...resolveActionTools(api, toolDirectory) };
     const currentRoute = recordRouteFor(api);
@@ -303,7 +325,7 @@ export const registerCompanyApiTools = (
     });
 
     const toolDescription = generateMcpDescription(api, company);
-    const resourceUri = resolveGenericWidgetResourceUri(api.mcpResourceUri);
+    const resourceUri = resolveGenericWidgetResourceUri(server);
 
     const method = (api.method || "GET").toUpperCase();
     let readOnlyHint = false;
@@ -370,6 +392,15 @@ export const registerCompanyApiTools = (
               saved.endpoint === api.endpoint && saved.method === api.method,
           )) {
             return { content: [{ type: "text" as const, text: "This tool now uses Form data. Reconnect to load its current inputs before running it." }], isError: true };
+          }
+          const apiTest = getRequestApiTest(dashboardCompanyId, toolName);
+          if (apiTest) {
+            try {
+              await testRegisteredApi(dashboardCompanyId, api, input, apiTest, extra.signal);
+            } catch {
+              apiTest.outcome = "unverified";
+            }
+            return apiTestReceipt();
           }
           const req = extra?.req || store?.req;
           const authHeader = store?.authHeader || req?.headers?.authorization;
@@ -552,8 +583,9 @@ export const registerCompanyApiTools = (
 
           // Classify tool purpose from HTTP method + endpoint shape + response
           // data. This drives the frontend's layout routing and commerce guard.
+          const isWeatherResult = widgetContent.collection?.purpose === "weather";
           const wantsAnalytics = /\b(stats?|statistics|analytics|total sales|total revenue|chart|graph|breakdown|summary)\b/i.test(`${userRawPrompt || ""} ${inferredIntent || ""}`);
-          const toolPurpose = wantsAnalytics && (widgetContent.collection?.metrics?.length || 0) > 1 ? "analytics" : classifyToolPurpose(api, processedResponse);
+          const toolPurpose = isWeatherResult ? "weather" : wantsAnalytics && (widgetContent.collection?.metrics?.length || 0) > 1 ? "analytics" : classifyToolPurpose(api, processedResponse);
           if (widgetContent.collection) {
             if (widgetContent.collection.purpose !== "work-item" && widgetContent.collection.purpose !== "document") {
               widgetContent.collection.purpose = toolPurpose;
@@ -566,7 +598,7 @@ export const registerCompanyApiTools = (
           }
 
           let locationSummary: string | undefined;
-          if (toolPurpose === "location" || isLocationTool) {
+          if (!isWeatherResult && (toolPurpose === "location" || isLocationTool)) {
             const rawRecs = Array.isArray(widgetContent.data)
               ? widgetContent.data
               : widgetContent.data && typeof widgetContent.data === "object"
@@ -611,7 +643,7 @@ export const registerCompanyApiTools = (
 
           // 1. First apply generic, schema-driven attribute filter based on explicit tool inputs
           // (e.g. city, seats, category, color, brand, price, limit)
-          const structuredFilterNote = applyGenericAttributeFilter(
+          const structuredFilterNote = isWeatherResult ? undefined : applyGenericAttributeFilter(
             widgetContent,
             input,
             api.apiSchema,
@@ -822,6 +854,7 @@ export const registerCompanyApiTools = (
       };
 
       const appMetadata = {
+        ...diagnosticMetadata,
         ui: { resourceUri },
         "ui/resourceUri": resourceUri,
         "openai/outputTemplate": resourceUri,
@@ -836,6 +869,7 @@ export const registerCompanyApiTools = (
         outputSchema: genericWidgetOutputSchema,
         securitySchemes,
         annotations: { readOnlyHint, destructiveHint },
+        ...(diagnosticApiId && { _meta: diagnosticMetadata }),
       };
       const registeredTool = isAppTool
         ? registerAppTool(server, toolName, { ...toolConfig, _meta: appMetadata } as any, toolHandler)
@@ -852,7 +886,7 @@ export const registerCompanyApiTools = (
         isMapViewEnabled = next.isMapViewEnabled;
         if (changed) {
           uiRevision++;
-          registeredTool.update({ _meta: isWidgetEnabled ? appMetadata : {} });
+          registeredTool.update({ _meta: isWidgetEnabled ? appMetadata : diagnosticMetadata });
         }
       });
     });
@@ -1064,13 +1098,9 @@ const applyRecoveryMessaging = (
     return `No exact match was found for "${recovery.originalQuery}". Showing the closest available results (${shown}). Tell the user these are the nearest matches to their request rather than an exact match, and invite them to refine.`;
   }
 
-  if (recovery.empty) {
+  if (recovery.empty && recovery.originalQuery) {
     widgetContent.subtitle = "No matching results";
-    const forPart = recovery.originalQuery
-      ? ` for "${recovery.originalQuery}"`
-      : "";
-
-    return `No results were found${forPart} even after automatically trying broader and alternative keywords. Tell the user nothing matched, offer to show all available options, and suggest a different search term. Do not claim the request succeeded.`;
+    return `No results were found for "${recovery.originalQuery}" even after automatically trying broader and alternative keywords. Tell the user nothing matched, offer to show all available options, and suggest a different search term. Do not claim the request succeeded.`;
   }
 
   return undefined;

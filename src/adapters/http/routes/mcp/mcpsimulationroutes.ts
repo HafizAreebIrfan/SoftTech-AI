@@ -1,6 +1,7 @@
 import express, { type RequestHandler } from "express";
 import {
   simulateMcpToolController,
+  testMcpApiController,
   listMcpToolsController,
 } from "../../controllers/mcp/mcpsimulationcontroller";
 import {
@@ -47,4 +48,5 @@ const readSimulationUpload: RequestHandler = (req, res, next) => {
 // Protect discovery and execution with the same per-request workspace identity.
 const simulatorAccess = [mcpLimiter, authenticateToken, requireRole("company", "admin"), requireCompanyOrAdmin];
 McpSimulationRoutes.post("/:companyId/simulate", ...simulatorAccess, readSimulationUpload, simulateMcpToolController);
+McpSimulationRoutes.post("/:companyId/test", ...simulatorAccess, readSimulationUpload, testMcpApiController);
 McpSimulationRoutes.get("/:companyId/tools", ...simulatorAccess, listMcpToolsController);

@@ -65,6 +65,7 @@ const buildApi = (saved: any, changes: any, isNew: boolean, allowIncompleteAuth:
   if (changes.sampleResponse !== undefined) {
     if (JSON.stringify(changes.sampleResponse).length > 250000) throw new ApiManagementError("Sample response is too large.");
     display.sampleResponse = changes.sampleResponse;
+    if (Object.hasOwn(saved, "sampleresponse")) display.sampleresponse = changes.sampleResponse;
   }
   if (!isNew && Object.keys(changes).every((key) => ["isWidgetEnabled", "isMapViewEnabled", "uiConfig", "mcpDescription", "sampleResponse"].includes(key))) return { ...saved, ...display };
   const previous = (isNew ? undefined : previousRequestConfig(saved, changes)) || {};

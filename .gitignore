@@ -28,3 +28,4 @@ graphify-out
 *.sln
 *.sw?
 tests
+test

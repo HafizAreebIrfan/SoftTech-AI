@@ -2,81 +2,53 @@ import {
   registerAppResource,
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
-import { ICompany } from "../../../../domain/types/company.types";
+import type { ICompany } from "../../../../domain/types/company.types";
+import { env } from "../../../config/env";
 import { genericWidgetShellStyles } from "../../../presentation/renderedPageStyles";
-import { env } from "../../../../infrastructure/config/env";
-import { statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { captureLocalWidget, configuredWidgetVersion, loadProductionWidget } from "./widgetAssets";
 
-const DEVELOPMENT_PUBLIC_BASE_URL =
-  env.PUBLIC_BASE_URL || "https://scone-hatchling-relenting.ngrok-free.dev";
-const LOCAL_WIDGET_ASSETS_DIR = path.resolve(
-  env.WIDGET_ASSETS_DIR || "H:/SoftTech AI/Code/SoftTechAI/SoftTech-AI/dist",
-);
-const PRODUCTION_WIDGET_BASE_URL = "https://softtech-ai-app.onrender.com";
-const PRODUCTION_WIDGET_SERVER_URL = "https://softtech-ai.onrender.com";
-const WIDGET_BASE_URL = env.isDev ? undefined : PRODUCTION_WIDGET_BASE_URL;
 const WIDGET_SERVER_URL = env.isDev
-  ? DEVELOPMENT_PUBLIC_BASE_URL
-  : PRODUCTION_WIDGET_SERVER_URL;
-const defaultResourceVersion = env.isDev
-  ? (() => {
-      try {
-        return `local-${Math.trunc(statSync(path.join(LOCAL_WIDGET_ASSETS_DIR, "widget.js")).mtimeMs)}`;
-      } catch {
-        return "local-missing";
-      }
-    })()
-  : "production";
-const resourceVersion = String(
-  env.WIDGET_RESOURCE_VERSION || defaultResourceVersion,
-).replace(/[^a-zA-Z0-9._-]/g, "-");
+  ? env.PUBLIC_BASE_URL || "https://scone-hatchling-relenting.ngrok-free.dev"
+  : "https://softtech-ai.onrender.com";
 const LEGACY_GENERIC_WIDGET_RESOURCE_URI = "ui://generic/widgets.html";
-export const GENERIC_WIDGET_RESOURCE_URI = env.isDev
-  ? `ui://generic/widgets-${resourceVersion}.html`
+const widgetResourceUri = (version?: string) => version
+  ? `ui://generic/widgets-${version}.html`
   : LEGACY_GENERIC_WIDGET_RESOURCE_URI;
 
-export const resolveGenericWidgetResourceUri = (savedUri?: string) =>
-  env.isDev ? GENERIC_WIDGET_RESOURCE_URI : savedUri || GENERIC_WIDGET_RESOURCE_URI;
+export const GENERIC_WIDGET_RESOURCE_URI = widgetResourceUri(configuredWidgetVersion);
+const resourceUris = new WeakMap<object, string>();
 
-const loadWidgetAsset = async (asset: "widget.js" | "widget.css") => {
-  if (env.isDev) {
-    try {
-      return await readFile(path.join(LOCAL_WIDGET_ASSETS_DIR, asset), "utf8");
-    } catch (error) {
-      throw new Error(
-        `Local widget asset ${asset} is unavailable in ${LOCAL_WIDGET_ASSETS_DIR}. Run the frontend widget build first.`,
-        { cause: error },
-      );
-    }
-  }
-
-  const response = await fetch(`${PRODUCTION_WIDGET_BASE_URL}/${asset}`, {
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) {
-    throw new Error(`Widget asset ${asset} returned ${response.status}`);
-  }
-  return response.text();
-};
+// Each server's tools advertise its own registered resource. Stored URIs are
+// served as aliases, not advertised by new tools.
+export const resolveGenericWidgetResourceUri = (server?: object) =>
+  (server && resourceUris.get(server)) || GENERIC_WIDGET_RESOURCE_URI;
 
 export const registerGenericWidgetResources = (
   server: any,
   company: ICompany,
 ) => {
+  let localWidget: ReturnType<typeof captureLocalWidget> | undefined;
+  if (env.isDev) {
+    try {
+      localWidget = captureLocalWidget();
+    } catch {
+      // No broken "local-missing" version. Keep the server usable for text
+      // tools; the first resource read can retry and report the build error.
+    }
+  }
+  const canonicalUri = widgetResourceUri(configuredWidgetVersion || localWidget?.version);
+  resourceUris.set(server, canonicalUri);
+
+  const resourceMetadata = { description: "Interactive Widgets visualizer." };
   const widgetResource = registerAppResource(
     server,
     "Widgets",
-    GENERIC_WIDGET_RESOURCE_URI,
-    {
-      description: "Interactive Widgets visualizer.",
-    },
+    canonicalUri,
+    resourceMetadata,
     async (uri) => {
-      const [HTML, CSS] = await Promise.all([
-        loadWidgetAsset("widget.js"),
-        loadWidgetAsset("widget.css"),
-      ]);
+      const { javascript, css, origin } = env.isDev
+        ? (localWidget ??= captureLocalWidget())
+        : await loadProductionWidget();
       const widgetHtml = `
   <!DOCTYPE html>
   <html lang="en">
@@ -84,7 +56,7 @@ export const registerGenericWidgetResources = (
       <meta charset="utf-8" />
       <title>Generic Widget</title>
       <style>
-        ${CSS}
+        ${css}
         ${genericWidgetShellStyles}
       </style>
     </head>
@@ -114,7 +86,7 @@ export const registerGenericWidgetResources = (
 
         </div>
       </div>
-      <script type="module">${HTML}</script>
+      <script type="module">${javascript}</script>
     </body>
   </html>
 `;
@@ -142,7 +114,7 @@ export const registerGenericWidgetResources = (
 
       const connectDomains = Array.from(
         new Set([
-          ...(WIDGET_BASE_URL ? [WIDGET_BASE_URL] : []),
+          ...(origin ? [origin] : []),
           WIDGET_SERVER_URL,
           ...customConnectDomains,
         ]),
@@ -172,7 +144,7 @@ export const registerGenericWidgetResources = (
 
       const resourceDomains = Array.from(
         new Set([
-          ...(WIDGET_BASE_URL ? [WIDGET_BASE_URL] : []),
+          ...(origin ? [origin] : []),
           WIDGET_SERVER_URL,
           "https://fonts.googleapis.com",
           "https://fonts.gstatic.com",
@@ -200,7 +172,7 @@ export const registerGenericWidgetResources = (
             mimeType: RESOURCE_MIME_TYPE,
             text: widgetHtml,
             _meta: {
-              "openai/outputTemplate": GENERIC_WIDGET_RESOURCE_URI,
+              "openai/outputTemplate": canonicalUri,
               "openai/widgetAccessible": true,
               "openai/widgetDescription": "Interactive business records from the connected company's tools. Work items show a compact summary with returned status, priority, assignee and labels; supported edits are available inside the widget. Documents show returned content and explicit operation outcomes. When this widget is visible, do not create a duplicate record card or repeat its summary. Use conversational text for an explicitly requested description, explanation, comparison or report. If the widget is unavailable, summarize the returned business data in text.",
               "openai/toolInvocation/invoking": "Loading...",
@@ -233,29 +205,16 @@ export const registerGenericWidgetResources = (
     },
   );
 
-  if (env.isDev) {
-    const aliases = new Set([LEGACY_GENERIC_WIDGET_RESOURCE_URI]);
-    for (const api of company.apis || []) {
-      const savedUri = api.mcpResourceUri;
-      // Only this company's saved generic widget URIs may become aliases.
-      if (
-        typeof savedUri === "string" &&
-        /^ui:\/\/generic\/widgets(?:-[a-zA-Z0-9._-]+)?\.html$/.test(savedUri)
-      ) {
-        aliases.add(savedUri);
-      }
+  const aliases = new Set([LEGACY_GENERIC_WIDGET_RESOURCE_URI]);
+  for (const api of company.apis || []) {
+    const savedUri = api.mcpResourceUri;
+    // Only this company's saved generic widget URIs may become aliases.
+    if (typeof savedUri === "string" && /^ui:\/\/generic\/widgets(?:-[a-zA-Z0-9._-]+)?\.html$/.test(savedUri)) {
+      aliases.add(savedUri);
     }
-    aliases.delete(GENERIC_WIDGET_RESOURCE_URI);
-    for (const alias of aliases) {
-      registerAppResource(
-        server,
-        "Widgets (legacy alias)",
-        alias,
-        {
-          description: "Interactive Widgets visualizer.",
-        },
-        widgetResource.readCallback,
-      );
-    }
+  }
+  aliases.delete(canonicalUri);
+  for (const alias of aliases) {
+    registerAppResource(server, "Widgets (legacy alias)", alias, resourceMetadata, widgetResource.readCallback);
   }
 };

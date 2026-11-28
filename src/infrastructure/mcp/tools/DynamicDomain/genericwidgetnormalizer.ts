@@ -1,5 +1,6 @@
 import { ApiSchema } from "../../schema_analyzer/interfaces";
 import { inferSemanticKind, semanticValue, extractOperationReceipt } from "./recordSemantics";
+import { projectWeatherWidget } from "./weatherWidgetData";
 import { GenericWidgetResult, WidgetAction, WidgetEditContract, WidgetDocumentEditContract, WidgetEditIdentifier } from "../../../../domain/types/genericWidget.types";
 import { JsonValue } from "../../../../domain/types/mcpjsonprimitive.types";
 import { CapabilitiesResult } from "../../../../domain/types/mcpcapabilities.types";
@@ -67,6 +68,25 @@ export const normalizeApiResponseToWidget = (
     productItemUrlTemplate?: string;
   },
 ): GenericWidgetResult => {
+  const weather = method.toUpperCase() === "GET" ? projectWeatherWidget(response, apiSchema) : undefined;
+  if (weather) {
+    return {
+      title: apiName || "Weather",
+      subtitle: "Weather response",
+      data: weather.data,
+      collection: { entity: "weather", layout: "general", purpose: "weather", total: weather.total },
+      ...(audience ? { audience } : {}),
+      ...(platformType ? { platformtype: platformType } : {}),
+      metadata: {
+        companyName,
+        apiName,
+        httpMethod: "GET",
+        ...(themeColor ? { themeColor } : {}),
+        generatedAt: new Date().toISOString(),
+      },
+    };
+  }
+
   const rawData = normalizeJsonValue(response);
 
   const collection = buildCollectionMetadata(
@@ -404,7 +424,7 @@ const sanitizeDataPayload = (
       : [];
 
   if (recordsToProcess.length === 0) {
-    return data;
+    return located ? [] : data;
   }
 
   const allowedKeys = new Set(fields.map((f) => f.key));
@@ -1163,6 +1183,7 @@ const locateEntityRecords = (
     const key = dataPath.split(".").filter(Boolean).pop();
 
     if (Array.isArray(resolved)) {
+      if (resolved.length === 0) return { key, records: [], single: false };
       const records = resolved.filter(isObject);
       return records.length > 0 ? { key, records, single: false } : undefined;
     }

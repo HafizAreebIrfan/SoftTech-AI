@@ -5,6 +5,7 @@ import { createCompanyMcpServer } from "../../../infrastructure/mcp/server/compa
 import {
   dashboardFileReferences,
   MultipartRequestError,
+  type ApiTestObservation,
   withRequestUploadFiles,
 } from "../../../infrastructure/mcp/tools/RegisterCompanyTools/multipartRequestFiles";
 import {
@@ -31,6 +32,8 @@ export interface SimulateCompanyToolParams {
   files?: ReadonlyMap<string, File>;
   /** Checked against the same company snapshot used to construct the MCP server. */
   expectedUpdatedAt?: string;
+  mode?: "api-test";
+  expectedApiId?: string;
   timeoutMs?: number;
 }
 
@@ -42,6 +45,7 @@ export interface SimulateCompanyToolResult {
   answerSource: SimulationAnswerSource;
   success: boolean;
   error?: string;
+  httpStatus?: number;
 }
 
 interface CompanyToolExecutionResult {
@@ -52,6 +56,7 @@ interface CompanyToolExecutionResult {
   structuredContent?: unknown;
   /** Only an allowlisted receipt status leaves the multipart execution path. */
   multipart?: { httpStatus?: number };
+  apiTest?: ApiTestObservation;
   latencyMs: number;
   error?: string;
 }
@@ -139,6 +144,37 @@ const receiptStatus = (structuredContent: unknown): number | undefined => {
   return typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599 ? status : undefined;
 };
 
+function apiTestArguments(tool: RegisteredTool, args: Record<string, unknown>): Record<string, unknown> {
+  const properties = tool.inputSchema.properties ?? {};
+  return Object.fromEntries(Object.entries(args).filter(([name]) => {
+    if (name === "user_raw_prompt" || name === "inferred_intent") return false;
+    if (!Object.hasOwn(properties, name)) {
+      throw new MultipartRequestError("The request includes an argument that is not registered for this tool.");
+    }
+    return true;
+  }));
+}
+
+function apiTestAnswer(observation?: ApiTestObservation) {
+  const { httpStatus: status, outcome } = observation ?? {};
+  if (status === 202) return "The API accepted the request (HTTP 202), but completion is not confirmed. Check the destination before sending it again.";
+  if (status === 401 || status === 403) return `The API rejected authorization (HTTP ${status}). Check the saved credentials and permissions.`;
+  if (status === 404) return "The API returned HTTP 404 for these inputs. No broader search was attempted.";
+  if (status !== undefined && status >= 300 && status < 400) return `The API returned HTTP ${status}. The test did not follow a redirect.`;
+  if (status !== undefined && (status < 200 || status >= 400)) return `The API returned HTTP ${status}. The test did not retry.`;
+  if (outcome === "authentication") return status === undefined
+    ? "The API test could not authorize with the saved credentials. The registered request was not sent."
+    : `The API reported that authorization is required (HTTP ${status}).`;
+  if (outcome === "invalid-input") return "The registered request was not sent. Check the saved configuration and required inputs.";
+  if (outcome === "no-response") return "No HTTP response was received from the API. The test did not retry; check the destination before sending it again.";
+  if (outcome === "rejected" && status !== undefined) return `The API reported an unsuccessful result (HTTP ${status}). The test did not retry.`;
+  if (outcome === "empty" && status !== undefined) return `The API returned HTTP ${status} with no data for these inputs.`;
+  if (outcome === "confirmed" && status !== undefined) return `The API returned HTTP ${status}.`;
+  return status === undefined
+    ? "The API test outcome was not confirmed. Check the destination before sending it again."
+    : `The API returned HTTP ${status}, but the outcome could not be verified. Check the destination before sending it again.`;
+}
+
 /** Both discovery and execution use the real, freshly registered in-process MCP server. */
 async function withSimulationClient<T>(company: ICompany, run: (client: Client) => Promise<T>): Promise<T> {
   const server = createCompanyMcpServer(company);
@@ -164,9 +200,14 @@ async function executeCompanyTool(company: ICompany, params: SimulateCompanyTool
   return withSimulationClient(company, async (client) => {
     const { tools } = await client.listTools();
     const [tool, duplicate] = tools.filter((entry) => entry.name === toolName);
+    const apiTest: ApiTestObservation | undefined = params.mode === "api-test" ? { toolName } : undefined;
     if (!tool || duplicate) {
-      if (params.files !== undefined) throw new MultipartRequestError("The selected MCP tool was not found.", 404);
+      if (apiTest || params.files !== undefined) throw new MultipartRequestError("The selected MCP tool was not found.", 404);
       return { ...resultBase(), success: false, isError: true, error: "The selected MCP tool was not found." };
+    }
+    if (apiTest && (tool._meta?.["softtech/apiTest"] !== true || tool._meta?.["softtech/apiId"] !== params.expectedApiId ||
+        tools.some((entry) => entry !== tool && entry._meta?.["softtech/apiId"] === params.expectedApiId))) {
+      throw new MultipartRequestError("The selected tool does not match the saved API. Refresh it before testing again.", 409);
     }
     const multipart = tool._meta?.["softtech/bodyMode"] === "multipart";
     const files = params.files ?? new Map<string, File>();
@@ -174,21 +215,28 @@ async function executeCompanyTool(company: ICompany, params: SimulateCompanyTool
         tool._meta?.["softtech/fileMaxBytes"] !== undefined || containsFileReference(params.args ?? {}))) {
       throw new MultipartRequestError("Files and file references are not accepted by this tool.");
     }
-    const args = multipart ? multipartArguments(tool, params.args ?? {}, files) : buildSimulationArgs(params);
-    // The workspace grant and handles live only around this one tools/call. Even a
-    // dashboard JSON call gets an empty local scope, never a remote-file resolver.
+    const args = multipart ? multipartArguments(tool, params.args ?? {}, files)
+      : apiTest ? apiTestArguments(tool, params.args ?? {}) : buildSimulationArgs(params);
+    // The existing verified workspace/file grant lives only around this call;
+    // the separate observation carries only diagnostic status and outcome.
     let result: Awaited<ReturnType<Client["callTool"]>>;
     try {
       result = await withRequestUploadFiles(companyId, files, () => client.callTool(
         { name: toolName, arguments: args }, undefined, { timeout: params.timeoutMs ?? 30_000 },
-      ));
+      ), apiTest);
     } catch (error) {
+      if (apiTest) return { ...resultBase(), isError: true, success: false, apiTest };
       if (!multipart || error instanceof MultipartRequestError) throw error;
       // A lost receipt is not proof the action failed. This also applies to a
       // JSON request for a multipart action with no required files.
       return { ...resultBase(), isError: true, success: false, multipart: {} };
     }
     const isError = Boolean(result.isError);
+    if (apiTest) {
+      // SDK input validation can reject the call before it reaches the handler.
+      if (isError && !apiTest.outcome && apiTest.httpStatus === undefined) apiTest.outcome = "invalid-input";
+      return { ...resultBase(), isError, success: !isError, apiTest };
+    }
     if (multipart) return { ...resultBase(), isError, success: !isError, multipart: { httpStatus: receiptStatus(result.structuredContent) } };
 
     const text = Array.isArray(result.content) ? result.content.find((item) => item?.type === "text")?.text : undefined;
@@ -202,6 +250,17 @@ export const simulateCompanyTool = async (
   params: SimulateCompanyToolParams,
   dependencies: SimulateCompanyToolDependencies = {},
 ): Promise<SimulateCompanyToolResult> => {
+  if (params.mode === "api-test") {
+    if (typeof params.toolName !== "string" || !params.toolName || params.toolName.length > 128 ||
+        params.toolName !== params.toolName.trim() || typeof params.expectedApiId !== "string" ||
+        !params.expectedApiId.trim() || params.expectedApiId !== params.expectedApiId.trim() || params.expectedApiId.length > 128 ||
+        !params.expectedUpdatedAt || !Number.isFinite(Date.parse(params.expectedUpdatedAt))) {
+      throw new MultipartRequestError("API testing requires the registered tool, saved API identity and configuration revision.");
+    }
+    if (!company.updatedAt || new Date(company.updatedAt).getTime() !== Date.parse(params.expectedUpdatedAt)) {
+      throw new MultipartRequestError("The saved configuration changed. Refresh it before testing again.", 409);
+    }
+  }
   const executeTool = dependencies.executeTool ?? executeCompanyTool;
   const startedAt = Date.now();
   let execution: CompanyToolExecutionResult;
@@ -217,6 +276,16 @@ export const simulateCompanyTool = async (
   }
   const toolName = execution.toolName;
   const latencyMs = Math.max(0, Number(execution.latencyMs) || 0);
+  if (params.mode === "api-test") {
+    const observation = execution.apiTest;
+    const httpStatus = observation?.httpStatus;
+    const answer = apiTestAnswer(observation);
+    const success = Boolean(execution.success && !execution.isError && httpStatus !== undefined &&
+      httpStatus >= 200 && httpStatus < 300 && httpStatus !== 202 &&
+      (observation?.outcome === "confirmed" || observation?.outcome === "empty"));
+    return { toolName, latencyMs, recordCount: 0, answer, answerSource: "fallback", success,
+      ...(httpStatus !== undefined && { httpStatus }), ...(!success && { error: answer }) };
+  }
   if (execution.multipart || params.files !== undefined) {
     const status = execution.multipart?.httpStatus;
     const success = !!(execution.success && !execution.isError && status && status >= 200 && status < 300 && status !== 202);

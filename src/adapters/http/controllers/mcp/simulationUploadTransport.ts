@@ -27,6 +27,18 @@ export function readExpectedUpdatedAt(value: unknown): string | undefined {
   return value;
 }
 
+export function readSimulationTarget(
+  mode: unknown, apiId: unknown, revision: unknown,
+): Pick<SimulateCompanyToolParams, "mode" | "expectedApiId" | "expectedUpdatedAt"> {
+  const expectedUpdatedAt = readExpectedUpdatedAt(revision);
+  if (mode === undefined && apiId === undefined) return expectedUpdatedAt ? { expectedUpdatedAt } : {};
+  if (mode !== "api-test") throw new MultipartRequestError("The simulation mode is invalid.");
+  if (!expectedUpdatedAt || typeof apiId !== "string" || !apiId.trim() || apiId !== apiId.trim() || apiId.length > 128) {
+    throw new MultipartRequestError("API testing requires the saved API identity and configuration revision.");
+  }
+  return { mode, expectedApiId: apiId, expectedUpdatedAt };
+}
+
 function readSimulationControl(value: string): SimulateCompanyToolParams {
   if (Buffer.byteLength(value) > MAX_CONTROL_BYTES) {
     throw new MultipartRequestError("The simulation request details are too large.", 413);
@@ -37,13 +49,13 @@ function readSimulationControl(value: string): SimulateCompanyToolParams {
   } catch {
     throw new MultipartRequestError("The simulation request details must be valid JSON.");
   }
-  if (!isRecord(parsed) || Object.keys(parsed).some((key) => !["toolName", "prompt", "args", "expectedUpdatedAt"].includes(key)) ||
+  if (!isRecord(parsed) || Object.keys(parsed).some((key) => !["toolName", "prompt", "args", "expectedUpdatedAt", "mode", "expectedApiId"].includes(key)) ||
       typeof parsed.toolName !== "string" || !parsed.toolName.trim() || parsed.toolName.length > 128 ||
       typeof parsed.prompt !== "string" || !isRecord(parsed.args)) {
     throw new MultipartRequestError("Provide a tool name, a text prompt and an arguments object.");
   }
-  const expectedUpdatedAt = readExpectedUpdatedAt(parsed.expectedUpdatedAt);
-  return { toolName: parsed.toolName, prompt: parsed.prompt, args: parsed.args, ...(expectedUpdatedAt && { expectedUpdatedAt }) };
+  return { toolName: parsed.toolName, prompt: parsed.prompt, args: parsed.args,
+    ...readSimulationTarget(parsed.mode, parsed.expectedApiId, parsed.expectedUpdatedAt) };
 }
 
 // Bound part count before formData() creates a File/string for every part. A raw

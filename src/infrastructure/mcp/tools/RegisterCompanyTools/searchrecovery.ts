@@ -1,4 +1,6 @@
 import { IApi } from "../../../../domain/types/company.types";
+import { inferSemanticKind } from "../DynamicDomain/recordSemantics";
+import { hasWeatherData } from "../DynamicDomain/weatherWidgetData";
 
 /**
  * Deterministic "Search Recovery" helpers.
@@ -153,39 +155,52 @@ const isSingleRecordShape = (response: Record<string, any>): boolean => {
   return false;
 };
 
-/**
- * Generic "did this search come back empty?" check. Treats an empty collection
- * array, or an explicit zero total/count, as empty. A scalar or a single
- * object (no collection array) is NOT considered an empty search result, so we
- * never relax a legitimate single-record response.
- */
-export const isEmptyResult = (response: any): boolean => {
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const envelopeKeys = ["data", "result", "response", "payload"];
+
+const readCollectionPath = (response: unknown, path: unknown) => {
+  if (typeof path !== "string" || !path.trim()) return undefined;
+  let value = response;
+  for (const step of path.trim().split(".")) {
+    const key = step.trim();
+    if (!key || !isObject(value) || !Object.hasOwn(value, key)) return undefined;
+    value = value[key];
+  }
+  return value;
+};
+
+const hasRecordIdentity = (value: Record<string, unknown>) => ["id", "_id", "key"].some((key) => {
+  const id = value[key];
+  return (typeof id === "string" && id.trim().length > 0) || (typeof id === "number" && Number.isFinite(id));
+});
+
+const isRecordPayload = (value: unknown, depth = 0): boolean => {
+  if (!isObject(value)) return false;
+  if ((hasRecordIdentity(value) && isSingleRecordShape(value)) || inferSemanticKind(value)) return true;
+  return depth < 3 && envelopeKeys.some((key) => isRecordPayload(value[key], depth + 1));
+};
+
+export const isEmptyResult = (response: unknown, collectionPath?: unknown): boolean => {
   if (response === null || response === undefined) return true;
   if (Array.isArray(response)) return response.length === 0;
-  if (typeof response !== "object") return false;
+  if (!isObject(response)) return false;
 
+  if (hasWeatherData(response)) return false;
+  const declared = readCollectionPath(response, collectionPath);
+  if (Array.isArray(declared)) return declared.length === 0;
+  if (isRecordPayload(declared) || isRecordPayload(response)) return false;
+
+  // A known primary array takes precedence over ancillary arrays on the envelope.
+  for (const key of envelopeKeys) {
+    const value = response[key];
+    if (Array.isArray(value)) return value.length === 0;
+  }
   const collection = findFirstArray(response);
-  if (collection) {
-    if (collection.length > 0) return false;
-    // The first array found by the nested walk is empty. That is only
-    // "no records" when the payload is actually a collection result — a
-    // rich single-record object containing an empty sub-resource array
-    // (metadata like permissions/groups/roles) is a valid record.
-    if (isSingleRecordShape(response)) return false;
-    return true;
-  }
+  if (collection) return collection.length === 0 && !isSingleRecordShape(response);
 
-  for (const key of [
-    "total",
-    "count",
-    "totalResults",
-    "totalCount",
-    "totalItems",
-  ]) {
-    if (typeof response[key] === "number" && response[key] === 0) return true;
-  }
-
-  return false;
+  return ["total", "count", "totalResults", "totalCount", "totalItems"].some((key) => response[key] === 0);
 };
 
 /**

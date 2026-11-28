@@ -53,7 +53,7 @@ export type CollectionFacet = {
   options?: Array<{ label: string; value: string | number }>;
 };
 
-export type CollectionPurpose = "product" | "profile" | "utility" | "action" | "analytics" | "location" | "work-item" | "document";
+export type CollectionPurpose = "product" | "profile" | "utility" | "action" | "analytics" | "location" | "weather" | "work-item" | "document";
 
 export type CollectionResult = {
   entity?: string;

@@ -8,7 +8,7 @@ import {
   updateSingleApiUiSettings,
 } from "../../../../../application/useCases/company/register/companyapidetails";
 import { saveCompanyUiSelection } from "../../../../../application/useCases/company/register/companyuiselection";
-import { analyzeSingleApi } from "../../../../../application/useCases/company/register/analyzecompanyapi";
+import { analyzeSingleApi, DashboardSampleAnalysisError } from "../../../../../application/useCases/company/register/analyzecompanyapi";
 import {
   type AuthenticatedRequest,
   authCookieOptions,
@@ -240,8 +240,8 @@ export async function analyzeSingleApiController(
   try {
     const companyId = req.params.companyId as string;
     const indexParam = req.params.apiIndex as string;
-    const { sampleResponse, apiId } = req.body || {};
-    const apiIndex = apiId === undefined || /^\d+$/.test(indexParam) ? parseInt(indexParam, 10) : NaN;
+    const { sampleResponse, apiId, expectedUpdatedAt } = req.body || {};
+    const apiIndex = (apiId === undefined && expectedUpdatedAt === undefined) || /^\d+$/.test(indexParam) ? parseInt(indexParam, 10) : NaN;
 
     const result = await analyzeSingleApi(
       companyRepository,
@@ -249,6 +249,7 @@ export async function analyzeSingleApiController(
       apiIndex,
       sampleResponse,
       apiId,
+      expectedUpdatedAt,
     );
 
     res.status(200).json({
@@ -258,6 +259,7 @@ export async function analyzeSingleApiController(
     });
   } catch (error) {
     if (error instanceof ApiDetailsConflictError) res.status(409).json({ success: false, message: error.message });
+    else if (error instanceof DashboardSampleAnalysisError) res.status(error.status).json({ success: false, message: error.message });
     else next(error);
   }
 }

@@ -1,7 +1,7 @@
 import { IApi } from "../../../../domain/types/company.types";
 import { MultipartApiConfigError, validateMultipartApiConfig } from "../../../../domain/utils/multipartApiConfig";
 import { buildMultipartApiUrl, buildMultipartForm, multipartHeaders } from "./multipartForm";
-import { MultipartRequestError, requireMultipartWorkspaceAccess } from "./multipartRequestFiles";
+import { MultipartRequestError, requireMultipartWorkspaceAccess, type ApiTestObservation } from "./multipartRequestFiles";
 import {
   NormalizedAuthType,
   IUserAuthRequiredNotice,
@@ -107,6 +107,7 @@ export const callRegisteredApi = async (
 ) => {
   if (api.bodyMode === "multipart") return executeMultipartCall(companyId, api, input, req, signal);
   const method = (api.method || "GET").toUpperCase();
+  const isEmpty = (value: unknown) => isEmptyResult(value, api.apiSchema?.dataPath);
 
   // First attempt: exactly what the model asked for.
   const firstResult = await executeApiCall(companyId, apiId, api, input, req);
@@ -116,12 +117,12 @@ export const callRegisteredApi = async (
   if (
     method !== "GET" ||
     isUserAuthRequiredNotice(firstResult) ||
-    !isEmptyResult(firstResult)
+    !isEmpty(firstResult)
   ) {
     return firstResult;
   }
 
-  // Step 2: Try singular/plural variants of path parameter values.
+  // Try singular/plural variants of filter-like path parameter values.
   // Many APIs use singular endpoints (/api/vehicle) but the model sends
   // plural values (/api/vehicles). Try toggling path param values between
   // singular and plural before falling back to query relaxation.
@@ -163,7 +164,7 @@ export const callRegisteredApi = async (
           req,
         );
         if (isUserAuthRequiredNotice(singularResult)) return singularResult;
-        if (!isEmptyResult(singularResult)) {
+        if (!isEmpty(singularResult)) {
           if (recovery) {
             recovery.recovered = true;
             recovery.effectiveQuery = `(singular filter: ${filter.key}=${singular})`;
@@ -184,7 +185,7 @@ export const callRegisteredApi = async (
         req,
       );
       if (isUserAuthRequiredNotice(dropResult)) return dropResult;
-      if (!isEmptyResult(dropResult)) {
+      if (!isEmpty(dropResult)) {
         if (recovery) {
           recovery.recovered = true;
           recovery.effectiveQuery = `(dropped filter: ${filter.key})`;
@@ -205,7 +206,7 @@ export const callRegisteredApi = async (
           req,
         );
         if (isUserAuthRequiredNotice(promotedResult)) return promotedResult;
-        if (!isEmptyResult(promotedResult)) {
+        if (!isEmpty(promotedResult)) {
           if (recovery) {
             recovery.recovered = true;
             recovery.effectiveQuery = `(promoted filter to search: ${search.key}=${filter.value})`;
@@ -233,7 +234,7 @@ export const callRegisteredApi = async (
 
     if (isUserAuthRequiredNotice(relaxedResult)) return relaxedResult;
 
-    if (!isEmptyResult(relaxedResult)) {
+    if (!isEmpty(relaxedResult)) {
       if (recovery) {
         recovery.recovered = true;
         recovery.originalQuery = search.value;
@@ -299,9 +300,37 @@ const withFilterValue = (
   return base;
 };
 
-const multipartResponseLimit = 256 * 1024;
+const apiTestResponseLimit = 256 * 1024;
 
-async function checkMultipartResponse(response: Response) {
+async function readBoundedJson(body: ReadableStream<Uint8Array>): Promise<unknown> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      size += chunk.value.byteLength;
+      if (size > apiTestResponseLimit) throw new Error();
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    text += decoder.decode();
+    return text.trim() ? JSON.parse(text) : undefined;
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+function reportedFailure(result: unknown): boolean {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return false;
+  const { success, ok, error, errors, status } = result as Record<string, unknown>;
+  const hasErrors = Array.isArray(errors) ? errors.length > 0 : Boolean(errors);
+  return success === false || ok === false || Boolean(error) || hasErrors || /^(failed|failure|error)$/i.test(String(status || ""));
+}
+
+async function checkMultipartResponse(response: Response, apiTest?: ApiTestObservation) {
   if (response.status === 202) {
     await response.body?.cancel().catch(() => {});
     throw new MultipartRequestError("The upstream API accepted the request (HTTP 202), but completion is not confirmed. Check the destination before sending it again.", 202);
@@ -316,45 +345,30 @@ async function checkMultipartResponse(response: Response) {
     await response.body.cancel().catch(() => {});
     return;
   }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let size = 0;
   let result: unknown;
   try {
-    while (true) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      size += chunk.value.byteLength;
-      if (size > multipartResponseLimit) throw new Error();
-      text += decoder.decode(chunk.value, { stream: true });
-    }
-    text += decoder.decode();
-    if (!text.trim()) return;
-    result = JSON.parse(text);
+    result = await readBoundedJson(response.body);
   } catch {
+    if (apiTest) apiTest.outcome = "unverified";
     throw new MultipartRequestError("The upload response could not be verified. Check the destination before sending it again.", 502);
-  } finally {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
   }
-  if (result && typeof result === "object" && !Array.isArray(result)) {
-    const { success, ok, error, errors, status } = result as Record<string, unknown>;
-    const hasErrors = Array.isArray(errors) ? errors.length > 0 : Boolean(errors);
-    if (success === false || ok === false || Boolean(error) || hasErrors || /^(failed|failure|error)$/i.test(String(status || ""))) {
-      throw new MultipartRequestError("The upstream API reported an unsuccessful upload. Check the destination and request fields before trying again.", 422);
-    }
+  if (reportedFailure(result)) {
+    throw new MultipartRequestError("The upstream API reported an unsuccessful upload. Check the destination and request fields before trying again.", 422);
   }
+  if (apiTest && isUserAuthRequiredNotice(result)) apiTest.outcome = "authentication";
 }
 
-async function multipartUpstreamHeaders(api: IApi, signal: AbortSignal) {
+async function savedUpstreamHeaders(api: IApi, signal: AbortSignal, multipart = true) {
   const headers: Record<string, string> = Object.create(null);
   headers.Accept = "application/json";
   for (const row of normalizeConfiguredParameters(api.headers)) {
-    if (row.isDynamic === true) throw new MultipartRequestError("Multipart requests require saved, static headers.");
+    if (multipart && row.isDynamic === true) throw new MultipartRequestError("Multipart requests require saved, static headers.");
+    if (!multipart && row.isDynamic === true) continue;
     if (typeof row.key === "string" && typeof row.value === "string" && row.value.trim()) headers[row.key.trim()] = row.value.trim();
   }
+  const savedContentType = Object.entries(headers).find(([name]) => /^content-type$/i.test(name))?.[1];
   const result = multipartHeaders(headers);
+  if (!multipart && savedContentType) result["Content-Type"] = savedContentType;
   const auth = normalizeAuthType(api.authType, (api.oauth as any)?.flow);
   const setHeader = (name: string, value: string) => {
     for (const key of Object.keys(result)) if (key.toLowerCase() === name.toLowerCase()) delete result[key];
@@ -388,7 +402,80 @@ async function multipartUpstreamHeaders(api: IApi, signal: AbortSignal) {
   return result;
 }
 
-async function executeMultipartCall(companyId: string, api: IApi, input: unknown, req?: any, requestSignal?: AbortSignal) {
+function responseOutcome(status: number): ApiTestObservation["outcome"] {
+  return status === 202 ? "unverified" : status === 401 || status === 403 ? "authentication" : "rejected";
+}
+
+async function observeApiTestResponse(response: Response, method: string, dataPath: unknown, test: ApiTestObservation) {
+  test.httpStatus = response.status;
+  const jsonBody = response.ok && response.status !== 202 && /\bjson\b/i.test(response.headers.get("content-type") || "")
+    ? response.body : null;
+  if (!jsonBody) {
+    await response.body?.cancel().catch(() => {});
+    test.outcome = !response.ok || response.status === 202 ? responseOutcome(response.status)
+      : method === "GET" && response.status !== 204 && response.status !== 205 && (!response.body || response.headers.get("content-length") === "0")
+        ? "empty" : "confirmed";
+    return;
+  }
+  try {
+    const payload = await readBoundedJson(jsonBody);
+    test.outcome = isUserAuthRequiredNotice(payload) ? "authentication" : reportedFailure(payload) ? "rejected"
+      : method === "GET" && isEmptyResult(payload, dataPath) ? "empty" : "confirmed";
+  } catch {
+    test.outcome = "unverified";
+  }
+}
+
+export async function testRegisteredApi(
+  companyId: string, api: IApi, input: unknown, test: ApiTestObservation, requestSignal?: AbortSignal,
+): Promise<void> {
+  if (api.bodyMode === "multipart") {
+    try {
+      await executeMultipartCall(companyId, api, input, undefined, requestSignal, test);
+      test.outcome ??= "confirmed";
+    } catch (error) {
+      test.outcome ??= test.httpStatus !== undefined ? responseOutcome(test.httpStatus)
+        : error instanceof MultipartRequestError && error.status === 403 ? "authentication" : "invalid-input";
+    }
+    return;
+  }
+  const method = (api.method || "GET").toUpperCase();
+  let url: URL;
+  let body: string | undefined;
+  try {
+    if (!["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(method)) throw new Error();
+    url = buildApiUrl(api, input, true);
+    if (HTTP_METHODS_WITH_BODY.includes(method)) {
+      const payload = buildRequestBody(api, input, true);
+      if (Object.keys(payload).length > 0) body = JSON.stringify(payload);
+    }
+  } catch {
+    test.outcome = "invalid-input";
+    return;
+  }
+  const timeout = AbortSignal.timeout(25_000);
+  const signal = requestSignal ? AbortSignal.any([requestSignal, timeout]) : timeout;
+  let headers: Record<string, string>;
+  try {
+    headers = await savedUpstreamHeaders(api, signal, false);
+  } catch {
+    test.outcome = "authentication";
+    return;
+  }
+  if (body) headers["Content-Type"] = "application/json";
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), { method, headers, body, signal, redirect: "manual" });
+  } catch {
+    test.outcome = "no-response";
+    return;
+  }
+  await observeApiTestResponse(response, method, api.apiSchema?.dataPath, test);
+}
+
+async function executeMultipartCall(
+  companyId: string, api: IApi, input: unknown, req?: any, requestSignal?: AbortSignal, apiTest?: ApiTestObservation,
+) {
   requireMultipartWorkspaceAccess(companyId, req?.headers?.authorization, env.JWT_SECRET);
   let fields: NonNullable<ReturnType<typeof validateMultipartApiConfig>>;
   try { fields = validateMultipartApiConfig(api) || []; }
@@ -399,15 +486,19 @@ async function executeMultipartCall(companyId: string, api: IApi, input: unknown
   const url = buildMultipartApiUrl(api, normalizeConfiguredParameters(api.params), input);
   const timeout = AbortSignal.timeout(25_000);
   const signal = requestSignal ? AbortSignal.any([requestSignal, timeout]) : timeout;
-  const headers = await multipartUpstreamHeaders(api, signal);
-  const body = await buildMultipartForm(companyId, fields, input, signal);
+  const form = () => buildMultipartForm(companyId, fields, input, signal);
+  const testBody = apiTest && await form();
+  const headers = await savedUpstreamHeaders(api, signal);
+  const body = testBody || await form();
   let response: Response;
   try {
-    response = await fetch(url, { method: String(api.method).trim().toUpperCase(), headers, body, signal, redirect: "error" });
+    response = await fetch(url, { method: String(api.method).trim().toUpperCase(), headers, body, signal, redirect: apiTest ? "manual" : "error" });
   } catch {
+    if (apiTest) apiTest.outcome = "no-response";
     throw new MultipartRequestError("The upload outcome is unknown. SoftTech did not retry. Check the destination before sending it again.", 502);
   }
-  await checkMultipartResponse(response);
+  if (apiTest) apiTest.httpStatus = response.status;
+  await checkMultipartResponse(response, apiTest);
   return { httpStatus: response.status };
 }
 
@@ -593,15 +684,39 @@ const dedupeBaseEndpointPath = (basePath: string, endpoint: string): string => {
   return endpoint;
 };
 
-const buildApiUrl = (api: IApi, input: any): URL => {
+const requiredApiTestValue = (value: unknown) => value !== null && value !== undefined &&
+  !(typeof value === "string" && !value.trim());
+
+function exactParameterValue(parameter: any, input: Record<string, unknown>, path = false) {
+  const key = cleanParameterKey(parameter.key);
+  const name = String(parameter.inputName || "").trim() || key;
+  const value = parameter.isDynamic === false ? parameter.value : Object.hasOwn(input, name) ? input[name] : undefined;
+  // Registration samples, aliases and inferred values do not satisfy an explicit input.
+  if (!requiredApiTestValue(value)) {
+    if (path || parameter.required === true) throw new Error("A required API argument is missing.");
+    return undefined;
+  }
+  return value;
+}
+
+function encodeApiTestPathValue(value: unknown) {
+  if ((typeof value !== "string" && typeof value !== "number") || !requiredApiTestValue(value) || /^\.{1,2}$/.test(String(value))) {
+    throw new Error("The registered path requires an explicit destination value.");
+  }
+  return encodeURIComponent(String(value));
+}
+
+const buildApiUrl = (api: IApi, input: any, exact = false): URL => {
   const baseUrl = api.baseUrl.endsWith("/") ? api.baseUrl : `${api.baseUrl}/`;
-  // Decode once so path placeholders like {id} (stored percent-encoded as
-  // %7Bid%7D) are matchable both for substitution below AND for the
-  // path-vs-query classification further down (endpointContainsParameter).
-  // Generic — applies to any param name / any company.
-  const endpointTemplate = decodeURIComponent(
-    (api.endpoint || "").replace(/^\//, ""),
-  );
+  // Decode path templates (including percent-encoded placeholders) separately
+  // so saved query strings in the diagnostic keep their original encoding.
+  const rawEndpoint = api.endpoint || "";
+  const queryStart = exact ? rawEndpoint.indexOf("?") : -1;
+  const endpointTemplate = decodeURIComponent((queryStart < 0 ? rawEndpoint : rawEndpoint.slice(0, queryStart)).replace(/^\//, ""));
+  if (exact && (endpointTemplate.startsWith("/") || /[\\?#\x00-\x1f\x7f]/.test(endpointTemplate) ||
+      endpointTemplate.split("/").some((segment) => segment === "." || segment === ".."))) {
+    throw new Error("The registered endpoint is invalid.");
+  }
   let baseBasePath = "";
   try {
     baseBasePath = new URL(baseUrl).pathname;
@@ -631,87 +746,82 @@ const buildApiUrl = (api: IApi, input: any): URL => {
     const key = cleanParameterKey(parameter.key);
     if (!key) continue;
 
-    let value = resolveParameterValue(parameter, allInputValues, httpMethod);
+    const isPath = isPathParam(api, endpointTemplate, key);
+    let value = exact ? exactParameterValue(parameter, rawInput, isPath) : resolveParameterValue(parameter, allInputValues, httpMethod);
     if (value === undefined || value === null || value === "") continue;
 
-    // If this is a path parameter and contains spaces, format as slug
-    const isPath = isPathParam(api, endpointTemplate, key);
-    if (isPath && typeof value === "string" && /\s/.test(value)) {
+    // Conversational tools may format a path input as a slug; diagnostics send it as supplied.
+    if (!exact && isPath && typeof value === "string" && /\s/.test(value)) {
       value = value.trim().replace(/['"]/g, "").replace(/\s+/g, "-");
     }
 
-    const encodedValue = encodeURIComponent(String(value));
+    const encodedValue = exact && isPath ? encodeApiTestPathValue(value) : encodeURIComponent(String(value));
     // Only substitute into the URL path when the parameter is actually a path
     // parameter (inputFieldMap location or endpoint placeholder match).
     // Unconditional substitution previously rewrote /search/jql into
     // /search/project-=-SOFTTECHAI-... when a QUERY param coincidentally
     // matched a path segment name.
     if (isPath) {
+      const before = endpoint;
       endpoint = endpoint
         .replace(new RegExp(`\\{${escapeRegExp(key)}\\}`, "gi"), encodedValue)
-        .replace(new RegExp(`:${escapeRegExp(key)}\\b`, "gi"), encodedValue)
-        .replace(
+        .replace(new RegExp(exact ? `(?<=/):${escapeRegExp(key)}(?=/|$)` : `:${escapeRegExp(key)}\\b`, "gi"), encodedValue);
+      if (!exact || before === endpoint) {
+        endpoint = endpoint.replace(
           new RegExp(`(^|/)${escapeRegExp(key)}(/|$)`, "gi"),
           (_, p1, p2) => `${p1}${encodedValue}${p2}`,
         );
-    }
-  }
-
-  // Widget fallback: the ChatGPT widget always invokes get-by-id style tools
-  // with `{ id }` (see the action buttons). If exactly one path placeholder is
-  // still unfilled and an id was supplied, use it — so a detail tool works no
-  // matter how the company named its path param (/x/{id}, /x/{productId},
-  // /x/:uuid). Skipped when a configured param already filled the id.
-  const fallbackId =
-    allInputValues.id ??
-    allInputValues._id ??
-    allInputValues.packageId ??
-    allInputValues.productId ??
-    allInputValues.itemId ??
-    allInputValues.categoryname ??
-    allInputValues.category ??
-    allInputValues.slug;
-  if (
-    fallbackId !== undefined &&
-    fallbackId !== null &&
-    String(fallbackId) !== ""
-  ) {
-    const remaining = endpoint.match(/\{[^}]+\}|:[a-zA-Z0-9_-]+/g) || [];
-    if (remaining.length === 1) {
-      let slugVal = String(fallbackId).trim();
-      if (/\s/.test(slugVal)) {
-        slugVal = slugVal.replace(/['"]/g, "").replace(/\s+/g, "-");
       }
-      endpoint = endpoint.replace(
-        /\{[^}]+\}|:[a-zA-Z0-9_-]+/,
-        encodeURIComponent(slugVal),
-      );
     }
   }
 
-  // Category fallback: If endpoint is a category path and the parameter value is "all", "all-categories",
-  // or was omitted/empty, rewrite the endpoint to strip /category/ or /categories/ so it returns all records!
-  if (
-    /(^|\/)categor(?:y|ies)\/(?:all|all-categories|\{\w+\}|:\w+)?$/i.test(
-      endpoint,
-    )
-  ) {
-    endpoint = endpoint.replace(
-      /\/?categor(?:y|ies)\/(?:all|all-categories|\{\w+\}|:\w+)?$/i,
-      "",
-    );
+  if (exact) {
+    const remaining = endpoint.match(/\{[^{}]+\}|(?<=\/):[a-zA-Z0-9_-]+/g) ?? [];
+    // The standard tool may advertise a single fallback `id` input. Only use
+    // the exact ID the caller supplied, not an alias, default, or guessed ID.
+    if (remaining.length === 1 && Object.hasOwn(rawInput, "id")) {
+      endpoint = endpoint.replace(/\{[^{}]+\}|(?<=\/):[a-zA-Z0-9_-]+/, encodeApiTestPathValue(rawInput.id));
+    } else if (remaining.length) {
+      throw new Error("A required API path argument is missing.");
+    }
+  } else {
+    // A widget can call a detail tool with an inferred ID or request all categories.
+    const fallbackId = allInputValues.id ?? allInputValues._id ?? allInputValues.packageId ??
+      allInputValues.productId ?? allInputValues.itemId ?? allInputValues.categoryname ?? allInputValues.category ?? allInputValues.slug;
+    if (fallbackId !== undefined && fallbackId !== null && String(fallbackId) !== "") {
+      const remaining = endpoint.match(/\{[^}]+\}|:[a-zA-Z0-9_-]+/g) || [];
+      if (remaining.length === 1) {
+        let slugVal = String(fallbackId).trim();
+        if (/\s/.test(slugVal)) slugVal = slugVal.replace(/['"]/g, "").replace(/\s+/g, "-");
+        endpoint = endpoint.replace(/\{[^}]+\}|:[a-zA-Z0-9_-]+/, encodeURIComponent(slugVal));
+      }
+    }
+    if (/(^|\/)categor(?:y|ies)\/(?:all|all-categories|\{\w+\}|:\w+)?$/i.test(endpoint)) {
+      endpoint = endpoint.replace(/\/?categor(?:y|ies)\/(?:all|all-categories|\{\w+\}|:\w+)?$/i, "");
+    }
   }
 
-  if (/{[^}]+}/.test(endpoint) || /:[a-zA-Z0-9_-]+/.test(endpoint)) {
+  if ((!exact && /:[a-zA-Z0-9_-]+/.test(endpoint)) || /{[^}]+}/.test(endpoint)) {
     throw new Error(`Missing required path parameter for ${api.name || "API"}`);
   }
 
   // When the dedupe consumed the whole endpoint, the registered baseUrl
   // already contains the full request path — resolve against it as-is
   // (without the appended trailing slash, which many APIs reject).
-  const url = endpoint
+  const url = exact ? new URL(api.baseUrl) : endpoint
     ? new URL(endpoint, baseUrl)
     : new URL(api.baseUrl.replace(/\/+$/, ""));
+  if (exact) {
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.hash) {
+      throw new Error("The registered endpoint is invalid.");
+    }
+    // The saved base may contain a path prefix. Keep that prefix (deduping any
+    // overlap above) and preserve an intentional trailing slash.
+    const savedPath = queryStart < 0 ? rawEndpoint : rawEndpoint.slice(0, queryStart);
+    if (endpoint) url.pathname = url.pathname.replace(/\/+$/, "") + endpoint;
+    if (savedPath.endsWith("/") && !url.pathname.endsWith("/")) url.pathname += "/";
+    if (queryStart >= 0) url.search = rawEndpoint.slice(queryStart + 1);
+  }
 
   for (const parameter of configuredParams) {
     const key = cleanParameterKey(parameter.key);
@@ -720,11 +830,19 @@ const buildApiUrl = (api: IApi, input: any): URL => {
     const isPathParameter = isPathParam(api, endpointTemplate, key);
     if (isPathParameter) continue;
 
-    const value = resolveParameterValue(parameter, allInputValues, httpMethod);
-    if (value === undefined || value === null || String(value).trim() === "")
+    const value = exact ? exactParameterValue(parameter, rawInput) : resolveParameterValue(parameter, allInputValues, httpMethod);
+    if (value === undefined || value === null || String(value).trim() === "") {
+      if (exact && /[{}]/.test(url.searchParams.get(key) || "")) throw new Error("A required API query argument is missing.");
       continue;
+    }
 
     url.searchParams.set(key, String(value));
+  }
+  if (exact) {
+    if ([...url.searchParams.values()].some((value) => /\{\{[^}]+\}\}|^\{[^{}]+\}$/.test(value))) {
+      throw new Error("The registered query contains an unresolved placeholder.");
+    }
+    return url;
   }
 
   // Forward dynamic arguments (e.g. city, seats, limit, category, etc.) generated by the model
@@ -779,7 +897,8 @@ const trySingularPathParams = async (
   } catch {
     endpoint = String(api.endpoint || "");
   }
-  const pathParamRegex = /\{([^}]+)\}|:([a-zA-Z0-9_-]+)/g;
+  const path = endpoint.split("?", 1)[0];
+  const pathParamRegex = /\{([^}]+)\}|\/:([a-zA-Z0-9_-]+)(?=\/|$)/g;
   const rawInput = typeof input === "object" && input !== null ? input : {};
   const inputParams =
     rawInput.params && typeof rawInput.params === "object"
@@ -791,9 +910,10 @@ const trySingularPathParams = async (
   };
 
   let match;
-  while ((match = pathParamRegex.exec(endpoint)) !== null) {
+  while ((match = pathParamRegex.exec(path)) !== null) {
     const paramKey = match[1] || match[2];
-    if (!paramKey) continue;
+    // Keep record and parent-scope identifiers exact, even when a search term can be relaxed.
+    if (!paramKey || /(?:id|key|record|code|identifier|reference)$/i.test(paramKey)) continue;
 
     const rawVal =
       allInputValues[paramKey] ??
@@ -857,7 +977,7 @@ const trySingularPathParams = async (
           req,
         );
         if (isUserAuthRequiredNotice(result)) return result;
-        if (!isEmptyResult(result)) {
+        if (!isEmptyResult(result, api.apiSchema?.dataPath)) {
           console.log(
             `[API Handler] Path variant "${candidate}" returned results`,
           );
@@ -885,7 +1005,7 @@ const setDeepProperty = (target: Record<string, any>, path: string, value: any):
   current[parts[parts.length - 1]] = value;
 };
 
-const buildRequestBody = (api: IApi, input: any): Record<string, any> => {
+const buildRequestBody = (api: IApi, input: any, exact = false): Record<string, any> => {
   const rawInput = typeof input === "object" && input !== null ? input : {};
   const inputParams =
     rawInput.params && typeof rawInput.params === "object"
@@ -913,16 +1033,7 @@ const buildRequestBody = (api: IApi, input: any): Record<string, any> => {
       const key = cleanParameterKey(field.key);
       if (!key) continue;
 
-      const value = coerceJsonValue(
-        resolveParameterValue(
-          field,
-          {
-            ...inputParams,
-            ...rawInput,
-          },
-          method,
-        ),
-      );
+      const value = coerceJsonValue(exact ? exactParameterValue(field, rawInput) : resolveParameterValue(field, { ...inputParams, ...rawInput }, method));
 
       if (value !== undefined && value !== null) {
         if (key.includes(".")) {
@@ -949,7 +1060,7 @@ const buildRequestBody = (api: IApi, input: any): Record<string, any> => {
   // Fallback: If no body fields were explicitly configured, pass through the clean input data.
   // For DELETE requests, skip the body entirely unless the API explicitly expects one —
   // most REST DELETE endpoints only need the ID in the URL path.
-  if (method === "DELETE") {
+  if (exact || method === "DELETE") {
     return {};
   }
 

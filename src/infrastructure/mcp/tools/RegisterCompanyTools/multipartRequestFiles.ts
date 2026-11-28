@@ -14,17 +14,33 @@ export class MultipartRequestError extends Error {
   }
 }
 
+export interface ApiTestObservation {
+  toolName: string;
+  httpStatus?: number;
+  outcome?: "confirmed" | "empty" | "authentication" | "invalid-input" | "no-response" | "rejected" | "unverified";
+}
+
 interface RequestFiles {
   companyId: string;
   files: ReadonlyMap<string, File>;
+  apiTest?: ApiTestObservation;
 }
 
 const requestFiles = new AsyncLocalStorage<RequestFiles>();
 const localPrefix = "softtech-local:";
 const localUrl = "https://dashboard-upload.invalid/";
 
-export function withRequestUploadFiles<T>(companyId: string, files: ReadonlyMap<string, File>, run: () => T): T {
-  return requestFiles.run({ companyId, files }, run);
+export function withRequestUploadFiles<T>(
+  companyId: string, files: ReadonlyMap<string, File>, run: () => T, apiTest?: ApiTestObservation,
+): T {
+  return requestFiles.run({ companyId, files, apiTest }, run);
+}
+
+// Observation only. The authenticated simulator sets this after verifying the
+// saved target; the multipart executor still checks workspace access separately.
+export function getRequestApiTest(companyId: string, toolName: string): ApiTestObservation | undefined {
+  const scope = requestFiles.getStore();
+  return scope?.companyId === companyId && scope.apiTest?.toolName === toolName ? scope.apiTest : undefined;
 }
 
 export function dashboardFileReferences(files: ReadonlyMap<string, File>): Record<string, ToolFileReference> {

@@ -7,9 +7,12 @@ import {
   type SimulateCompanyToolResult,
 } from "../../../../application/useCases/mcp/simulatecompanytool";
 import { MultipartRequestError } from "../../../../infrastructure/mcp/tools/RegisterCompanyTools/multipartRequestFiles";
-import { isSimulationMultipart, parseSimulationUpload, readExpectedUpdatedAt } from "./simulationUploadTransport";
+import { isSafeMultipartInputName, MAX_MULTIPART_FILE_BYTES, MAX_MULTIPART_FILES } from "../../../../domain/utils/multipartApiConfig";
+import { isSimulationMultipart, parseSimulationUpload, readExpectedUpdatedAt, readSimulationTarget } from "./simulationUploadTransport";
 
 const companyRepository = createCompanyRepository();
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
 
 export const toPublicSimulationData = (result: SimulateCompanyToolResult) => ({
   toolName: result.toolName,
@@ -19,20 +22,24 @@ export const toPublicSimulationData = (result: SimulateCompanyToolResult) => ({
   answerSource: result.answerSource,
   success: result.success,
   ...(result.error ? { error: result.error } : {}),
+  ...(typeof result.httpStatus === "number" && Number.isInteger(result.httpStatus) &&
+    result.httpStatus >= 100 && result.httpStatus <= 599 && { httpStatus: result.httpStatus }),
 });
 
-/**
- * POST /api/mcp-simulation/:companyId/simulate
- * Body: { toolName, prompt?, args? }, or the same control data with request-local files.
- *
- * Runs the company's registered MCP tool once through the real pipeline and
- * returns only the public conversational simulation projection. Raw MCP content,
- * tool arguments, upstream responses, and provider details stay server-side.
- */
-export async function simulateMcpToolController(
+export function simulateMcpToolController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  return runMcpTool(req, res, next);
+}
+
+export function testMcpApiController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  return runMcpTool(req, res, next, "api-test");
+}
+
+/** Both actions use the same protected ingress and project only public simulation fields. */
+async function runMcpTool(
   req: Request,
   res: Response,
   next: NextFunction,
+  requiredMode?: SimulateCompanyToolParams["mode"],
 ): Promise<void> {
   const contentType = req.get("Content-Type");
   const multipart = isSimulationMultipart(contentType);
@@ -46,15 +53,22 @@ export async function simulateMcpToolController(
         req.body = undefined;
       }
     } else {
-      const { toolName, prompt, args, expectedUpdatedAt } = req.body ?? {};
-      if (Object.hasOwn(req.body ?? {}, "files")) throw new MultipartRequestError("Use the file picker to provide files for this run.");
+      const body = req.body ?? {};
+      const { toolName, prompt, args, mode, expectedApiId, expectedUpdatedAt } = body;
+      if (Object.hasOwn(body, "files")) throw new MultipartRequestError("Use the file picker to provide files for this run.");
+      if (requiredMode && (!isRecord(body) || Object.keys(body).some((key) =>
+        !["toolName", "prompt", "args", "mode", "expectedApiId", "expectedUpdatedAt"].includes(key)))) {
+        throw new MultipartRequestError("API testing accepts only the registered tool and its arguments.");
+      }
       if ((toolName != null && (typeof toolName !== "string" || toolName.length > 128)) ||
           (prompt != null && typeof prompt !== "string") ||
-          (args != null && (typeof args !== "object" || Array.isArray(args)))) {
+          (args != null && !isRecord(args))) {
         throw new MultipartRequestError("Provide a tool name, a text prompt and an arguments object.");
       }
-      const revision = readExpectedUpdatedAt(expectedUpdatedAt);
-      params = { toolName, prompt, args, ...(revision && { expectedUpdatedAt: revision }) };
+      params = { toolName, prompt, args, ...readSimulationTarget(mode, expectedApiId, expectedUpdatedAt) };
+    }
+    if (params.mode !== requiredMode) {
+      throw new MultipartRequestError(requiredMode ? "API test mode is required." : "Use the API test action for this mode.");
     }
 
     const company = await companyRepository.findById(companyId as string);
@@ -63,7 +77,7 @@ export async function simulateMcpToolController(
       return;
     }
 
-    if (params.expectedUpdatedAt !== undefined && (!company.updatedAt ||
+    if (!params.mode && params.expectedUpdatedAt !== undefined && (!company.updatedAt ||
         new Date(company.updatedAt).getTime() !== Date.parse(params.expectedUpdatedAt))) {
       res.status(409).json({ success: false, error: "The saved configuration changed. Refresh it before testing again." });
       return;
@@ -81,6 +95,8 @@ export async function simulateMcpToolController(
   } catch (error) {
     if (error instanceof MultipartRequestError) {
       res.status(error.status).json({ success: false, error: error.message });
+    } else if (requiredMode) {
+      res.status(500).json({ success: false, error: "The API test could not be completed." });
     } else if (multipart) {
       res.status(500).json({ success: false, error: "The simulation upload could not be completed." });
     } else {
@@ -89,10 +105,59 @@ export async function simulateMcpToolController(
   }
 }
 
-/**
- * GET /api/mcp-simulation/:companyId/tools
- * The exact tools/list payload a real MCP client would receive.
- */
+type DashboardTool = Awaited<ReturnType<typeof listCompanyMcpTools>>[number];
+const schemaTypes = new Set(["object", "array", "string", "number", "integer", "boolean", "null"]);
+
+// Never forward arbitrary JSON schema keywords or descriptor metadata; descriptions
+// and defaults may include registration values that are not dashboard test inputs.
+function publicInputSchema(schema: unknown, depth = 0): Record<string, unknown> {
+  if (!isRecord(schema) || depth > 8) return {};
+  const result: Record<string, unknown> = {};
+  if (typeof schema.type === "string" && schemaTypes.has(schema.type)) result.type = schema.type;
+  if (isRecord(schema.properties)) {
+    result.properties = Object.fromEntries(Object.entries(schema.properties).map(([name, property]) => [name, publicInputSchema(property, depth + 1)]));
+    if (Array.isArray(schema.required)) result.required = schema.required.filter((name) => typeof name === "string" && Object.hasOwn(schema.properties as object, name));
+  }
+  for (const key of ["anyOf", "oneOf"] as const) {
+    const variants = schema[key];
+    if (Array.isArray(variants)) result[key] = variants.map((variant) => publicInputSchema(variant, depth + 1));
+  }
+  if (isRecord(schema.items)) result.items = publicInputSchema(schema.items, depth + 1);
+  if (typeof schema.additionalProperties === "boolean") result.additionalProperties = schema.additionalProperties;
+  return result;
+}
+
+const toDashboardTool = (tool: DashboardTool) => {
+  const meta: Record<string, unknown> = {};
+  const apiId = tool._meta?.["softtech/apiId"];
+  const bodyMode = tool._meta?.["softtech/bodyMode"];
+  if (typeof apiId === "string") meta["softtech/apiId"] = apiId;
+  if (tool._meta?.["softtech/apiTest"] === true) meta["softtech/apiTest"] = true;
+  if (bodyMode === "multipart" || bodyMode === "json") meta["softtech/bodyMode"] = bodyMode;
+  if (bodyMode === "multipart") {
+    const fileParams = tool._meta?.["openai/fileParams"];
+    const limits = tool._meta?.["softtech/fileMaxBytes"];
+    if (Array.isArray(fileParams) && fileParams.length <= MAX_MULTIPART_FILES && fileParams.every(isSafeMultipartInputName) && isRecord(limits)) {
+      meta["openai/fileParams"] = fileParams;
+      meta["softtech/fileMaxBytes"] = Object.fromEntries(fileParams.flatMap((name) => {
+        const max = limits[name];
+        return typeof max === "number" && Number.isSafeInteger(max) && max > 0 && max <= MAX_MULTIPART_FILE_BYTES ? [[name, max]] : [];
+      }));
+    }
+  }
+  const { readOnlyHint, destructiveHint } = tool.annotations ?? {};
+  return {
+    name: tool.name,
+    ...(tool.title !== undefined && { title: tool.title }),
+    inputSchema: { ...publicInputSchema(tool.inputSchema), type: "object" },
+    ...(Object.keys(meta).length > 0 && { _meta: meta }),
+    ...(typeof readOnlyHint === "boolean" || typeof destructiveHint === "boolean" ? {
+      annotations: { ...(typeof readOnlyHint === "boolean" && { readOnlyHint }), ...(typeof destructiveHint === "boolean" && { destructiveHint }) },
+    } : {}),
+  };
+};
+
+/** GET /api/mcp-simulation/:companyId/tools returns a schema-only dashboard projection. */
 export async function listMcpToolsController(
   req: Request,
   res: Response,
@@ -116,7 +181,7 @@ export async function listMcpToolsController(
 
     res.set("Cache-Control", "no-store").status(200).json({
       success: true,
-      data: tools,
+      data: tools.map(toDashboardTool),
     });
   } catch (error) {
     if (error instanceof MultipartRequestError) res.status(error.status).json({ success: false, error: error.message });

@@ -1,6 +1,19 @@
 import path from "path";
 import dotenv from "dotenv";
 
+// Read launcher/host signals before dotenv can overwrite them. The mode is
+// independent of .env; npm sets npm_lifecycle_event on both Windows and Linux.
+const npmScript = process.env.npm_lifecycle_event;
+const nodeEnv = process.env.NODE_ENV;
+const onRender = process.env.RENDER === "true" || Boolean(
+  process.env.RENDER_SERVICE_ID || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.RENDER_EXTERNAL_URL,
+);
+const isDev = !onRender && nodeEnv !== "production" && npmScript !== "start" &&
+  (npmScript === "dev" || npmScript === "server" || nodeEnv === "development");
+
+// Render's widget settings come from the service environment, not a local .env.
+const renderWidgetAssetsBaseUrl = process.env.WIDGET_ASSETS_BASE_URL;
+const renderWidgetResourceVersion = process.env.WIDGET_RESOURCE_VERSION;
 const envPath = path.resolve(process.cwd(), ".env");
 dotenv.config({ path: envPath, override: true });
 
@@ -24,6 +37,7 @@ export interface IEnv {
   GOOGLE_MAPS_API_KEY: string;
   isDev: boolean;
   WIDGET_ASSETS_DIR?: string;
+  WIDGET_ASSETS_BASE_URL?: string;
   WIDGET_RESOURCE_VERSION?: string;
 }
 
@@ -55,7 +69,8 @@ export const env: IEnv = {
   PUBLIC_BASE_URL: process.env.PUBLIC_BASE_URL || undefined,
   VITE_GOOGLE_MAPS_API_KEY: process.env.VITE_GOOGLE_MAPS_API_KEY,
   GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_API_KEY,
-  isDev: true,
+  isDev,
   WIDGET_ASSETS_DIR: process.env.WIDGET_ASSETS_DIR || undefined,
-  WIDGET_RESOURCE_VERSION: process.env.WIDGET_RESOURCE_VERSION || undefined,
+  WIDGET_ASSETS_BASE_URL: (onRender ? renderWidgetAssetsBaseUrl : process.env.WIDGET_ASSETS_BASE_URL) || undefined,
+  WIDGET_RESOURCE_VERSION: (onRender ? renderWidgetResourceVersion : process.env.WIDGET_RESOURCE_VERSION) || undefined,
 };
