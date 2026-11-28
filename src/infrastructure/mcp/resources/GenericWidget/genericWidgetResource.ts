@@ -6,6 +6,7 @@ import type { ICompany } from "../../../../domain/types/company.types";
 import { env } from "../../../config/env";
 import { genericWidgetShellStyles } from "../../../presentation/renderedPageStyles";
 import { captureLocalWidget, configuredWidgetVersion, loadProductionWidget } from "./widgetAssets";
+import { readCheckoutWebTemplate, registeredApiCheckoutUrl } from "../../tools/CheckoutHandle";
 
 const WIDGET_SERVER_URL = env.isDev
   ? env.PUBLIC_BASE_URL || "https://scone-hatchling-relenting.ngrok-free.dev"
@@ -124,23 +125,16 @@ export const registerGenericWidgetResources = (
       // openExternal / setOpenInAppUrl. Only the company's registered deep
       // links are allow-listed; templates may contain {placeholder} tokens,
       // which the WHATWG URL parser tolerates in the path/query.
-      const authStrategy = (company as any).authStrategy || {};
-      const redirectDomains = Array.from(
-        new Set(
-          [
-            authStrategy.shopCatalogUrl,
-            authStrategy.productItemUrlTemplate,
-            authStrategy.globalCheckoutUrl,
-          ].reduce<string[]>((acc, raw) => {
-            if (typeof raw === "string" && raw) {
-              try {
-                acc.push(new URL(raw).origin);
-              } catch {}
-            }
-            return acc;
-          }, []),
-        ),
-      );
+      const authStrategy = company.authStrategy;
+      const redirectLinks = [
+        ...(authStrategy?.hasProductPages ? [authStrategy.shopCatalogUrl, authStrategy.productItemUrlTemplate] : []),
+        ...(authStrategy?.hasGlobalCheckout ? [authStrategy.globalCheckoutUrl] : []),
+        ...(company.apis || []).filter((api) => api.bodyMode !== "multipart").map(registeredApiCheckoutUrl),
+      ];
+      const redirectDomains = Array.from(new Set(redirectLinks.flatMap((link) => {
+        const template = readCheckoutWebTemplate(link);
+        return template ? [new URL(template.replace(/\{[^{}]+\}/g, "value")).origin] : [];
+      })));
 
       const resourceDomains = Array.from(
         new Set([
@@ -185,19 +179,11 @@ export const registerGenericWidgetResources = (
                   resourceDomains,
                 },
               },
-              // Legacy ChatGPT CSP key: the only place redirect_domains is
-              // honored (ui.csp does not support it). Emitted only when the
-              // company registered at least one deep link. connect/resource are
-              // mirrored so nothing is lost if the host reads this key instead.
-              ...(redirectDomains.length > 0
-                ? {
-                    "openai/widgetCSP": {
-                      connect_domains: connectDomains,
-                      resource_domains: resourceDomains,
-                      redirect_domains: redirectDomains,
-                    },
-                  }
-                : {}),
+              "openai/widgetCSP": {
+                connect_domains: connectDomains,
+                resource_domains: resourceDomains,
+                ...(redirectDomains.length > 0 && { redirect_domains: redirectDomains }),
+              },
             },
           },
         ],

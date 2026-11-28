@@ -184,15 +184,65 @@ const endpointIdentity = (api: any) => {
   } catch { return undefined; }
 };
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+function updateDisplayPreferences(apis: any[], updates: unknown) {
+  if (!Array.isArray(updates) || updates.length === 0 || updates.length > 200) {
+    throw new ApiManagementError("Select between 1 and 200 display edits to save.");
+  }
+  const seen = new Set<number>();
+  let changed = false;
+  for (const update of updates) {
+    if (!isObject(update) || Object.keys(update).some((key) => !["apiId", "mcpToolName", "isWidgetEnabled", "isMapViewEnabled"].includes(key))) {
+      throw new ApiManagementError("Display updates accept only an API identity and its widget and map settings.");
+    }
+    const { apiId, mcpToolName, isWidgetEnabled, isMapViewEnabled } = update;
+    const identity = apiId ?? mcpToolName;
+    if (Object.hasOwn(update, "apiId") === Object.hasOwn(update, "mcpToolName") ||
+        typeof identity !== "string" || !identity || identity.length > 200 || identity !== identity.trim() ||
+        (Object.hasOwn(update, "isWidgetEnabled") && typeof isWidgetEnabled !== "boolean") ||
+        (Object.hasOwn(update, "isMapViewEnabled") && typeof isMapViewEnabled !== "boolean") ||
+        (isWidgetEnabled === undefined && isMapViewEnabled === undefined)) {
+      throw new ApiManagementError("Provide one exact API identity and at least one display setting.");
+    }
+    const matches = apis.flatMap((api, index) => (apiId !== undefined
+      ? String(api.id || api._id || "") === apiId : api.mcpToolName === mcpToolName) ? [index] : []);
+    if (matches.length !== 1) throw new ApiManagementError("An API could not be uniquely identified. Refresh the workspace and try again.", 409);
+    const index = matches[0];
+    if (seen.has(index)) throw new ApiManagementError("Each API can appear only once in a display update.");
+    seen.add(index);
+    const api = apis[index];
+    if (api.bodyMode === "multipart") throw new ApiManagementError("Form-data tools do not support display preferences.");
+    const flags = resolveApiUiPreferences({
+      ...(typeof isWidgetEnabled === "boolean" && { isWidgetEnabled }),
+      ...(typeof isMapViewEnabled === "boolean" && { isMapViewEnabled }),
+    }, api);
+    if (flags.isWidgetEnabled !== api.isWidgetEnabled || flags.isMapViewEnabled !== api.isMapViewEnabled ||
+        flags.uiConfig.uiEnabled !== api.uiConfig?.uiEnabled || flags.uiConfig.mapEnabled !== api.uiConfig?.mapEnabled ||
+        flags.uiConfig.uiType !== api.uiConfig?.uiType) {
+      apis[index] = { ...api, ...flags };
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export async function manageCompanyApi(repository: ICompanyRepository, companyId: string, input: any) {
-  if (!input || !["create", "update", "delete", "import"].includes(input.action)) throw new ApiManagementError("Choose create, update, delete or import.");
-  const expected = new Date(input.expectedUpdatedAt);
-  if (!input.expectedUpdatedAt || Number.isNaN(expected.getTime())) throw new ApiManagementError("Refresh the company record before saving.", 409);
+  if (!isObject(input) || typeof input.action !== "string" || !["create", "update", "delete", "import", "update-display"].includes(input.action)) throw new ApiManagementError("Choose create, update, delete, import or update-display.");
+  const value = input.expectedUpdatedAt;
+  const expected = typeof value === "string" ? new Date(value) : value instanceof Date && input.action !== "update-display" ? value : null;
+  if (!expected || !Number.isFinite(expected.getTime())) throw new ApiManagementError("Refresh the company record before saving.", 409);
   const company = await repository.findById(companyId);
   if (!company) throw new ApiManagementError("Company not found.", 404);
   if (!company.updatedAt || new Date(company.updatedAt).getTime() !== expected.getTime()) throw new ApiManagementError("The company configuration changed. Refresh before applying this edit.", 409);
   const apis = [...(company.apis || [])] as any[];
-  if (input.action === "import") {
+  if (input.action === "update-display") {
+    if (Object.keys(input).some((key) => !["action", "expectedUpdatedAt", "updates"].includes(key))) {
+      throw new ApiManagementError("Display saves accept only a revision and a list of display edits.");
+    }
+    if (!updateDisplayPreferences(apis, input.updates)) return company;
+  } else if (input.action === "import") {
     if (Object.keys(input).some((key) => !["action", "expectedUpdatedAt", "apis"].includes(key)) || !Array.isArray(input.apis) || input.apis.length === 0 || input.apis.length > 200) throw new ApiManagementError("Select between 1 and 200 APIs to append. Replacement is not supported.");
     if (apis.length + input.apis.length > 200) throw new ApiManagementError("This import exceeds the workspace's 200 API configuration limit.");
     const endpoints = new Set(apis.map(endpointIdentity).filter(Boolean));

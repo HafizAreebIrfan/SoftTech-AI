@@ -106,6 +106,15 @@ export const callRegisteredApi = async (
   signal?: AbortSignal,
 ) => {
   if (api.bodyMode === "multipart") return executeMultipartCall(companyId, api, input, req, signal);
+  // Air Pollution is an exact coordinate lookup, not a search that can be relaxed.
+  const openWeatherUrl = resolveOpenWeatherAirPollutionUrl(api);
+  if (openWeatherUrl) {
+    const url = buildOpenWeatherAirPollutionUrl(openWeatherUrl, api, input);
+    // Preserve any saved authorization without sending the MCP session's token to OpenWeather.
+    const headers = await buildHeaders(companyId, apiId, api, false, req, false);
+    if (isUserAuthRequiredNotice(headers)) return headers;
+    return executeOpenWeatherAirPollutionCall(url, headers, signal);
+  }
   const method = (api.method || "GET").toUpperCase();
   const isEmpty = (value: unknown) => isEmptyResult(value, api.apiSchema?.dataPath);
 
@@ -426,9 +435,38 @@ async function observeApiTestResponse(response: Response, method: string, dataPa
   }
 }
 
+async function executeOpenWeatherAirPollutionCall(
+  url: URL, headers: Record<string, string>, requestSignal?: AbortSignal,
+): Promise<unknown> {
+  const timeout = AbortSignal.timeout(25_000);
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: "GET",
+      headers,
+      signal: requestSignal ? AbortSignal.any([requestSignal, timeout]) : timeout,
+      // Do not follow redirects from this credential-bearing endpoint.
+      redirect: "manual",
+    });
+  } catch {
+    // Error messages from fetch and upstream bodies may contain the credential-bearing URL.
+    throw new Error("Failed to fetch OpenWeather Air Pollution.");
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw Object.assign(new Error(`OpenWeather Air Pollution returned HTTP ${response.status}.`), { status: response.status });
+  }
+  try {
+    return response.body ? await readBoundedJson(response.body) : null;
+  } catch {
+    throw Object.assign(new Error("OpenWeather Air Pollution returned an unreadable response."), { status: 502 });
+  }
+}
+
 export async function testRegisteredApi(
   companyId: string, api: IApi, input: unknown, test: ApiTestObservation, requestSignal?: AbortSignal,
 ): Promise<void> {
+  const openWeatherUrl = resolveOpenWeatherAirPollutionUrl(api);
   if (api.bodyMode === "multipart") {
     try {
       await executeMultipartCall(companyId, api, input, undefined, requestSignal, test);
@@ -444,7 +482,7 @@ export async function testRegisteredApi(
   let body: string | undefined;
   try {
     if (!["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(method)) throw new Error();
-    url = buildApiUrl(api, input, true);
+    url = openWeatherUrl ? buildOpenWeatherAirPollutionUrl(openWeatherUrl, api, input) : buildApiUrl(api, input, true);
     if (HTTP_METHODS_WITH_BODY.includes(method)) {
       const payload = buildRequestBody(api, input, true);
       if (Object.keys(payload).length > 0) body = JSON.stringify(payload);
@@ -470,7 +508,7 @@ export async function testRegisteredApi(
     test.outcome = "no-response";
     return;
   }
-  await observeApiTestResponse(response, method, api.apiSchema?.dataPath, test);
+  await observeApiTestResponse(response, method, openWeatherUrl ? "list" : api.apiSchema?.dataPath, test);
 }
 
 async function executeMultipartCall(
@@ -706,12 +744,88 @@ function encodeApiTestPathValue(value: unknown) {
   return encodeURIComponent(String(value));
 }
 
+const openWeatherAirPollutionOrigin = "https://api.openweathermap.org";
+const openWeatherAirPollutionPath = "/data/2.5/air_pollution";
+
+/** Only the documented current Air Pollution GET endpoint has this compatibility rule. */
+function resolveOpenWeatherAirPollutionUrl(api: IApi): URL | undefined {
+  if ((api.method || "GET").toUpperCase() !== "GET" || api.bodyMode === "multipart") return;
+  try {
+    const url = new URL(api.baseUrl);
+    if (url.origin !== openWeatherAirPollutionOrigin || url.username || url.password || url.hash) return;
+    const endpoint = api.endpoint || "";
+    if (endpoint.includes("#")) return;
+    const queryStart = endpoint.indexOf("?");
+    const path = (queryStart < 0 ? endpoint : endpoint.slice(0, queryStart)).replace(/^\//, "");
+    if (path.startsWith("/") || path.includes("\\")) return;
+    const endpointPath = path ? `/${path}` : "";
+    const combinedPath = url.pathname.replace(/\/+$/, "") + dedupeBaseEndpointPath(url.pathname, endpointPath);
+    if (combinedPath !== openWeatherAirPollutionPath) return;
+    url.pathname = combinedPath;
+    if (queryStart >= 0) {
+      const query = new URLSearchParams(endpoint.slice(queryStart + 1));
+      for (const key of ["lat", "lon", "long", "appid"]) {
+        if (query.has(key)) {
+          url.searchParams.delete(key);
+          for (const value of query.getAll(key)) url.searchParams.append(key, value);
+        }
+      }
+    }
+    return url;
+  } catch {
+    return;
+  }
+}
+
+export const isOpenWeatherAirPollutionApi = (api: IApi): boolean => Boolean(resolveOpenWeatherAirPollutionUrl(api));
+
+export class OpenWeatherAirPollutionInputError extends Error {}
+
+export const openWeatherCoordinateKey = (key: unknown): "lat" | "lon" | undefined => {
+  switch (cleanParameterKey(key).toLowerCase()) {
+    case "lat": return "lat";
+    case "lon":
+    case "long": return "lon";
+  }
+};
+
+function buildOpenWeatherAirPollutionUrl(url: URL, api: IApi, input: unknown): URL {
+  const parameters = normalizeConfiguredParameters(api.params);
+  const args = input && typeof input === "object" ? input as Record<string, unknown> : {};
+  const argumentName = (parameter: any) => String(parameter.inputName || "").trim() || cleanParameterKey(parameter.key);
+  const explicitValue = (parameter: any) => parameter.isDynamic === false ? parameter.value
+    : Object.hasOwn(args, argumentName(parameter)) ? args[argumentName(parameter)] : undefined;
+  const coordinate = (key: "lat" | "lon", range: number) => {
+    const aliases = key === "lat" ? ["lat"] : ["lon", "long"];
+    const configured = parameters.filter((parameter) => openWeatherCoordinateKey(parameter.key) === key);
+    const values = configured.length ? configured.map(explicitValue).filter((value) => value !== undefined)
+      : aliases.flatMap((alias) => url.searchParams.getAll(alias));
+    const numbers = values.map((value) => typeof value === "number" ? value
+      : typeof value === "string" && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()) ? Number(value) : NaN);
+    if (!numbers.length || numbers.some((value) => !Number.isFinite(value) || Math.abs(value) > range || value !== numbers[0])) {
+      const name = key === "lat" ? "latitude" : "longitude";
+      const names = configured.map(argumentName).join(" or ") || aliases.join(" or ");
+      throw new OpenWeatherAirPollutionInputError(`Supply the requested location's ${name} (${names}, ${-range} to ${range}). Do not guess coordinates.`);
+    }
+    return numbers[0];
+  };
+  const lat = coordinate("lat", 90);
+  const lon = coordinate("lon", 180);
+  const appIdParameter = parameters.find((parameter) => cleanParameterKey(parameter.key).toLowerCase() === "appid");
+  const appId = appIdParameter ? explicitValue(appIdParameter) : url.searchParams.get("appid");
+  if (typeof appId !== "string" || !appId.trim() || /\{[^{}]+\}|\$\{[^}]+\}/.test(appId)) {
+    throw new OpenWeatherAirPollutionInputError("OpenWeather Air Pollution requires an appid. Verify the saved API credentials.");
+  }
+  // OpenWeather Air Pollution only documents lat, lon and appid (no units).
+  url.search = new URLSearchParams({ lat: String(lat), lon: String(lon), appid: appId.trim() }).toString();
+  return url;
+}
+
 const buildApiUrl = (api: IApi, input: any, exact = false): URL => {
   const baseUrl = api.baseUrl.endsWith("/") ? api.baseUrl : `${api.baseUrl}/`;
-  // Decode path templates (including percent-encoded placeholders) separately
-  // so saved query strings in the diagnostic keep their original encoding.
+  // Decode path placeholders separately so saved query values keep their encoding.
   const rawEndpoint = api.endpoint || "";
-  const queryStart = exact ? rawEndpoint.indexOf("?") : -1;
+  const queryStart = rawEndpoint.indexOf("?");
   const endpointTemplate = decodeURIComponent((queryStart < 0 ? rawEndpoint : rawEndpoint.slice(0, queryStart)).replace(/^\//, ""));
   if (exact && (endpointTemplate.startsWith("/") || /[\\?#\x00-\x1f\x7f]/.test(endpointTemplate) ||
       endpointTemplate.split("/").some((segment) => segment === "." || segment === ".."))) {
@@ -766,7 +880,7 @@ const buildApiUrl = (api: IApi, input: any, exact = false): URL => {
       endpoint = endpoint
         .replace(new RegExp(`\\{${escapeRegExp(key)}\\}`, "gi"), encodedValue)
         .replace(new RegExp(exact ? `(?<=/):${escapeRegExp(key)}(?=/|$)` : `:${escapeRegExp(key)}\\b`, "gi"), encodedValue);
-      if (!exact || before === endpoint) {
+      if (before === endpoint) {
         endpoint = endpoint.replace(
           new RegExp(`(^|/)${escapeRegExp(key)}(/|$)`, "gi"),
           (_, p1, p2) => `${p1}${encodedValue}${p2}`,
@@ -820,8 +934,8 @@ const buildApiUrl = (api: IApi, input: any, exact = false): URL => {
     const savedPath = queryStart < 0 ? rawEndpoint : rawEndpoint.slice(0, queryStart);
     if (endpoint) url.pathname = url.pathname.replace(/\/+$/, "") + endpoint;
     if (savedPath.endsWith("/") && !url.pathname.endsWith("/")) url.pathname += "/";
-    if (queryStart >= 0) url.search = rawEndpoint.slice(queryStart + 1);
   }
+  if (queryStart >= 0) url.search = rawEndpoint.slice(queryStart + 1);
 
   for (const parameter of configuredParams) {
     const key = cleanParameterKey(parameter.key);
@@ -1484,6 +1598,7 @@ const buildHeaders = async (
   api: IApi,
   forceRefreshToken = false,
   req?: any,
+  forwardIncomingAuth = true,
 ): Promise<Record<string, string> | IUserAuthRequiredNotice> => {
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -1501,16 +1616,17 @@ const buildHeaders = async (
 
   // 1. Check for dynamic user Bearer token passed from ChatGPT / MCP Client
   const store = mcpRequestContext.getStore();
-  const incomingAuth =
+  const incomingAuth = forwardIncomingAuth && (
     store?.authHeader ||
     store?.req?.headers?.authorization ||
     store?.req?.headers?.Authorization ||
     req?.headers?.authorization ||
     req?.headers?.Authorization ||
     req?.headers?.["authorization"] ||
-    req?.headers?.["Authorization"];
+    req?.headers?.["Authorization"]
+  );
 
-  console.log(`[MCP Auth Resolution] API "${api.name || apiId}"`, {
+  if (forwardIncomingAuth) console.log(`[MCP Auth Resolution] API "${api.name || apiId}"`, {
     foundInAsyncStore: Boolean(store?.authHeader),
     foundInReq: Boolean(req?.headers?.authorization),
     incomingAuthPreview: incomingAuth

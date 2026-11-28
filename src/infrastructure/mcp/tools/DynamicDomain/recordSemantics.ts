@@ -18,6 +18,7 @@ const descriptor = (value: unknown, depth = 0): string | null => {
 const companionKey = (key: string) => /^(names|schema|schemas|fieldnames|fieldlabels|fieldschema|fieldschemas|metadata|meta|operation|pagination)$/.test(normalized(key));
 const displayKey = (key: string) => /^(renderedfields|displayfields|formattedfields)$/.test(normalized(key));
 const businessKey = (key: string) => /^(fields|properties|attributes|record|data|result|response|payload)$/.test(normalized(key));
+export const isWorkItemRelationshipKey = (key: string): boolean => /^(parent|parentticket|parentissue|parentid|parentkey|subtasks|childtickets|issuelinks|linkedtickets|linkedissues|linkedworkitems)$/.test(normalized(key));
 
 export function semanticValue(record: unknown, keys: string[], fields: FieldSchema[] = [], roles: string[] = []): unknown {
   const hiddenPaths = fields.filter((field) => field.hidden).map((field) => field.path || field.key);
@@ -61,7 +62,7 @@ export function semanticValue(record: unknown, keys: string[], fields: FieldSche
           if (!allowedPath(path) || !dataPath(path) || hidden.has(normalized(key)) || hidden.has(normalized(path))) continue;
           const isDisplay = item.display || displayKey(key);
           if (isDisplay === display && key.startsWith("$") === wanted.startsWith("$") && normalized(key) === normalized(wanted) && present(value)) return returnedValue(value, [wanted]);
-          if (item.depth < 4 && (object(value) || Array.isArray(value)) && (display || !isDisplay)) children.push({ value, depth: item.depth + 1, path, display: isDisplay });
+          if (item.depth < 4 && !isWorkItemRelationshipKey(key) && (object(value) || Array.isArray(value)) && (display || !isDisplay)) children.push({ value, depth: item.depth + 1, path, display: isDisplay });
         }
         children.sort((a, b) => Number(businessKey(b.path.split(".").pop() || "")) - Number(businessKey(a.path.split(".").pop() || "")));
         queue.push(...children);

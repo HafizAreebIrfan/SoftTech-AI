@@ -7,12 +7,13 @@ import { getRequestApiTest, MultipartRequestError } from "./multipartRequestFile
 import { genericWidgetOutputSchema } from "../../Schemas/OutputSchema/genericwidgetoutputschema";
 import {
   normalizeApiResponseToWidget,
+  normalizeAirQualityResponseToWidget,
   ActionToolLinks,
   isLocationEntity,
 } from "../DynamicDomain/genericwidgetnormalizer";
 import { translateApiError } from "../../errors/errorTranslator";
 import { buildCustomMcpInputSchema } from "../../Schemas/InputSchema/genericwidgetinputschema";
-import { formatCheckoutToolResult } from "../CheckoutHandle/index";
+import { formatCheckoutToolResult, readCheckoutWebTemplate, registeredApiCheckoutUrl } from "../CheckoutHandle/index";
 import { mcpRequestContext } from "../../../../adapters/http/controllers/mcp/mcptransportlayer";
 import { generateMcpDescription } from "./mcpDescriptionGenerator";
 import { resolveGenericWidgetResourceUri } from "../../resources/GenericWidget/genericWidgetResource";
@@ -24,6 +25,9 @@ import { inferSemanticKind } from "../DynamicDomain/recordSemantics";
 // We will extract the HTTP and execution logic into this new file in the next step
 import {
   callRegisteredApi,
+  isOpenWeatherAirPollutionApi,
+  OpenWeatherAirPollutionInputError,
+  openWeatherCoordinateKey,
   isUserAuthRequiredNotice,
   normalizeConfiguredParameters,
   sanitizeResponseBody,
@@ -47,7 +51,8 @@ const getRecordsArray = (
   if (data === null || data === undefined) return null;
   if (Array.isArray(data)) return { array: data };
   if (typeof data !== "object") return null;
-  if (widgetContent?.collection?.purpose === "weather" || inferSemanticKind(data, widgetContent?.collection?.fields || [])) return null;
+  const purpose = widgetContent?.collection?.purpose;
+  if (purpose === "weather" || purpose === "air-quality" || inferSemanticKind(data, widgetContent?.collection?.fields || [])) return null;
 
   // (a) analyzer-declared data path — leaf segment as a top-level array key
   const dataPath = String(widgetContent?.collection?.dataPath || "").trim();
@@ -319,12 +324,29 @@ export const registerCompanyApiTools = (
       ...normalizeConfiguredParameters(api.body),
     ];
 
-    const customInputSchema = buildCustomMcpInputSchema(configuredInputFields, {
+    const isOpenWeatherAirPollution = isOpenWeatherAirPollutionApi(api);
+    let customInputSchema = buildCustomMcpInputSchema(configuredInputFields, {
       endpoint: api.endpoint,
       method: api.method,
     });
+    if (isOpenWeatherAirPollution) {
+      // Keep the saved input names (including legacy long) and optionality.
+      for (const field of normalizeConfiguredParameters(api.params)) {
+        const key = openWeatherCoordinateKey(field.key);
+        if (!field.isDynamic || !key) continue;
+        const name = String(field.inputName || "").trim() || String(field.key).replace(/^\{|\}$/g, "").trim();
+        const inputField = customInputSchema.shape[name];
+        if (!inputField) continue;
+        const coordinate = key === "lat" ? "latitude (-90 to 90)" : "longitude (-180 to 180)";
+        customInputSchema = customInputSchema.extend({
+          [name]: inputField.describe(`The requested location's ${coordinate}. Required for an Air Pollution lookup; do not guess it.`),
+        });
+      }
+    }
 
-    const toolDescription = generateMcpDescription(api, company);
+    const toolDescription = isOpenWeatherAirPollution
+      ? "Gets current air quality and pollutant concentrations from OpenWeather. Supply the requested location's latitude and longitude using the registered coordinate inputs. Ask for or resolve the actual coordinates if unknown; do not guess."
+      : generateMcpDescription(api, company);
     const resourceUri = resolveGenericWidgetResourceUri(server);
 
     const method = (api.method || "GET").toUpperCase();
@@ -370,13 +392,14 @@ export const registerCompanyApiTools = (
     // Registration-gated deep links the company opted into. Passed to the
     // normalizer so it can surface the enabled ones in widget metadata; the
     // widget renders each redirect button only when its URL is present.
+    const webCheckoutUrl = isLocationTool ? undefined : registeredApiCheckoutUrl(api);
     const checkoutLinks = authStrategy
       ? {
           hasGlobalCheckout: authStrategy.hasGlobalCheckout,
-          globalCheckoutUrl: authStrategy.globalCheckoutUrl,
+          globalCheckoutUrl: readCheckoutWebTemplate(authStrategy.globalCheckoutUrl),
           hasProductPages: authStrategy.hasProductPages,
-          shopCatalogUrl: authStrategy.shopCatalogUrl,
-          productItemUrlTemplate: authStrategy.productItemUrlTemplate,
+          shopCatalogUrl: readCheckoutWebTemplate(authStrategy.shopCatalogUrl),
+          productItemUrlTemplate: readCheckoutWebTemplate(authStrategy.productItemUrlTemplate),
         }
       : undefined;
 
@@ -424,6 +447,7 @@ export const registerCompanyApiTools = (
             input,
             req,
             recovery,
+            extra?.signal,
           );
 
           // Write operations (POST/PUT/PATCH/DELETE) succeed the moment the
@@ -479,6 +503,24 @@ export const registerCompanyApiTools = (
             );
           }
 
+          if (isOpenWeatherAirPollution) {
+            const airQuality = normalizeAirQualityResponseToWidget(
+              company.companyName,
+              api.name,
+              rawResponse,
+              api.apiSchema as any,
+              (api.audience || company.uiPreference?.audienceDefault || "customer") as any,
+              api.platformType,
+              company.uiPreference?.themeColor,
+            );
+            const hasReadings = Boolean(airQuality.collection?.total);
+            return buildMcpSuccessResult(
+              airQuality, api.name, company, resourceUri, method,
+              hasReadings ? undefined : "No valid air quality measurements were returned for the requested coordinates.",
+              false, isWidgetEnabled && hasReadings, { mapEnabled: isMapViewEnabled },
+            );
+          }
+
           const currentPlatform =
             req?.headers?.["x-platform-type"] ||
             input?.platformType ||
@@ -488,8 +530,8 @@ export const registerCompanyApiTools = (
           const processedResponse = formatCheckoutToolResult({
             response: rawResponse,
             config: {
-              isCheckout: isLocationTool ? false : Boolean((api as any).isCheckout),
-              webCheckoutUrl: isLocationTool ? undefined : (api as any).webCheckoutUrl,
+              isCheckout: !isLocationTool && (api.isCheckout ?? api.isCheckoutApi) === true,
+              webCheckoutUrl: webCheckoutUrl ?? (checkoutLinks?.hasGlobalCheckout ? checkoutLinks.globalCheckoutUrl : undefined),
               mobileDeepLinkUrl:
                 (api as any).mobileDeepLinkUrl ?? (api as any).mobileDeepLink,
             },
@@ -574,12 +616,19 @@ export const registerCompanyApiTools = (
             actionTools,
             userRawPrompt,
             inferredIntent,
-            (api as any).webCheckoutUrl,
+            webCheckoutUrl,
             toolName,
             input,
             api.isRealtimeApi === true ? api.streamUrl : undefined,
             checkoutLinks,
           );
+
+          let mediaBaseUrl: string | undefined;
+          try {
+            const url = new URL(api.baseUrl);
+            if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) mediaBaseUrl = url.origin;
+          } catch {}
+          if (mediaBaseUrl && widgetContent.metadata) widgetContent.metadata.mediaBaseUrl = mediaBaseUrl;
 
           // Classify tool purpose from HTTP method + endpoint shape + response
           // data. This drives the frontend's layout routing and commerce guard.
@@ -794,6 +843,16 @@ export const registerCompanyApiTools = (
               isWidgetEnabled,
               { mapEnabled: isMapViewEnabled },
             );
+          }
+
+          if (isOpenWeatherAirPollution) {
+            // Never log or surface the saved URL or a provider body that may echo appid.
+            const translation = translateApiError(error?.status, error?.message, api.name || "OpenWeather");
+            return {
+              content: [{ type: "text" as const, text: error instanceof OpenWeatherAirPollutionInputError
+                ? error.message : `${translation.userMessage} ${translation.actionSuggestion}` }],
+              isError: true,
+            };
           }
 
           const sanitizedErrorMessage = sanitizeResponseBody(

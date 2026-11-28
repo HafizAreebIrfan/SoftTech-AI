@@ -1,5 +1,5 @@
 import { ApiSchema } from "../../schema_analyzer/interfaces";
-import { inferSemanticKind, semanticValue, extractOperationReceipt } from "./recordSemantics";
+import { inferSemanticKind, semanticValue, extractOperationReceipt, isWorkItemRelationshipKey } from "./recordSemantics";
 import { projectWeatherWidget } from "./weatherWidgetData";
 import { GenericWidgetResult, WidgetAction, WidgetEditContract, WidgetDocumentEditContract, WidgetEditIdentifier } from "../../../../domain/types/genericWidget.types";
 import { JsonValue } from "../../../../domain/types/mcpjsonprimitive.types";
@@ -40,6 +40,82 @@ export interface ActionToolLinks {
    * Examples: availability check, stock check, coupon validation.
    */
   helperTools?: Set<string>;
+}
+
+const airPollutionComponents = ["co", "no", "no2", "o3", "so2", "pm2_5", "pm10", "nh3"];
+const maxAirQualityReadings = 24;
+
+/** Projects the documented OpenWeather payload before generic list flattening. */
+export function normalizeAirQualityResponseToWidget(
+  companyName: string,
+  apiName: string,
+  response: unknown,
+  apiSchema?: ApiSchema,
+  audience?: WidgetAudience,
+  platformType?: PlatformType,
+  themeColor?: string,
+): GenericWidgetResult {
+  const object = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === "object" && !Array.isArray(value);
+  const source = object(response) && response.success !== false && response.ok !== false && !response.error
+    ? response : {};
+  const normalizedPath = (path: string) => path.trim().replace(/\[(?:\d*)\]|\.\d+(?=\.|$)/g, "");
+  const hidden = (Array.isArray(apiSchema?.fields) ? apiSchema.fields : [])
+    .filter((field) => field?.hidden)
+    .map((field) => normalizedPath(String(field.path || field.key || "")))
+    .filter(Boolean);
+  const dataPath = normalizedPath(String(apiSchema?.dataPath || ""));
+  const isHidden = (path: string) => {
+    const rowPath = path.startsWith("list.") ? path.slice("list.".length) : undefined;
+    const candidates = [path, path.split(".").pop(), rowPath, rowPath && dataPath && `${dataPath}.${rowPath}`];
+    return hidden.some((field) => candidates.some((candidate) =>
+      candidate && (candidate === field || candidate.startsWith(`${field}.`))));
+  };
+  const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+  const coord: Record<string, JsonValue> = {};
+  if (object(source.coord)) {
+    for (const [key, range] of [["lat", 90], ["lon", 180]] as const) {
+      const coordinate = source.coord[key];
+      if (finite(coordinate) && Math.abs(coordinate) <= range && !isHidden(`coord.${key}`)) coord[key] = coordinate;
+    }
+  }
+  const list: JsonValue[] = [];
+  if (Array.isArray(source.list) && !isHidden("list")) {
+    for (const item of source.list.slice(0, maxAirQualityReadings)) {
+      if (!object(item)) continue;
+      const row: Record<string, JsonValue> = {};
+      const aqi = object(item.main) ? item.main.aqi : undefined;
+      if (typeof aqi === "number" && Number.isInteger(aqi) && aqi >= 1 && aqi <= 5 && !isHidden("list.main.aqi")) {
+        row.main = { aqi };
+      }
+      if (object(item.components)) {
+        const components: Record<string, JsonValue> = {};
+        for (const key of airPollutionComponents) {
+          const concentration = item.components[key];
+          if (finite(concentration) && concentration >= 0 && !isHidden(`list.components.${key}`)) components[key] = concentration;
+        }
+        if (Object.keys(components).length) row.components = components;
+      }
+      if (!row.main && !row.components) continue;
+      if (typeof item.dt === "number" && Number.isSafeInteger(item.dt) && item.dt >= 0 && !isHidden("list.dt")) row.dt = item.dt;
+      list.push(row);
+    }
+  }
+  return {
+    title: apiName || "Air quality",
+    subtitle: "Air quality measurements",
+    data: { ...(Object.keys(coord).length ? { coord } : {}), list },
+    collection: { entity: "air-quality", layout: "general", purpose: "air-quality", total: list.length },
+    ...(audience ? { audience } : {}),
+    ...(platformType ? { platformtype: platformType } : {}),
+    metadata: {
+      companyName,
+      apiName,
+      httpMethod: "GET",
+      ...(themeColor ? { themeColor } : {}),
+      generatedAt: new Date().toISOString(),
+    },
+  };
 }
 
 export const normalizeApiResponseToWidget = (
@@ -407,8 +483,11 @@ const buildWidgetActions = (
   return actions.length > 0 ? actions : undefined;
 };
 
+const isMediaField = (field: FieldSchema) => field.type === "image" || field.uiRole === "image";
+const isMediaKey = (key: string) => /^(?:\$image|thumbnail(?:url)?|image(?:url|s|urls)?|productimages|photos?|pictures?|gallery|media|coverimage|avatar|logo|icon)$/i.test(key.replace(/[_-]/g, ""));
+
 /**
- * Strips internal database artifacts, enforces the schema, and flattens primitive arrays.
+ * Strips internal database artifacts and enforces the schema without flattening image galleries.
  */
 const sanitizeDataPayload = (
   data: JsonValue,
@@ -478,8 +557,11 @@ const sanitizeDataPayload = (
       // stricter filter so noisy wrapper objects don't bloat every row.
       const semanticKey = Boolean(semanticKind) && /^(fields|properties|attributes|summary|subject|title|name|key|issuekey|reference|number|status|state|priority|severity|assignee|assignedto|assigneduser|owner|author|reporter|createdby|submittedby|issuetype|tasktype|tickettype|workitemtype|type|kind|documenttype|contenttype|mimetype|mediatype|createdat|created|updatedat|updated|modifiedat|lastmodified|duedate|deadline|labels|tags|description|body|content|documentbody|markdown|html|storage|weburl|browserurl|htmlurl|publicurl|permalink|links|webui|baseurl|base|url|link)$/i.test(key.replace(/[_-]/g, ""));
       if (fields.some((field) => field.hidden && (field.key === key || field.path === key))) continue;
+      const schemaField = fields.find((field) => field.key === key);
+      const media = isMediaKey(key) || Boolean(schemaField && isMediaField(schemaField));
+      const relationship = semanticKind === "work-item" && isWorkItemRelationshipKey(key);
       const keepNestedContent =
-        semanticKey || (located?.single && isObject(value)) || isNestedCollectionValue(value);
+        semanticKey || relationship || (located?.single && isObject(value)) || isNestedCollectionValue(value);
 
       // Drop fields not in the Gemini schema — but never strip reserved widget
       // keys (checkout CTA `url`/`link` and pre-computed $-markers injected
@@ -494,7 +576,7 @@ const sanitizeDataPayload = (
         key !== "id" &&
         !isReservedWidgetKey(key) &&
         !isAvailabilitySignalKey(key) &&
-        !keepNestedContent
+        !media && !keepNestedContent
       ) {
         continue;
       }
@@ -502,6 +584,8 @@ const sanitizeDataPayload = (
       let finalValue = value;
       if (isObject(value)) {
         finalValue = sanitizeObject(value as Record<string, JsonValue>, audience, Boolean(semanticKind));
+      } else if (media && Array.isArray(value)) {
+        finalValue = sanitizeArray(value.slice(0, 20), audience);
       } else if (
         !semanticKind && Array.isArray(value) &&
         value.every((v) => typeof v === "string" || typeof v === "number")
@@ -528,8 +612,6 @@ const sanitizeDataPayload = (
       if (key.startsWith("$")) continue;
 
       // Map to standard UI keys using AI schema first, heuristics second
-      const schemaField = fields.find((f) => f.key === key);
-
       if (schemaField?.uiRole) {
         applySchemaUiRole(cleanRecord, schemaField.uiRole, finalValue);
       } else {
@@ -554,13 +636,7 @@ const sanitizeDataPayload = (
           (k.includes("status") || k.includes("state"))
         )
           cleanRecord.$status = finalValue;
-        else if (
-          !cleanRecord.$image &&
-          (k.includes("image") ||
-            k.includes("url") ||
-            k.includes("photo") ||
-            k.includes("thumbnail"))
-        )
+        else if (!cleanRecord.$image && media)
           cleanRecord.$image = finalValue;
       }
     }
@@ -589,6 +665,15 @@ const sanitizeDataPayload = (
       if (!rawPath.includes(".")) continue;
 
       const parentKey = rawPath.split(".")[0];
+      if (isMediaField(field) && !field.hidden) {
+        const value = resolveDotPath(record, rawPath);
+        if (typeof value === "string" || Array.isArray(value) || isObject(value)) {
+          const media = Array.isArray(value) ? sanitizeArray(value.slice(0, 20), audience) : value;
+          if (!(field.key in cleanRecord) && !isObject(cleanRecord[parentKey])) cleanRecord[field.key] = media;
+          if (!cleanRecord.$image) cleanRecord.$image = media;
+        }
+        continue;
+      }
       // If the parent object is already present on cleanRecord (e.g. record.location),
       // do NOT duplicate all its sub-fields into the root object!
       if (cleanRecord[parentKey] && isObject(cleanRecord[parentKey])) {
@@ -732,8 +817,8 @@ const findNestedDisplayValue = (
     // descriptors (objects carrying a `self` URL, e.g. Jira's `issuetype`) are
     // SKIPped: they describe a different resource, so their own description
     // must never masquerade as the parent record's content.
-    for (const [, value] of entries) {
-      if (!isObject(value) || "self" in value) continue;
+    for (const [key, value] of entries) {
+      if (!isObject(value) || "self" in value || isWorkItemRelationshipKey(key)) continue;
       const nested = findNestedDisplayValue(value, [keyPattern], depth - 1);
       if (nested !== undefined) return nested;
     }

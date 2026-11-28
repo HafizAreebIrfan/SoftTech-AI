@@ -71,6 +71,8 @@ export interface IApi {
   oauthClientSecret?: string;
   platformType?: "web" | "mobile" | "both";
   audience?: "customer" | "admin";
+  isCheckout?: boolean;
+  isCheckoutApi?: boolean;
   webCheckoutUrl?: string;
   mobileDeepLink?: string;
   isRealtimeApi?: boolean;
