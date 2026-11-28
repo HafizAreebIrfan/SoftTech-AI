@@ -6,7 +6,9 @@
 .tabActive { border-bottom-color:var(--app-card-active-border); color:var(--app-text-primary); font-weight:600; }
 .tabs button:focus-visible { outline:2px solid var(--app-card-active-border); outline-offset:-3px; }
 .fieldGroups { display:grid; gap:1.5rem; }
-.fieldGroups[hidden] { display:none; }
+.fieldGroups[hidden],.sampleFields[hidden] { display:none; }
+.sampleFields { display:grid; gap:.85rem; min-width:0; }
+.sampleFields input[type="file"] { max-width:100%; }
 .checkbox { display:flex; align-items:flex-start; gap:.6rem; color:var(--app-text-secondary); font-size:.8rem; line-height:1.6; }
 .checkbox input { accent-color:var(--app-card-active-border); margin-top:.25rem; }
 @media(max-width:560px) { .endpointFields { grid-template-columns:minmax(0,1fr); } }

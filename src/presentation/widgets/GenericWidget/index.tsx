@@ -11,9 +11,12 @@ import { CatalogLayout } from "../layouts/CatalogLayout";
 import { TableLayout } from "../layouts/TableLayout";
 import { GeneralLayout } from "../layouts/GeneralLayout";
 import { SemanticRecordsLayout } from "../layouts/SemanticRecordsLayout";
-import { extractSemanticRecords, inferRecordKind, readOperationReceipt } from "../../../domain/widgets/recordSemantics";
+import { inferRecordKind, readOperationReceipt } from "../../../domain/widgets/recordSemantics";
+import type { CollectionResult, WidgetMetadata } from "../../../domain/entities/GenericWidget";
 import { CartLayout } from "../layouts/CartLayout";
 import { WeatherBlock } from "../components/WeatherBlock/WeatherBlock";
+import { findLegacyWeatherData } from "../components/WeatherBlock/weatherData";
+import { normalizeWidgetRecords } from "./normalizeWidgetRecords";
 import { AQIBlock } from "../components/AQIBlock";
 import { OptionPickerBlock } from "../components/OptionPickerBlock/OptionPickerBlock";
 import { DetailBlock } from "../components/DetailBlock";
@@ -28,25 +31,20 @@ import { useCssVariables } from "../../../hooks/useCssVariables";
 import CartIcon from "../../../assets/icons/CartIcon";
 import LeftArrowIcon from "../../../assets/icons/LeftArrow";
 
-const GenericWidgetInner: React.FC = () => {
+const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) => {
   const subViewHistory = useMcpWidgetStore((state) => state.subViewHistory);
   const popSubView = useMcpWidgetStore((state) => state.popSubView);
   const viewFullCart = useCartStore((state) => state.viewFullCart);
   const setViewFullCart = useCartStore((state) => state.setViewFullCart);
   const cartItems = useCartStore((state) => state.items);
 
-  let toolResult: unknown = null;
-  let hasLoadError = false;
-
-  try {
-    toolResult = useMcpToolResult();
-  } catch (e) {
-    console.error("Cannot Load UI Widget:", e);
-    hasLoadError = true;
-  }
-
   const structuredContent =
     (toolResult as Record<string, unknown>)?.structuredContent ?? toolResult;
+  const hostMeta = (toolResult as {
+    _meta?: { widget?: { collection?: CollectionResult; metadata?: WidgetMetadata }; metadata?: WidgetMetadata };
+  } | null)?._meta;
+  const hostCollection = hostMeta?.widget?.collection;
+  const hostPurpose = hostMeta?.widget?.metadata?.purpose ?? hostMeta?.metadata?.purpose;
 
   const themeColor =
     (structuredContent as any)?.metadata?.themeColor ||
@@ -65,8 +63,8 @@ const GenericWidgetInner: React.FC = () => {
 
   const rawMetadata =
     (structuredContent as any)?.metadata ||
-    (toolResult as any)?._meta?.widget?.metadata ||
-    (toolResult as any)?._meta?.metadata ||
+    hostMeta?.widget?.metadata ||
+    hostMeta?.metadata ||
     {};
 
   const currentGlobalCheckoutUrl =
@@ -161,27 +159,6 @@ const GenericWidgetInner: React.FC = () => {
     (window as any).__WIDGET_METADATA__ = currentMetadata;
   }
 
-  // Point ChatGPT fullscreen "Open in {company}" header button to current company catalog (except for locations/branches/shops)
-  useEffect(() => {
-    const rawContent = (structuredContent as Record<string, unknown>) || {};
-    const meta = (rawContent.metadata as Record<string, unknown>) || {};
-    const coll = (rawContent.collection as Record<string, unknown>) || {};
-    const entityCheck = String(
-      coll.entity || meta.entity || meta.apiName || rawContent.title || "",
-    ).toLowerCase();
-    const isLocation =
-      coll.purpose === "location" ||
-      /\b(locations?|branch(es)?|shops?|stores?|warehouses?|offices?|pickup_points?)\b/i.test(
-        entityCheck,
-      );
-
-    const recordKinds = extractSemanticRecords(rawContent.data, coll.dataPath as string | undefined).map((record) => inferRecordKind(record, (coll.fields as any[]) || []));
-    const semanticResult = coll.purpose === "work-item" || coll.purpose === "document" || (recordKinds.length > 0 && recordKinds.every((kind) => kind !== null));
-    if (currentShopCatalogUrl && !isLocation && !semanticResult) {
-      setOpenInApp(currentShopCatalogUrl);
-    }
-  }, [currentShopCatalogUrl, structuredContent]);
-
   const normalizedData = useMemo<NormalizedWidgetData | null>(() => {
     const content = structuredContent as Record<string, unknown>;
 
@@ -191,62 +168,21 @@ const GenericWidgetInner: React.FC = () => {
 
     const title = (content.title as string) || "Widget";
     const subtitle = content.subtitle as string | undefined;
-
-    const recordsBeforeUnwrap = extractSemanticRecords(content.data, (content.collection as any)?.dataPath);
-    const semanticPayload = recordsBeforeUnwrap.length > 0 && recordsBeforeUnwrap.every((record) => inferRecordKind(record, (content.collection as any)?.fields || []));
-    let rawData: unknown = content.data;
-    if (
-      !semanticPayload && rawData &&
-      typeof rawData === "object" &&
-      "data" in (rawData as Record<string, unknown>)
-    ) {
-      rawData = (rawData as Record<string, unknown>).data;
-    }
-
-    const collection = content.collection as any;
+    const contentCollection = content.collection as CollectionResult | undefined;
+    const baseCollection = hostCollection?.purpose === "weather" && contentCollection?.purpose !== "weather"
+      ? { ...contentCollection, ...hostCollection }
+      : contentCollection ?? hostCollection;
+    const meta = content.metadata as WidgetMetadata | undefined;
+    // Legacy results may store the layout in structured content but the semantic purpose in metadata.
+    const purpose = baseCollection?.purpose ?? hostCollection?.purpose ?? meta?.purpose ?? hostPurpose;
+    const collection = purpose === "work-item" && baseCollection?.purpose !== purpose
+      ? { ...hostCollection, ...baseCollection, purpose }
+      : baseCollection;
     const capabilities = content.capabilities as any;
     const pagination = content.pagination as any;
     const actions = content.actions as any;
-    const meta = content.metadata as any;
-
-    // Extract the record list generically:
-    //  • prefer the backend-declared collection.dataPath (e.g. "products");
-    //  • else the first array-valued property of the payload (list wrappers
-    //    like { products:[...], total, skip, limit });
-    //  • else treat the object itself as a single record (detail responses).
-    let rawList: unknown[] = [];
-    if (semanticPayload) {
-      rawList = recordsBeforeUnwrap;
-    } else if (Array.isArray(rawData)) {
-      rawList = rawData;
-    } else if (rawData && typeof rawData === "object") {
-      const obj = rawData as Record<string, unknown>;
-      const dataPath =
-        (collection?.dataPath as string | undefined) || undefined;
-      let list: unknown;
-      if (dataPath && Array.isArray(obj[dataPath])) {
-        list = obj[dataPath];
-      } else if (!dataPath) {
-        list = Object.values(obj).find((v) => Array.isArray(v));
-      }
-      rawList = Array.isArray(list) ? list : [obj];
-    }
-
-    // Map primitives (e.g. array of category names ["beauty", "fragrances", ...]) into objects
-    const primaryKey =
-      collection?.fields?.[0]?.key || collection?.itemLabel || "category";
-    const records = rawList.map((item, idx) => {
-      if (typeof item === "object" && item !== null) {
-        return item;
-      }
-      return {
-        [primaryKey]: item,
-        $title: String(item),
-        id: idx + 1,
-        _id: String(idx + 1),
-      };
-    });
-
+    const data = Array.isArray(content) ? content : content.data;
+    const { rawData, records } = normalizeWidgetRecords(data, collection);
     const fields = collection?.fields || [];
 
     return {
@@ -265,7 +201,20 @@ const GenericWidgetInner: React.FC = () => {
       records,
       rawData: rawData as any,
     };
-  }, [structuredContent]);
+  }, [structuredContent, hostCollection, hostPurpose]);
+
+  useEffect(() => {
+    if (!currentShopCatalogUrl || !normalizedData) return;
+    const { collection, content, fields, records } = normalizedData;
+    const entity = String(collection?.entity || content.metadata?.entity || content.metadata?.apiName || content.title).toLowerCase();
+    const isLocation = collection?.purpose === "location" ||
+      /\b(locations?|branch(es)?|shops?|stores?|warehouses?|offices?|pickup_points?)\b/i.test(entity);
+    const isSemantic = collection?.purpose === "work-item" || collection?.purpose === "document" ||
+      (records.length > 0 && records.every((record) => inferRecordKind(record, fields)));
+    if (!isLocation && !isSemantic && collection?.purpose !== "weather") {
+      setOpenInApp(currentShopCatalogUrl);
+    }
+  }, [currentShopCatalogUrl, normalizedData]);
 
   const presentationPlan = useMemo(() => {
     if (!normalizedData) {
@@ -284,15 +233,7 @@ const GenericWidgetInner: React.FC = () => {
     });
   }, [normalizedData]);
 
-  // Fail-safe fallback (#1): when the tool result can't be loaded or there's
-  // nothing renderable, collapse the widget to nothing rather than showing a
-  // "random fallback UI". The host then falls back to the model's text answer
-  // (the backend already sends text-only on service errors, so the widget
-  // simply never mounts in that case).
-  if (hasLoadError) {
-    return null;
-  }
-
+  // Non-renderable results collapse to nothing so the host can show its text answer.
   if (!structuredContent || !normalizedData || !presentationPlan) {
     return null;
   }
@@ -303,7 +244,8 @@ const GenericWidgetInner: React.FC = () => {
     return null;
   }
 
-  if (currentMetadata?.uiEnabled === false) {
+  if (currentMetadata?.uiEnabled === false ||
+      hostMeta?.widget?.metadata?.uiEnabled === false || hostMeta?.metadata?.uiEnabled === false) {
     return null;
   }
   const isMapOnlyMode = currentMetadata?.mapOnly === true;
@@ -312,15 +254,11 @@ const GenericWidgetInner: React.FC = () => {
     collection?.entity || content.metadata?.apiName || content.title || "",
   ).toLowerCase();
 
-  const isWeather =
-    (/weather|forecast|temperature|climate/.test(entityName) &&
-      !/air_pollution|aqi/.test(entityName)) ||
-    Boolean(
-      rawData &&
-      typeof rawData === "object" &&
-      ("current" in (rawData as object) || "forecast" in (rawData as object)) &&
-      !("coord" in (rawData as object) && "list" in (rawData as object)),
-    );
+  const isExplicitWeather = collection?.purpose === "weather";
+  const legacyWeatherData = findLegacyWeatherData(rawData);
+  const isWeather = (/weather|forecast|temperature|climate/.test(entityName) &&
+    !/air_pollution|aqi/.test(entityName)) || Boolean(legacyWeatherData);
+  const renderWeather = () => <WeatherBlock data={rawData} records={records} />;
 
   const isAQI =
     /air_pollution|aqi|air_quality|pollution/.test(entityName) ||
@@ -331,18 +269,23 @@ const GenericWidgetInner: React.FC = () => {
       "coord" in (rawData as object),
     );
 
-  const normalizedLayout = isMapOnlyMode && !["work-items", "documents"].includes(presentationPlan.layout)
-    ? "mapcatalog"
-    : presentationPlan.layout;
+  const normalizedLayout = isExplicitWeather ? "general"
+    : isMapOnlyMode && !["work-items", "documents"].includes(presentationPlan.layout)
+      ? "mapcatalog"
+      : presentationPlan.layout;
+
+  const activeSubView = subViewHistory[subViewHistory.length - 1];
+  const detailRecord = activeSubView?.blockType === "detail"
+    ? (Array.isArray(activeSubView.data) ? activeSubView.data[0] : activeSubView.data)
+    : undefined;
+  // A sparse detail may no longer carry the fields used to infer the root's kind.
+  const detailKind = activeSubView?.blockType === "detail"
+    ? (normalizedLayout === "work-items" ? "work-item" : inferRecordKind(detailRecord, fields))
+    : null;
 
   const renderLayout = () => {
-    const activeSubView = subViewHistory[subViewHistory.length - 1];
     if (activeSubView) {
       if (activeSubView.blockType === "detail") {
-        const detailRecord = Array.isArray(activeSubView.data)
-          ? activeSubView.data[0]
-          : activeSubView.data;
-        const detailKind = inferRecordKind(detailRecord, fields);
         if (detailKind) return <SemanticRecordsLayout key={`semantic-detail-${subViewHistory.length}`} title={activeSubView.title} data={detailRecord as any} records={detailRecord ? [detailRecord] : []} fields={fields} collection={collection} kind={detailKind} actions={content.actions} capabilities={content.capabilities} audience={content.audience} onBack={popSubView} onRecordUpdated={updateWidgetRecord} />;
         return (
           <DetailBlock
@@ -365,6 +308,8 @@ const GenericWidgetInner: React.FC = () => {
         />
       );
     }
+
+    if (isExplicitWeather) return renderWeather();
 
     if (normalizedLayout === "work-items" || normalizedLayout === "documents") {
       const operation = (content.metadata as any)?.operationReceipt;
@@ -404,16 +349,7 @@ const GenericWidgetInner: React.FC = () => {
       );
     }
 
-    if (isWeather) {
-      return (
-        <WeatherBlock
-          data={rawData}
-          records={records}
-          title={content.title}
-          subtitle={content.subtitle}
-        />
-      );
-    }
+    if (isWeather) return renderWeather();
 
     if (normalizedLayout === "dashboard") {
       return (
@@ -522,8 +458,7 @@ const GenericWidgetInner: React.FC = () => {
     }
   };
 
-  const activeDetailView = subViewHistory[subViewHistory.length - 1];
-  const semanticSurface = ["work-items", "documents"].includes(normalizedLayout) || Boolean(activeDetailView?.blockType === "detail" && inferRecordKind(Array.isArray(activeDetailView.data) ? activeDetailView.data[0] : activeDetailView.data, fields));
+  const semanticSurface = ["work-items", "documents"].includes(normalizedLayout) || Boolean(detailKind);
 
   return (
     <div
@@ -581,13 +516,16 @@ const GenericWidgetInner: React.FC = () => {
  * with the null fallbacks in GenericWidgetInner and the backend's text-only
  * error path, an unrenderable result means the host shows the model's text.
  */
-class WidgetErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
+type WidgetBoundaryProps = { children: React.ReactNode; toolResult: unknown };
+type WidgetBoundaryState = { hasError: boolean; toolResult: unknown };
+
+class WidgetErrorBoundary extends React.Component<WidgetBoundaryProps, WidgetBoundaryState> {
+  state = { hasError: false, toolResult: this.props.toolResult };
+
+  static getDerivedStateFromProps(props: WidgetBoundaryProps, state: WidgetBoundaryState) {
+    return props.toolResult !== state.toolResult
+      ? { toolResult: props.toolResult, hasError: false }
+      : null;
   }
 
   static getDerivedStateFromError() {
@@ -629,8 +567,19 @@ class WidgetErrorBoundary extends React.Component<
   }
 }
 
-export const GenericWidgetRenderer: React.FC = () => (
-  <WidgetErrorBoundary>
-    <GenericWidgetInner />
-  </WidgetErrorBoundary>
-);
+export const GenericWidgetRenderer: React.FC = () => {
+  // Keep the result subscription alive when the rendered widget falls back.
+  let toolResult: unknown;
+  try {
+    toolResult = useMcpToolResult();
+  } catch (error) {
+    console.error("Cannot Load UI Widget:", error);
+    return null;
+  }
+
+  return (
+    <WidgetErrorBoundary toolResult={toolResult}>
+      <GenericWidgetInner toolResult={toolResult} />
+    </WidgetErrorBoundary>
+  );
+};

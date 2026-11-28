@@ -5,8 +5,10 @@ import type { ApiBodyMode } from "../../types/apiBody.types";
 export interface ApiEditorProps {
   api?: SavedApi;
   initialDescription?: string;
+  initialSection?: "sample";
   onClose: () => void;
-  onSave: (changes: Record<string, unknown>) => void;
+  onSave: (changes: Record<string, unknown>, openTest?: boolean) => void;
+  onAnalyzeSample?: (sampleJson: string) => void;
   saving: boolean;
   error: string;
 }

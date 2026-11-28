@@ -1,6 +1,5 @@
 import type { SemanticRecordsProps } from "../../../interfaces/mcp/semanticRecordsLayout.interface";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { TableLayout } from "./TableLayout";
 import { SemanticRecordTable } from "./SemanticRecordTable";
 import { WorkItemEditor } from "./WorkItemEditor";
 import { DocumentBody } from "./DocumentBody";
@@ -25,8 +24,7 @@ const dateLabel = (value: string | null) => {
   return Number.isFinite(date.getTime()) ? date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : value;
 };
 
-export function SemanticRecordsLayout({ title, subtitle, records, fields, kind, receipt, data, onBack, onRecordUpdated, onOpenDocument, ...layoutProps }: SemanticRecordsProps) {
-  const [expanded, setExpanded] = useState<string | null>(null);
+export function SemanticRecordsLayout({ records, fields, kind, receipt, data, onBack, onRecordUpdated, onOpenDocument, ...layoutProps }: SemanticRecordsProps) {
   const [documentSelection, setDocumentSelection] = useState<{ source: unknown; record: unknown; fromTable: boolean } | null>(null);
   const [documentLoading, setDocumentLoading] = useState(false);
   const [documentError, setDocumentError] = useState("");
@@ -35,7 +33,9 @@ export function SemanticRecordsLayout({ title, subtitle, records, fields, kind, 
   latestRecords.current = records;
   useEffect(() => () => { loadVersion.current++; }, []);
   const [editing, setEditing] = useState<{ key: string; record: unknown } | null>(null);
-  const [tableView, setTableView] = useState(false);
+  const [documentTableView, setDocumentTableView] = useState(false);
+  // A retained document preference must not switch a work-item result to a table.
+  const showingTable = kind === "document" && documentTableView;
   const openButton = useRef<HTMLElement | null>(null);
   const [editorBusy, setEditorBusy] = useState(false);
   const [notice, setNotice] = useState<{ key: string; message: string; confirmed: boolean } | null>(null);
@@ -55,14 +55,13 @@ export function SemanticRecordsLayout({ title, subtitle, records, fields, kind, 
     : operation.outcome === "failed" ? "Request not completed"
     : null;
   const openRecord = async (index: number) => {
-    if (index < 0 || index >= entries.length) return;
-    if (kind !== "document") { setTableView(false); setExpanded(`${entries[index].item.identifier || "record"}:${entries[index].sourceIndex}`); return; }
+    if (kind !== "document" || index < 0 || index >= entries.length) return;
     if (onOpenDocument) { onOpenDocument(entries[index].record); return; }
     openButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const entry = entries[index];
     const version = ++loadVersion.current;
-    setDocumentSelection({ source: entry.record, record: entry.record, fromTable: tableView });
-    setTableView(false); setDocumentError("");
+    setDocumentSelection({ source: entry.record, record: entry.record, fromTable: showingTable });
+    setDocumentTableView(false); setDocumentError("");
     const detail = layoutProps.actions?.find((action) => action.enabled !== false && action.tool && /^(view|view_details|detail|read|get_item)$/i.test(action.id));
     if (!detail || !canCallMcpTools()) return;
     const contract = layoutProps.actions?.find((action) => action.documentEdit?.refresh?.tool === detail.tool)?.documentEdit;
@@ -83,10 +82,10 @@ export function SemanticRecordsLayout({ title, subtitle, records, fields, kind, 
     finally { if (version === loadVersion.current) setDocumentLoading(false); }
   };
   const Icon = kind === "document" ? FileArchiveIcon : ListIcon;
-  const tableAvailable = (layoutProps.actions?.length || 0) > 0 || items.length > 1 || Boolean(layoutProps.pagination?.totalPages);
+  const tableAvailable = kind === "document" && ((layoutProps.actions?.length || 0) > 0 || items.length > 1 || Boolean(layoutProps.pagination?.totalPages));
 
   const visibleEntries = kind === "document" && activeDocumentSelection ? entries.filter((entry) => entry.record === activeDocumentSelection.source).map((entry) => ({ ...entry, record: activeDocumentSelection.record, item: projectSemanticRecord(activeDocumentSelection.record, fields, "document") || entry.item })) : entries;
-  const documentBack = kind === "document" && activeDocumentSelection ? () => { loadVersion.current++; setDocumentLoading(false); setDocumentError(""); setTableView(activeDocumentSelection.fromTable); setDocumentSelection(null); setEditing(null); window.requestAnimationFrame(() => openButton.current?.focus()); } : onBack;
+  const documentBack = kind === "document" && activeDocumentSelection ? () => { loadVersion.current++; setDocumentLoading(false); setDocumentError(""); setDocumentTableView(activeDocumentSelection.fromTable); setDocumentSelection(null); setEditing(null); window.requestAnimationFrame(() => openButton.current?.focus()); } : onBack;
 
   return <section className={styles.workspace} aria-label={kind === "document" ? "Documents" : "Work items"}>
     {documentBack && <div className={styles.toolbar}><button type="button" disabled={Boolean(currentEditing && editorBusy)} onClick={documentBack}><LeftArrowIcon size={15} />{kind === "document" ? "Back to documents" : "Back to records"}</button></div>}
@@ -96,10 +95,10 @@ export function SemanticRecordsLayout({ title, subtitle, records, fields, kind, 
       {operation.outcome === "confirmed" ? <CheckIcon size={18} /> : <Icon size={18} />}
       <div><h2>{outcomeTitle}</h2><p>{operation.message || (operation.outcome === "confirmed" ? "Confirmed by the tool response." : operation.outcome === "pending" ? "The tool accepted this request; completion is not confirmed." : "The tool reported an unsuccessful operation.")}</p></div>
     </div>}
-    {tableView && (kind !== "document" && fields.length > 0) ? <TableLayout {...layoutProps} collection={{ ...layoutProps.collection, purpose: kind }} title={title} subtitle={subtitle} data={data} records={records} fields={fields} onViewRecord={(record) => openRecord(entries.findIndex((entry) => entry.record === record))} /> : tableView ? <SemanticRecordTable items={items} onOpen={(index) => void openRecord(index)} editable={layoutProps.actions?.some((action) => Boolean(action.documentEdit))} /> : !items.length ? <p className={styles.empty}>No {kind === "document" ? "document" : "work-item"} details were returned.</p> : <div className={styles.list}>
+    {showingTable ? <SemanticRecordTable items={items} onOpen={(index) => void openRecord(index)} editable={layoutProps.actions?.some((action) => Boolean(action.documentEdit))} /> : !items.length ? <p className={styles.empty}>No {kind === "document" ? "document" : "work-item"} details were returned.</p> : <div className={styles.list}>
       {visibleEntries.map(({ item, record, sourceIndex }) => {
         const key = `${item.identifier || "record"}:${sourceIndex}`;
-        const isOpen = kind === "document" ? items.length === 1 || Boolean(activeDocumentSelection) : items.length === 1 || expanded === key;
+        const isOpen = items.length === 1 || (kind === "document" && Boolean(activeDocumentSelection));
         const editAction = canCallMcpTools() ? layoutProps.actions?.find((action) => kind === "document" ? canEditDocument(record, action, layoutProps.audience, fields) : getEditableWorkItemFields(record, action, layoutProps.audience, fields).length > 0) : undefined;
         const metadata = [
           { label: "Priority", value: item.priority, Icon: FlagIcon },
@@ -135,6 +134,6 @@ export function SemanticRecordsLayout({ title, subtitle, records, fields, kind, 
         </article>;
       })}
     </div>}
-    {tableAvailable && <div className={styles.viewControls}><button className={styles.viewButton} type="button" disabled={Boolean(currentEditing && editorBusy)} onClick={() => { setEditing(null); setEditorBusy(false); setDocumentSelection(null); setTableView((value) => !value); }} aria-pressed={tableView}><TableIcon size={16} />{tableView ? "Record view" : "Table view"}</button></div>}
+    {tableAvailable && <div className={styles.viewControls}><button className={styles.viewButton} type="button" disabled={Boolean(currentEditing && editorBusy)} onClick={() => { setEditing(null); setEditorBusy(false); setDocumentSelection(null); setDocumentTableView((value) => !value); }} aria-pressed={showingTable}><TableIcon size={16} />{showingTable ? "Record view" : "Table view"}</button></div>}
   </section>;
 }

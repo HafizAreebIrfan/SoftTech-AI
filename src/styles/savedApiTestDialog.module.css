@@ -1,0 +1,11 @@
+.target { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
+.arguments { gap: .65rem; }
+.names { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; }
+.name { flex-wrap: wrap; min-width: 0; }
+.confirmation { display: flex; align-items: flex-start; gap: .65rem; cursor: pointer; }
+.confirmation input { flex: none; margin: .2rem 0 0; accent-color: var(--app-accent); }
+.confirmation input:focus-visible { outline: 2px solid var(--app-card-active-border); outline-offset: 3px; }
+.confirmation strong { display: block; color: var(--app-text-primary); }
+.receipt { display: grid; gap: .3rem; }
+.receipt > p { margin: 0; }
+.metrics { display: flex; flex-wrap: wrap; gap: .4rem .9rem; }

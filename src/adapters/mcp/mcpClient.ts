@@ -22,16 +22,20 @@ export interface McpExecutionResult {
   answer: string;
   answerSource: "ai" | "fallback";
   error?: string;
+  httpStatus?: number;
+  requestStatus?: number;
 }
 
-export interface McpToolCallParams {
+export type McpToolCallParams = {
   companyId?: string;
   toolName: string;
   prompt: string;
   args?: Record<string, unknown>;
   files?: ReadonlyMap<string, File>;
-  expectedUpdatedAt?: string;
-}
+} & (
+  | { mode?: undefined; expectedApiId?: never; expectedUpdatedAt?: string }
+  | { mode: "api-test"; expectedApiId: string; expectedUpdatedAt: string }
+);
 
 const getBaseUrl = (): string => {
   return env.isDev ? env.apiBaseUrlLocal : env.apiBaseUrl;
@@ -78,7 +82,8 @@ export const runLiveMcpSimulation = async (
   params: McpToolCallParams,
 ): Promise<McpExecutionResult> => {
   const startTime = Date.now();
-  const toolArguments = params.files === undefined ? buildToolArguments(params.prompt, params.args) : params.args ?? {};
+  const apiTest = params.mode === "api-test";
+  const toolArguments = apiTest || params.files !== undefined ? params.args ?? {} : buildToolArguments(params.prompt, params.args);
 
   const companyId = (params.companyId || "").trim();
 
@@ -100,8 +105,9 @@ export const runLiveMcpSimulation = async (
 
   try {
     const control = {
-      toolName: params.toolName, prompt: params.prompt, args: toolArguments,
+      toolName: params.toolName, prompt: apiTest ? "" : params.prompt, args: toolArguments,
       ...(params.expectedUpdatedAt !== undefined && { expectedUpdatedAt: params.expectedUpdatedAt }),
+      ...(apiTest && { mode: params.mode, expectedApiId: params.expectedApiId }),
     };
     let payload: FormData | typeof control = control;
     if (params.files !== undefined) {
@@ -113,7 +119,7 @@ export const runLiveMcpSimulation = async (
       }
       payload = form;
     }
-    const res = await post(`${simulationUrl(companyId)}/simulate`, payload, {
+    const res = await post(`${simulationUrl(companyId)}/${apiTest ? "test" : "simulate"}`, payload, {
       silent: true, skipRedirect: true, noReplay: true,
       ...(params.files !== undefined && { headers: { "X-SoftTech-Upload": "1" } }),
     });
@@ -121,7 +127,7 @@ export const runLiveMcpSimulation = async (
     const data = res?.data;
     if (typeof res?.success !== "boolean" || typeof data?.success !== "boolean" || data.success !== res.success ||
         typeof data.answer !== "string" || !data.answer.trim() || data.toolName !== params.toolName.trim() ||
-        !["ai", "fallback"].includes(data.answerSource) || (params.files !== undefined && data.answerSource !== "fallback")) {
+        !["ai", "fallback"].includes(data.answerSource) || ((apiTest || params.files !== undefined) && data.answerSource !== "fallback")) {
       return emptyResult("The simulation outcome was not confirmed. Check the destination before sending it again.");
     }
     const error = typeof data.error === "string" ? data.error : "The simulation did not complete successfully.";
@@ -132,6 +138,7 @@ export const runLiveMcpSimulation = async (
       recordCount: Number.isSafeInteger(data.recordCount) ? Math.max(0, data.recordCount) : 0,
       answer: data.answer,
       answerSource: data.answerSource,
+      ...(apiTest && Number.isInteger(data.httpStatus) && data.httpStatus >= 100 && data.httpStatus <= 599 && { httpStatus: data.httpStatus }),
       ...(data.success ? {} : { error }),
     };
   } catch (cause) {
@@ -144,6 +151,6 @@ export const runLiveMcpSimulation = async (
       : status === 400 || status === 415 || status === 422 ? "The simulation request was rejected. Check the registered fields and choose the files again."
       : status === 429 ? "The simulation rate limit was reached. Wait before starting another run."
       : "The simulation outcome was not confirmed. Check the destination before sending it again.";
-    return { ...emptyResult(message), latencyMs: Date.now() - startTime };
+    return { ...emptyResult(message), latencyMs: Date.now() - startTime, ...(apiTest && status > 0 && { requestStatus: status }) };
   }
 };

@@ -71,6 +71,7 @@ export type CollectionPurpose =
   | "action"
   | "analytics"
   | "location"
+  | "weather"
   | "work-item"
   | "document";
 

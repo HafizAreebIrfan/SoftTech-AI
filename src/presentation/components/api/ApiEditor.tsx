@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { SaveIcon as Save } from "../../../assets/icons";
+import { useId, useMemo, useRef, useState } from "react";
+import { FileJsonIcon, SaveIcon as Save } from "../../../assets/icons";
+import { MAX_SAMPLE_RESPONSE_SIZE, readSampleResponse, serializeSampleResponse } from "../../../domain/company/apiManagementEditor";
 import type { ApiEditorProps } from "../../../interfaces/common/apiEditor.interface";
 import type { ApiBodyMode } from "../../../types/apiBody.types";
 import { parseApiFields, type ApiFieldRow } from "../../../utils/mcp/apiFieldRows";
@@ -24,7 +25,7 @@ const rowsOf = (value: unknown, dynamic: boolean) => {
   catch { return { rows: [], error: "One saved field group could not be parsed. It will be retained unless you explicitly edit that group." }; }
 };
 
-export function ApiEditor({ api, initialDescription, onClose, onSave, saving, error }: ApiEditorProps) {
+export function ApiEditor({ api, initialDescription, initialSection, onClose, onSave, onAnalyzeSample, saving, error }: ApiEditorProps) {
   const original = useMemo(() => ({ name: String(api?.name || ""), endpoint: `${api?.baseUrl || ""}${api?.endpoint || ""}`, method: String(api?.method || "GET"), auth: normalizeAuth(api?.authType), authHeader: String(api?.authHeader || "x-api-key"), clientId: String(api?.oauth?.clientId || ""), tokenUrl: String(api?.oauth?.tokenUrl || ""), authorizationUrl: String(api?.oauth?.authorizationUrl || ""), scopes: (api?.oauth?.scopes || []).join(" "), description: String(api?.mcpDescription || ""), partialUpdates: (api?.uiConfig?.inlineEdit as { partialUpdates?: boolean } | undefined)?.partialUpdates === true, admin: api?.audience === "admin", checkout: typeof api?.isCheckout === "boolean" ? api.isCheckout : api?.isCheckoutApi === true, realtime: api?.isRealtimeApi === true, checkoutUrl: String(api?.webCheckoutUrl || ""), mobileLink: String(api?.mobileDeepLinkUrl || api?.mobileDeepLink || ""), streamUrl: String(api?.streamUrl || "") }), [api]);
   const [form, setForm] = useState(() => ({ ...original, description: initialDescription ?? original.description }));
   const initialFields = useMemo(() => ({ params: rowsOf(api?.params, true), headers: rowsOf(api?.headers, false), body: rowsOf(api?.body, true) }), [api]);
@@ -35,15 +36,60 @@ export function ApiEditor({ api, initialDescription, onClose, onSave, saving, er
   const [basicUsername, setBasicUsername] = useState("");
   const [clearCredentials, setClearCredentials] = useState(false);
   const [localError, setLocalError] = useState("");
-  const [tab, setTab] = useState(initialDescription === undefined ? "request" : "description");
+  const [tab, setTab] = useState(initialSection ?? (initialDescription === undefined ? "request" : "description"));
   const [discard, setDiscard] = useState(false);
   const initialBodyMode = api?.bodyMode || "json";
   const [bodyMode, setBodyMode] = useState<ApiBodyMode>(initialBodyMode);
-  const changed = !api || bodyMode !== initialBodyMode || JSON.stringify(form) !== JSON.stringify(original) || dirtyFields.length > 0 || secret !== "" || basicUsername !== "" || clearCredentials;
-  const close = () => { if (saving) return; if (changed) setDiscard(true); else onClose(); };
+  const originalSample = useMemo(() => readSampleResponse(api), [api]);
+  const [sample, setSample] = useState(originalSample);
+  const [sampleError, setSampleError] = useState("");
+  const sampleHelpId = useId();
+  const sampleLoad = useRef(0);
+  const [readingSample, setReadingSample] = useState(false);
+  const requestChanged = !api || bodyMode !== initialBodyMode || JSON.stringify(form) !== JSON.stringify(original) || dirtyFields.length > 0 || secret !== "" || basicUsername !== "" || clearCredentials;
+  const sampleChanged = sample !== originalSample;
+  const pendingFields = Object.values(pendingJson).some(Boolean);
+  const changed = requestChanged || sampleChanged || pendingFields;
+  const close = () => { if (saving) return; if (changed || readingSample) setDiscard(true); else onClose(); };
   const edit = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
-  const save = () => {
+  const editSample = (value: string) => {
+    sampleLoad.current++;
+    setReadingSample(false);
+    setSample(value);
+    setSampleError("");
+  };
+  const loadSample = async (file: File) => {
+    const request = ++sampleLoad.current;
+    setSampleError("");
+    setReadingSample(false);
+    if (file.size > MAX_SAMPLE_RESPONSE_SIZE) { setSampleError("Sample JSON must be 250 KB or smaller."); return; }
+    setReadingSample(true);
+    try {
+      const text = await file.text();
+      serializeSampleResponse(text);
+      if (sampleLoad.current === request) setSample(text);
+    } catch (cause) {
+      if (sampleLoad.current === request) setSampleError(cause instanceof Error ? cause.message : "Could not read the sample file.");
+    } finally {
+      if (sampleLoad.current === request) setReadingSample(false);
+    }
+  };
+  const sampleJson = () => {
+    try { return serializeSampleResponse(sample); }
+    catch (cause) {
+      setSampleError(cause instanceof Error ? cause.message : "Enter valid sample JSON.");
+      setTab("sample");
+    }
+  };
+  const save = (openTest = false) => {
     setLocalError("");
+    if (saving || readingSample) return;
+    if (pendingFields) { setLocalError("Apply the open JSON editor before saving."); setTab("request"); return; }
+    const changes: Record<string, unknown> = {};
+    const sampleValue = sampleChanged && sample.trim() ? sampleJson() : undefined;
+    if (sampleChanged && sample.trim() && sampleValue === undefined) return;
+    if (sampleChanged && (api || sampleValue !== undefined)) changes.sampleResponse = sampleValue ?? null;
+    if (api && !requestChanged) { onSave(changes, openTest); return; }
     if (!form.name.trim()) { setLocalError("Enter an API name."); return; }
     let endpoint: URL;
     try { endpoint = new URL(form.endpoint); if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.hash) throw new Error(); }
@@ -53,9 +99,7 @@ export function ApiEditor({ api, initialDescription, onClose, onSave, saving, er
         if (endpoint.origin !== new URL(original.endpoint).origin) { setLocalError("Remove the stored credentials explicitly before changing the API host, then supply credentials for the new host."); return; }
       } catch { setLocalError("Remove the stored credentials explicitly before replacing an invalid saved API URL."); return; }
     }
-    if (Object.values(pendingJson).some(Boolean)) { setLocalError("Apply the open JSON editor before saving."); return; }
     if (bodyMode === "multipart" && !["POST", "PUT", "PATCH"].includes(form.method)) { setLocalError("Form data requires POST, PUT or PATCH."); return; }
-    const changes: Record<string, unknown> = {};
     if (bodyMode !== initialBodyMode || !api && bodyMode === "multipart") changes.bodyMode = bodyMode;
     if (!api || form.name !== original.name) changes.name = form.name;
     if (!api || form.method !== original.method) changes.method = form.method;
@@ -83,10 +127,19 @@ export function ApiEditor({ api, initialDescription, onClose, onSave, saving, er
       try { changes.headers = [...fields.headers.filter((row) => !/^authorization$/i.test(row.key)), { key: "Authorization", value: `Basic ${btoa(`${basicUsername}:${secret}`)}`, isDynamic: false }]; }
       catch { setLocalError("Basic credentials contain unsupported characters."); return; }
     }
-    onSave(changes);
+    onSave(changes, openTest);
+  };
+  const analyzeSample = () => {
+    if (requestChanged || pendingFields || saving || readingSample) return;
+    const value = sampleJson();
+    if (value !== undefined) onAnalyzeSample?.(value);
   };
   const configured = api?.hasApiKey || api?.hasBearerToken || api?.hasOAuthSecret || api?.hasBasicCredentials || Boolean(api?.oauth?.hasOAuthSecret) || initialFields.headers.rows.some((row) => Boolean(row.hasApiKey || row.hasBearerToken || row.hasOAuthSecret));
-  return <WorkspaceDialog title={api ? `Edit ${api.name || "API"}` : "Add an API"} description="Changes stay in this editor until saved. Stored credentials are not returned to your browser." onClose={close} footer={<><button type="button" className={ui.button} disabled={saving} onClick={close}>Cancel</button><button type="button" className={ui.primary} onClick={save} disabled={saving || !changed}><Save size={15} />{saving ? "Saving…" : api ? "Save API" : "Add API"}</button></>}>
+  return <WorkspaceDialog title={api ? `Edit ${api.name || "API"}` : "Add an API"} description="Changes stay in this editor until saved. Stored credentials are not returned to your browser." onClose={close} footer={<>
+    <button type="button" className={ui.button} disabled={saving} onClick={close}>Cancel</button>
+    <button type="button" className={ui.button} disabled={saving || readingSample} onClick={() => save(true)}>{changed ? "Save & open test" : "Test API"}</button>
+    <button type="button" className={ui.primary} onClick={() => save()} disabled={saving || readingSample || !changed}><Save size={15} />{saving ? "Saving…" : api ? "Save API" : "Add API"}</button>
+  </>}>
     <div className={ui.form}>
       {discard && <div className={ui.notice}><p>Discard the unsaved changes in this editor?</p><div className={ui.actions}><button type="button" className={ui.danger} onClick={onClose}>Discard changes</button><button type="button" className={ui.button} onClick={() => setDiscard(false)}>Keep editing</button></div></div>}
       <label className={ui.field}><span className={ui.label}>API name</span><input autoFocus className={ui.input} value={form.name} onChange={(event) => edit("name", event.target.value)} placeholder="e.g. Search records" /></label>
@@ -98,7 +151,7 @@ export function ApiEditor({ api, initialDescription, onClose, onSave, saving, er
         {form.checkout && <div className={ui.gridTwo}><label className={ui.field}><span className={ui.label}>Web checkout URL</span><input className={ui.input} value={form.checkoutUrl} onChange={(event) => edit("checkoutUrl", event.target.value)} /></label><label className={ui.field}><span className={ui.label}>Mobile checkout deep link</span><input className={ui.input} value={form.mobileLink} onChange={(event) => edit("mobileLink", event.target.value)} /></label></div>}
         {form.realtime && <label className={ui.field}><span className={ui.label}>WebSocket / event-stream URL</span><input className={ui.input} value={form.streamUrl} onChange={(event) => edit("streamUrl", event.target.value)} placeholder="wss://api.example.com/updates" /></label>}
       </div>
-      <div className={styles.tabs} aria-label="API editor sections">{[["request", "Request"], ["auth", "Authentication"], ["description", "Tool description"]].map(([key, label]) => <button type="button" key={key} className={tab === key ? styles.tabActive : styles.tab} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
+      <div className={styles.tabs} aria-label="API editor sections">{[["request", "Request"], ["auth", "Authentication"], ["description", "Tool description"], ["sample", "Sample response"]].map(([key, label]) => <button type="button" key={key} className={tab === key ? styles.tabActive : styles.tab} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
       <div hidden={tab !== "request"} className={styles.fieldGroups}>
         {form.method === "PUT" && bodyMode !== "multipart" && <label className={styles.checkbox}><input type="checkbox" checked={form.partialUpdates} onChange={(event) => setForm((current) => ({ ...current, partialUpdates: event.target.checked }))} /><span>This PUT endpoint preserves omitted fields. Allow partial inline edits only when the upstream API documents this behavior.</span></label>}
         {(["params", "headers", "body"] as const).map((key) => <div key={key}>{initialFields[key].error && <p className={ui.notice}>{initialFields[key].error}</p>}<ApiFieldsEditor label={key === "params" ? "Parameters" : key === "headers" ? "Headers" : "Body"} rows={fields[key]} dynamic={key !== "headers"} bodyMode={key === "body" ? bodyMode : undefined} onBodyModeChange={key === "body" ? setBodyMode : undefined} onPendingChange={(pending) => setPendingJson((current) => ({ ...current, [key]: pending }))} onChange={(rows) => { setFields((current) => ({ ...current, [key]: rows })); setDirtyFields((current) => current.includes(key) ? current : [...current, key]); }} /></div>)}</div>
@@ -111,6 +164,29 @@ export function ApiEditor({ api, initialDescription, onClose, onSave, saving, er
         {configured && <label className={styles.checkbox}><input type="checkbox" checked={clearCredentials} onChange={(event) => setClearCredentials(event.target.checked)} /><span>Remove the stored API credentials when saving</span></label>}
       </div>
       <div hidden={tab !== "description"}><label className={ui.field}><span className={ui.label}>MCP tool description</span><textarea rows={6} className={ui.textarea} value={form.description} onChange={(event) => edit("description", event.target.value)} /><span className={ui.help}>Describe the operation, required inputs and side effects. The existing tool identifier is preserved.</span></label></div>
+      <div hidden={tab !== "sample"} className={styles.sampleFields}>
+        <label className={ui.field}>
+          <span className={ui.label}>Sample response JSON</span>
+          <textarea className={`${ui.textarea} ${ui.mono}`} rows={10} value={sample} disabled={saving} spellCheck={false}
+            aria-invalid={Boolean(sampleError)} aria-describedby={`${sampleHelpId}${sampleError ? ` ${sampleHelpId}-error` : ""}`}
+            onChange={(event) => editSample(event.target.value)} />
+        </label>
+        <p id={sampleHelpId} className={ui.help}>Paste or upload non-sensitive JSON. A sample describes the response shape; it is not a live test. Leave it empty to remove an existing sample.</p>
+        <label className={ui.field}>
+          <span className={ui.label}>Upload sample JSON</span>
+          <input className={ui.input} type="file" accept="application/json,.json" disabled={saving} onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void loadSample(file);
+          }} />
+        </label>
+        {readingSample && <p className={ui.help} role="status">Reading sample…</p>}
+        {sampleError && <p id={`${sampleHelpId}-error`} className={ui.error} role="alert">{sampleError}</p>}
+        {onAnalyzeSample && <div className={ui.actions}>
+          <button type="button" className={ui.button} disabled={saving || readingSample || requestChanged || pendingFields || !sample.trim()} onClick={analyzeSample}><FileJsonIcon size={15} />Analyze & save sample</button>
+          <p className={ui.help}>{requestChanged || pendingFields ? "Save request changes before analyzing this sample." : "Sends the sample to the configured schema analyzer; it does not call the API."}</p>
+        </div>}
+      </div>
       {(localError || error) && <p role="alert" className={ui.error}>{localError || error}</p>}
     </div>
   </WorkspaceDialog>;

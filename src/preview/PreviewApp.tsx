@@ -338,7 +338,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
       const index = PREVIEW_FIXTURES.findIndex((entry) => entry.kind === "tickets" && entry.ticketScenario === "list");
       if (index >= 0) setFixtureIndex(index);
       setAudience("admin");
-      setActiveTestHint("Ticket management uses synthetic data only. Click Edit beside a ticket for status, assignee and description. Use Table view for search, create and delete. Reset tickets restores the starting samples. Use the fixture selector for nested detail and empty results.");
+      setActiveTestHint("Ticket management uses synthetic data only. In Record view, click Edit beside a ticket for status, assignee and description. Reset tickets restores the starting samples. Use the fixture selector for nested detail and empty results.");
       addLog("Preset activated: Ticket management with local mock actions");
     } else if (presetId === "mobile_map") {
       setViewport("mobile");
@@ -565,7 +565,7 @@ export const PreviewApp: React.FC<PreviewAppProps> = ({
         </button>
       </div>
 
-      {fixture.kind === "tickets" && <p className={controls.ticketNotice} role="note">Ticket preview only: all records and tool responses are dummy data. Create, update and delete stay in memory; changing fixture, company or audience resets them. Use Admin and the inline Edit button for supported fields; use the table for create and delete.</p>}
+      {fixture.kind === "tickets" && <p className={controls.ticketNotice} role="note">Ticket preview only: all records and tool responses are dummy data. Use Admin and the inline Edit button for supported fields. Changes stay in memory; changing fixture, company or audience resets them.</p>}
 
       {/* Guided Test Hint Callout Banner */}
       {activeTestHint && (

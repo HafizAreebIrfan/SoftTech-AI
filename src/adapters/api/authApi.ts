@@ -88,13 +88,14 @@ export const analyzeSingleCompanyApi = async (
   apiIndex: number,
   sampleResponse?: string,
   apiId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<{
   success: boolean;
   message: string;
   data: { apiIndex: number; apiSchema: any; api: ApisInformation };
 }> => {
   const url = `${isDev}/api/companies/${companyId}/apis/${apiIndex}/analyze`;
-  return post(url, { sampleResponse, ...(apiId && { apiId }) }, { skipRedirect: true, silent: Boolean(apiId) });
+  return post(url, { sampleResponse, ...(apiId && { apiId }), ...(expectedUpdatedAt && { expectedUpdatedAt }) }, { skipRedirect: true, silent: Boolean(apiId) });
 };
 
 export const saveCompanyUiSelection = async (

@@ -22,6 +22,7 @@
 .apiMeta { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem 1.15rem; padding:.5rem 1.15rem 1rem; color:var(--app-text-secondary); font-size:.7rem; }
 .apiMeta > span:first-child { margin-right:auto; }
 .apiMeta > span { overflow-wrap:anywhere; }
+.rowActions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; padding:0 1.15rem 1rem; }
 .rotated { transform:rotate(180deg); }
 .expanded { display:grid; gap:1.25rem; padding:1.15rem; border-top:1px solid var(--app-card-border); background:var(--app-bg); border-radius:0 0 .6rem .6rem; }
 .displayControls { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
@@ -39,4 +40,4 @@
 .importList span:not(.method),.importList small { font-size:.75rem; color:var(--app-text-secondary); overflow-wrap:anywhere; }
 .importWarnings { margin:0; padding:.8rem 1rem .8rem 2rem; background:var(--app-warning-background); color:var(--app-warning-text); border:1px solid var(--app-warning-border); border-radius:.4rem; font-size:.8rem; line-height:1.7; }
 
-@media(max-width:600px) { .standalone { padding:1rem; } .apiTop { padding:1rem .8rem .5rem; flex-wrap:wrap; } .expand { flex-basis:calc(100% - 6rem); gap:.6rem; } .apiMeta { padding:.5rem .8rem 1rem; } .apiIdentity strong { font-size:.8rem; } .apiIdentity > span { font-size:.68rem; } .expanded { padding:1rem .8rem; } .displayControls > button { margin-left:0; } }
+@media(max-width:600px) { .standalone { padding:1rem; } .apiTop { padding:1rem .8rem .5rem; flex-wrap:wrap; } .expand { flex-basis:calc(100% - 6rem); gap:.6rem; } .apiMeta { padding:.5rem .8rem .75rem; } .rowActions { padding:0 .8rem .9rem; } .apiIdentity strong { font-size:.8rem; } .apiIdentity > span { font-size:.68rem; } .expanded { padding:1rem .8rem; } .displayControls > button { margin-left:0; } }

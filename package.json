@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.mjs\" \"test/*.test.mjs\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "dev": "vite",
     "build": "vite build && npm run build:widget",
