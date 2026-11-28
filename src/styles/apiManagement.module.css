@@ -22,7 +22,12 @@
 .apiMeta { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem 1.15rem; padding:.5rem 1.15rem 1rem; color:var(--app-text-secondary); font-size:.7rem; }
 .apiMeta > span:first-child { margin-right:auto; }
 .apiMeta > span { overflow-wrap:anywhere; }
-.rowActions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; padding:0 1.15rem 1rem; }
+.rowActions { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; padding:0 1.15rem 1rem; }
+.sampleResource { flex:1 1 16rem; min-width:0; display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; padding:.45rem .55rem .45rem .75rem; background:var(--app-bg-secondary); border:1px solid var(--app-card-border); border-radius:.5rem; }
+.sampleResource > svg { flex:none; color:var(--app-text-secondary); }
+.sampleResource > div { flex:1; min-width:0; display:grid; gap:.15rem; }
+.sampleResource strong { font-size:.8rem; font-weight:600; }
+.sampleResource span { font-size:.72rem; color:var(--app-text-secondary); }
 .rotated { transform:rotate(180deg); }
 .expanded { display:grid; gap:1.25rem; padding:1.15rem; border-top:1px solid var(--app-card-border); background:var(--app-bg); border-radius:0 0 .6rem .6rem; }
 .displayControls { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }

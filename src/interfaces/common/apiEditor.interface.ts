@@ -4,6 +4,7 @@ import type { ApiBodyMode } from "../../types/apiBody.types";
 
 export interface ApiEditorProps {
   api?: SavedApi;
+  companyName?: string;
   initialDescription?: string;
   initialSection?: "sample";
   onClose: () => void;

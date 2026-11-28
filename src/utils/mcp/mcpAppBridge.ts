@@ -82,17 +82,17 @@ export function getToolInput(): Record<string, any> | undefined {
 }
 
 export function openExternalUrl(href: string): void {
-  if (!href) return;
+  let url: URL;
+  try { url = new URL(href); } catch { return; }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return;
   const openai = getOpenAi();
   if (typeof openai?.openExternal === "function") {
-    void Promise.resolve(openai.openExternal({ href })).catch(console.warn);
+    void Promise.resolve(openai.openExternal({ href: url.href })).catch(console.warn);
     return;
   }
-  if (connectedApp) {
-    if (connectedApp.getHostCapabilities()?.openLinks) {
-      void connectedApp.openLink({ url: href }).catch(console.warn);
-    }
+  if (connectedApp?.getHostCapabilities()?.openLinks) {
+    void connectedApp.openLink({ url: url.href }).catch(console.warn);
     return;
   }
-  if (typeof window !== "undefined") window.open(href, "_blank", "noopener,noreferrer");
+  if (typeof window !== "undefined") window.open(url.href, "_blank", "noopener,noreferrer");
 }

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import styles from "../../../../styles/mapblock.module.css";
-import { extractFirstImageUrl } from "../../helper/RenderImage/getproxiedimageurl";
+import { extractRecordImages } from "../../helper/RenderImage/getproxiedimageurl";
+import { getWidgetCommerceMetadata } from "../../../../utils/checkout/widgetCommerce";
 import { renderImage } from "../../helper/RenderImage";
 import { extractRatingInfo } from "../../helper/geoHelper";
 import { parseNumericPrice } from "../../../../infrastructure/store/cartStore";
@@ -8,7 +9,6 @@ import {
   deriveSpecChips,
   deriveLocationText,
   deriveStatusBadge,
-  deriveCtaLabel,
   findFavouriteAction,
   findFavouriteField,
 } from "../../helper/cardMeta";
@@ -59,15 +59,6 @@ export const MapCardItem: React.FC<MapCardItemProps> = ({
   const statusBadge = deriveStatusBadge(record, fields);
   const locationText = deriveLocationText(record);
   const specChips = deriveSpecChips(record, fields);
-
-  const isLocation =
-    record.purpose === "location" ||
-    (Boolean(record.address || record.city) &&
-      /\b(branch|location|store|shop)\b/i.test(
-        String(record.name || record.title || ""),
-      ));
-
-  const ctaLabel = isLocation ? "View details" : deriveCtaLabel(actions).replace(/\s*→\s*$/, "");
 
   // Pricing & Discounts
   let basePrice: unknown =
@@ -157,13 +148,7 @@ export const MapCardItem: React.FC<MapCardItemProps> = ({
         ? `/ ${record.nights} nights`
         : "");
 
-  const imageUrl =
-    extractFirstImageUrl(record.$image) ||
-    extractFirstImageUrl(record.thumbnail) ||
-    extractFirstImageUrl(record.image) ||
-    extractFirstImageUrl(record.images) ||
-    extractFirstImageUrl(record.photo) ||
-    extractFirstImageUrl(record);
+  const imageUrl = extractRecordImages(record, [], getWidgetCommerceMetadata().mediaBaseUrl)[0];
 
   const handleFavourite = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -259,7 +244,7 @@ export const MapCardItem: React.FC<MapCardItemProps> = ({
             )}
             {period && <span className={styles.periodSuffix}>{period}</span>}
           </div>
-          <span className={styles.carCardCta}>{ctaLabel} <RightArrowIcon size={12} /></span>
+          <span className={styles.carCardCta}>View details <RightArrowIcon size={12} /></span>
         </div>
       </div>
     </div>

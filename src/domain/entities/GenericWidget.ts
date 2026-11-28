@@ -72,6 +72,7 @@ export type CollectionPurpose =
   | "analytics"
   | "location"
   | "weather"
+  | "air-quality"
   | "work-item"
   | "document";
 
@@ -127,6 +128,7 @@ export interface WidgetMetadata {
   companyName?: string;
   themeColor?: string;
   streamUrl?: string;
+  mediaBaseUrl?: string;
   /** Backend-injected: false when company disabled UI for this tool. */
   uiEnabled?: boolean;
   /** Backend-injected: data purpose signal from tool classification. */

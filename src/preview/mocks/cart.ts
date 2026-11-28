@@ -43,9 +43,11 @@ export const cartPayload: McpToolResultPayload = {
       entity: "products",
       dataPath: "products",
       layout: "catalog",
+      purpose: "product",
       itemLabel: "product",
       total: 2,
     },
+    metadata: { hasGlobalCheckout: true, globalCheckoutUrl: "https://shop.fixture.invalid/checkout?quantity={quantity}", previewOnly: true },
     capabilities: { canSearch: true, canFilter: true, canSort: true },
     actions: [
       { id: "add_to_cart", label: "Add to cart", tool: "add_to_cart", requiresItem: true },

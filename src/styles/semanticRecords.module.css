@@ -111,6 +111,45 @@
 .savedNotice { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; font-size: .8125rem; color: var(--app-text-secondary); line-height: 1.6; }
 .savedNotice[data-confirmed=true] > svg { color: var(--app-success-badge-text); }
 
+.ticketRecord { padding: 20px clamp(16px, 3vw, 30px); }
+.ticketRecord .titleGroup { gap: 6px; }
+.ticketRecord .identifier { padding: 3px 8px; border-radius: 4px; background: var(--app-bg-secondary); color: var(--app-text-primary); }
+.ticketRecord .titleGroup > h2 { font-size: 1.12rem; }
+.ticketRecord[data-detail=true] .titleGroup > h1 { font-size: clamp(1.35rem, 3vw, 1.8rem); line-height: 1.2; }
+.ticketRecord .metadata { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 14px; padding: 14px; margin-top: 16px; border-radius: 8px; background: var(--app-bg-secondary); }
+.ticketRecord .metadata > div { min-width: 0; }
+.ticketRecord .metadata dd { margin-top: 3px; font-weight: 500; }
+.ticketRecord .labelRow, .ticketRecord .recordFooter { margin-top: 14px; }
+.ticketRecord .recordFooter { padding-top: 10px; }
+.ticketStatus { display: inline-flex; align-items: center; gap: 5px; width: fit-content; max-width: 100%; min-width: 0; padding: 4px 8px; border: 1px solid var(--app-card-border); border-radius: 999px; color: var(--app-text-secondary); background: var(--app-bg-secondary); font-size: .7rem; line-height: 1.55; overflow-wrap: anywhere; }
+.ticketStatus svg { flex: none; }
+.ticketStatus[data-tone=done] { color: var(--app-success-badge-text); background: var(--app-success-badge-bg); border-color: var(--app-success-badge-border); }
+.ticketStatus[data-tone=blocked] { color: var(--app-error-badge-text); background: var(--app-error-badge-bg); border-color: var(--app-error-badge-border); }
+.ticketStatus[data-tone=pending] { color: var(--app-warning-text); background: var(--app-warning-background); border-color: var(--app-warning-border); }
+.ticketStatus[data-tone=active] { color: var(--app-text-primary); border-color: var(--app-card-active-border); }
+.ticketRelationships { display: grid; gap: 10px; margin-top: 14px; min-width: 0; }
+.parentTicket, .linkedTicketPanel { border: 1px solid var(--app-card-border); border-radius: 8px; }
+.parentTicket { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 8px 12px; }
+.parentTicket > span:first-child { color: var(--app-text-secondary); font-size: .7rem; }
+.relationText, .relationLink { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; color: var(--app-text-primary); font-size: .78rem; overflow-wrap: anywhere; }
+.relationLink { text-decoration: none; }
+.relationLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.relationKey { color: var(--app-text-secondary); font-size: .72rem; font-weight: 600; }
+.linkedTicketPanel > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 42px; padding: 8px 12px; cursor: pointer; color: var(--app-text-primary); font-family: var(--font-heading, "Jost", sans-serif); font-weight: 600; list-style: none; }
+.linkedTicketPanel > summary::-webkit-details-marker { display: none; }
+.linkedTicketPanel > summary::after { content: "+"; margin-inline-start: auto; color: var(--app-text-secondary); }
+.linkedTicketPanel[open] > summary::after { content: "−"; }
+.linkedTicketPanel > summary:focus-visible { outline: 2px solid var(--app-card-active-border); outline-offset: -3px; }
+.relationCount { padding: 1px 6px; border-radius: 4px; background: var(--app-bg-secondary); font-size: .72rem; }
+.linkedTicketList, .ticketBreakdown ul { list-style: none; margin: 0; padding: 0; }
+.linkedTicketList > li { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 6px 12px; padding: 8px 12px; border-top: 1px solid var(--app-card-border); }
+.linkedTicketFacts, .linkedTicketFacts > span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--app-text-secondary); font-size: .7rem; }
+.linkedTicketFacts:empty { display: none; }
+.ticketBreakdown { padding: 10px 12px; border-top: 1px solid var(--app-card-border); background: var(--app-bg-secondary); }
+.ticketBreakdown h3 { margin: 0 0 6px; font-family: var(--font-heading, "Jost", sans-serif); font-size: .9rem; }
+.ticketBreakdown ul { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.ticketBreakdown li { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; }
+
 @media(max-width:600px) {
   .receipt { padding: 16px; }
   .record { padding: 20px 16px; }

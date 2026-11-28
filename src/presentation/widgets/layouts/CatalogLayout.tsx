@@ -7,6 +7,7 @@ import { callMcpTool, applyReQueryResult, getToolInput } from "../../../utils/mc
 import { extractToolResult } from "../../../infrastructure/store/mcpWidgetStore";
 import styles from "../../../styles/cataloglayout.module.css";
 import { useRealtimeStream } from "../hooks/useRealtimeStream";
+import { allowsWidgetCommerce, getWidgetCommerceMetadata, hasConfiguredCheckout } from "../../../utils/checkout/widgetCommerce";
 import { capOn } from "../helper/AudienceHelper";
 import { extractCoordinates } from "../helper/geoHelper";
 import { MapCatalogLayout } from "./MapCatalogLayout";
@@ -92,7 +93,9 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
     },
   });
 
-  // Cart store integration
+  // A pending cart or an order tool alone does not enable checkout.
+  const isEcomCart = allowsWidgetCommerce(collection?.purpose, audience) &&
+    hasConfiguredCheckout(getWidgetCommerceMetadata());
   const openCart = useCartStore((state) => state.openCart);
   const totalCartCount = useCartStore((state) => state.getTotalCount());
 
@@ -658,6 +661,7 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
   const canSearch = capOn(capabilities, "search");
 
   const showToolbar =
+    isEcomCart ||
     localRecords.length > 1 ||
     availableCategories.length > 0 ||
     smartFacets.length > 0 ||
@@ -696,11 +700,6 @@ export const CatalogLayout: React.FC<WidgetLayoutProps> = ({
     ? rawItemLabel
     : `${rawItemLabel}s`;
   const searchPlaceholder = `Search ${itemLabelPlural.toLowerCase()}...`;
-
-  const isEcomCart = Boolean(
-    totalCartCount > 0 ||
-    actions?.some((a: any) => /cart|order/i.test(a?.id || a?.label || a?.tool || ""))
-  );
 
   if (viewMode === "map" && hasGeoSupport) {
     return (

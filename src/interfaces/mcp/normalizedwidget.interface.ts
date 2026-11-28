@@ -7,6 +7,7 @@ import {
   Pagination,
   WidgetAction,
   WidgetAudience,
+  WidgetMetadata,
 } from "../../domain/entities/GenericWidget";
 import { PresentationPlan } from "./widgetdecider.interface";
 
@@ -25,6 +26,7 @@ export interface WidgetLayoutProps {
   records: unknown[];
   fields: FieldSchema[];
   collection?: CollectionResult;
+  metadata?: WidgetMetadata;
   capabilities?: Capabilities;
   pagination?: Pagination;
   actions?: WidgetAction[];

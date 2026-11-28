@@ -41,6 +41,7 @@ const atPath = (value: unknown, path: string): unknown => {
 const companionKey = (key: string) => /^(names|schema|schemas|fieldnames|fieldlabels|fieldschema|fieldschemas|metadata|meta|operation|pagination)$/.test(keyOf(key));
 const displayKey = (key: string) => /^(renderedfields|displayfields|formattedfields)$/.test(keyOf(key));
 const businessKey = (key: string) => /^(fields|properties|attributes|record|data|result|response|payload)$/.test(keyOf(key));
+const relationshipKey = /^(parent|parentticket|parentissue|subtasks|childtickets|issuelinks|linkedtickets|linkedissues|linkedworkitems)$/;
 
 export function semanticValue(record: unknown, fields: SemanticField[], keys: string[], roles: string[] = [], includeEmpty = false): unknown {
   const hiddenPaths = fields.filter((field) => field.hidden).map((field) => field.path || field.key);
@@ -87,7 +88,7 @@ export function semanticValue(record: unknown, fields: SemanticField[], keys: st
           if (!allowedPath(path) || !dataPath(path) || hidden.has(keyOf(key)) || hidden.has(keyOf(path))) continue;
           const isDisplay = entry.display || displayKey(key);
           if (isDisplay === display && key.startsWith("$") === wanted.startsWith("$") && keyOf(key) === keyOf(wanted) && available(value, display)) return returnedValue(value, [wanted]);
-          if (entry.depth < 4 && (object(value) || Array.isArray(value)) && (display || !isDisplay)) children.push({ value, depth: entry.depth + 1, path, display: isDisplay });
+          if (entry.depth < 4 && !relationshipKey.test(keyOf(key)) && (object(value) || Array.isArray(value)) && (display || !isDisplay)) children.push({ value, depth: entry.depth + 1, path, display: isDisplay });
         }
         children.sort((a, b) => Number(businessKey(b.path.split(".").pop() || "")) - Number(businessKey(a.path.split(".").pop() || "")));
         queue.push(...children);

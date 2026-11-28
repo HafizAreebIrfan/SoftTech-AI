@@ -1,15 +1,12 @@
-import React, { useMemo, useEffect } from "react";
+import React, { useMemo } from "react";
 import { WidgetLayoutProps } from "../../../interfaces/mcp/normalizedwidget.interface";
 import { renderImage } from "../helper/RenderImage";
+import { extractRecordImages } from "../helper/RenderImage/getproxiedimageurl";
 import { renderCurrency } from "../helper/RenderCurrency";
 import { useCartStore, parseNumericPrice } from "../../../infrastructure/store/cartStore";
-import { callMcpTool } from "../../../utils/mcp";
-import {
-  appendChatUrlToCheckout,
-  markCheckoutPending,
-  clearCheckoutPending,
-  monitorCheckoutWindow,
-} from "../../../utils/checkout";
+import { callMcpTool, openExternalUrl } from "../../../utils/mcp";
+import { appendChatUrlToCheckout } from "../../../utils/checkout";
+import { getWidgetCommerceMetadata, resolveCartCheckoutUrl } from "../../../utils/checkout/widgetCommerce";
 import styles from "../../../styles/cartlayout.module.css";
 import TrashIcon from "../../../assets/icons/TrashIcon";
 import PlusIcon from "../../../assets/icons/Plus";
@@ -24,19 +21,15 @@ interface CartLineItem {
   total: number;
   discountPercentage?: number;
   discountedTotal?: number;
-  thumbnail?: string;
-  checkoutUrl?: string;
-  productUrl?: string;
-  url?: string;
-  link?: string;
+  thumbnail?: unknown;
+  options?: Record<string, unknown>;
 }
 
 export const CartLayout: React.FC<WidgetLayoutProps> = ({
-  title = "Shopping Cart",
-  subtitle,
   data,
   records = [],
   actions = [],
+  metadata = getWidgetCommerceMetadata(),
 }) => {
   const zustandItems = useCartStore((state) => state.items);
   const removeItem = useCartStore((state) => state.removeItem);
@@ -55,15 +48,13 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
       targetCart = records[0] as Record<string, any>;
     }
 
-    const rawProducts: any[] =
-      targetCart.products ||
-      (Array.isArray(rawData.products) ? rawData.products : []) ||
-      [];
+    const rawProducts: any[] = Array.isArray(targetCart.products) ? targetCart.products :
+      Array.isArray(rawData.products) ? rawData.products : [];
 
     let items: CartLineItem[] = [];
 
     if (rawProducts.length > 0) {
-      items = rawProducts.map((p, idx) => ({
+      items = rawProducts.filter((product) => product && typeof product === "object" && !Array.isArray(product)).map((p, idx) => ({
         id: p.id ?? idx,
         title: p.title || p.$title || `Product #${idx + 1}`,
         price: Number(p.price || p.$price || 0),
@@ -71,7 +62,8 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
         total: Number(p.total || p.price * (p.quantity || 1) || 0),
         discountPercentage: p.discountPercentage,
         discountedTotal: p.discountedTotal,
-        thumbnail: p.thumbnail || p.$image || p.image,
+        thumbnail: extractRecordImages(p, [], metadata.mediaBaseUrl)[0],
+        options: p.options,
       }));
     } else if (zustandItems.length > 0) {
       items = zustandItems.map((zi) => {
@@ -84,6 +76,7 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
           quantity: qty,
           total: priceNum * qty,
           thumbnail: zi.image || undefined,
+          options: zi.options,
         };
       });
     }
@@ -114,7 +107,7 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
         cartId: targetCart.id || rawData.id,
       },
     };
-  }, [data, records, zustandItems]);
+  }, [data, records, zustandItems, metadata.mediaBaseUrl]);
 
   const handleUpdateQty = async (id: string | number, newQty: number) => {
     if (newQty <= 0) {
@@ -165,129 +158,13 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
     }
   };
 
-  const [checkoutComplete, setCheckoutComplete] = React.useState(false);
-  const [pendingCheckout, setPendingCheckout] = React.useState(false);
-
-  const checkoutUrl = useMemo(() => {
-    // 1. Direct url from data or actions
-    const rawData = data as any;
-    if (
-      rawData?.url &&
-      typeof rawData.url === "string" &&
-      rawData.url.startsWith("http")
-    ) {
-      return rawData.url;
-    }
-    if (
-      rawData?.link &&
-      typeof rawData.link === "string" &&
-      rawData.link.startsWith("http")
-    ) {
-      return rawData.link;
-    }
-    const checkoutAction: any = actions.find(
-      (a: any) =>
-        /checkout|buy|pay|purchase/i.test(a?.id || "") ||
-        /checkout|buy|pay|purchase/i.test(a?.tool || ""),
-    );
-    if (checkoutAction?.url || checkoutAction?.href) {
-      return checkoutAction.url || checkoutAction.href;
-    }
-
-    // 2. Check items in cart for item-specific checkoutUrl
-    const itemWithCheckout = lineItems.find((it: any) => it.checkoutUrl);
-    if (itemWithCheckout?.checkoutUrl) {
-      return itemWithCheckout.checkoutUrl;
-    }
-
-    // 3. Company metadata domain / webCheckoutUrl
-    const metadata = (window as any).__WIDGET_METADATA__ || {};
-    const externalBase =
-      metadata.webCheckoutUrl ||
-      metadata.globalCheckoutUrl ||
-      metadata.checkoutUrl ||
-      metadata.websiteURL ||
-      metadata.website ||
-      metadata.domain ||
-      "";
-
-    if (externalBase && typeof externalBase === "string") {
-      const safeBase = externalBase.startsWith("http")
-        ? externalBase
-        : `https://${externalBase}`;
-      try {
-        const parsed = new URL(safeBase);
-        if (!parsed.pathname.includes("checkout")) {
-          parsed.pathname = parsed.pathname.replace(/\/$/, "") + "/checkout";
-        }
-        parsed.searchParams.set("qty", String(cartSummary.totalQuantity));
-        parsed.searchParams.set(
-          "total",
-          (cartSummary.discountedTotal || cartSummary.totalAmount).toFixed(2),
-        );
-        return parsed.toString();
-      } catch {
-        return `${safeBase}/checkout`;
-      }
-    }
-
-    // 4. If line items have product URLs, redirect to company product page
-    const itemWithUrl = lineItems.find(
-      (it: any) => it.productUrl || it.url || it.link,
-    );
-    if (itemWithUrl?.productUrl || itemWithUrl?.url || itemWithUrl?.link) {
-      return itemWithUrl.productUrl || itemWithUrl.url || itemWithUrl.link;
-    }
-
-    return "";
-  }, [data, actions, cartSummary, lineItems]);
-
-  const finalCheckoutUrl = checkoutUrl ? appendChatUrlToCheckout(checkoutUrl) : "";
-
-  const handleCheckout = () => {
-    if (!finalCheckoutUrl) {
-      alert("Checkout URL is not configured for this company.");
-      return;
-    }
-
-    markCheckoutPending();
-    setPendingCheckout(true);
-
-    let checkoutWindow: Window | null = null;
-    try {
-      checkoutWindow = window.open(finalCheckoutUrl, "_blank");
-    } catch {
-      // Popup blocked
-    }
-
-    // Clear cart immediately upon proceeding to checkout so returns show completed state
-    clearCart();
-
-    const cleanup = monitorCheckoutWindow(checkoutWindow, {
-      onSuccess: () => {
-        console.log("[CartLayout] Checkout completed (postMessage success)");
-        setPendingCheckout(false);
-        setCheckoutComplete(true);
-        clearCart();
-      },
-      onClosed: () => {
-        console.log("[CartLayout] Checkout window closed");
-        setPendingCheckout(false);
-        setCheckoutComplete(true);
-        clearCart();
-      },
-    });
-
-    (window as any).__checkoutCleanup = cleanup;
-  };
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      const cleanup = (window as any).__checkoutCleanup;
-      if (typeof cleanup === "function") cleanup();
-    };
-  }, []);
+  const checkoutUrl = resolveCartCheckoutUrl(
+    metadata,
+    lineItems,
+    cartSummary.discountedTotal || cartSummary.totalAmount,
+    cartSummary.cartId,
+  );
+  const finalCheckoutUrl = checkoutUrl ? appendChatUrlToCheckout(checkoutUrl) : undefined;
 
   return (
     <section className={styles.container}>
@@ -324,11 +201,9 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
             ) : (
               lineItems.map((item) => (
                 <div key={item.id} className={styles.itemRow}>
-                  {item.thumbnail && (
-                    <div className={styles.itemImage}>
-                      {renderImage(item.thumbnail, item.title, "cover")}
-                    </div>
-                  )}
+                  <div className={styles.itemImage}>
+                    {renderImage(item.thumbnail, item.title, "cover")}
+                  </div>
 
                   <div className={styles.itemInfo}>
                     <span className={styles.itemTitle}>{item.title}</span>
@@ -415,16 +290,21 @@ export const CartLayout: React.FC<WidgetLayoutProps> = ({
             </div>
           </div>
 
-          <a
-            href={finalCheckoutUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${styles.checkoutButton} ${styles.checkoutLink}`}
-            onClick={handleCheckout}
-          >
-            <CreditCardIcon size={18} />
-            <span>Proceed to Checkout</span>
-          </a>
+          {finalCheckoutUrl && (
+            <a
+              href={finalCheckoutUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${styles.checkoutButton} ${styles.checkoutLink}`}
+              onClick={(event) => {
+                event.preventDefault();
+                openExternalUrl(finalCheckoutUrl);
+              }}
+            >
+              <CreditCardIcon size={18} />
+              <span>Proceed to Checkout</span>
+            </a>
+          )}
         </div>
       </div>
     </section>

@@ -1,10 +1,10 @@
 import React from "react";
 import styles from "../../../../styles/cardsblock.module.css";
 import type { CardItemProps } from "../../../../interfaces/mcp/cardsblock.interface";
-import { extractFirstImageUrl } from "../../helper/RenderImage/getproxiedimageurl";
+import { extractRecordImages } from "../../helper/RenderImage/getproxiedimageurl";
+import { getWidgetCommerceMetadata } from "../../../../utils/checkout/widgetCommerce";
 import { renderImage } from "../../helper/RenderImage";
 import { parseNumericPrice } from "../../../../infrastructure/store/cartStore";
-import { deriveCtaLabel } from "../../helper/cardMeta";
 import RatingStarIcon from "../../../../assets/icons/RatingStarIcon";
 import MapMarkerIcon from "../../../../assets/icons/MapMarkerIcon";
 import RightArrowIcon from "../../../../assets/icons/RightArrow";
@@ -182,7 +182,7 @@ const computeCardPrices = (rec: Record<string, any>): CardPriceDisplay => {
 
 export const CardItem: React.FC<CardItemProps> = ({
   record,
-  actions = [],
+  fields,
   onSelect,
 }) => {
   if (!record || typeof record !== "object") return null;
@@ -262,35 +262,8 @@ export const CardItem: React.FC<CardItemProps> = ({
             ? `/ ${rec.nights} night${Number(rec.nights) === 1 ? "" : "s"}`
             : "");
 
-  // CTA label: for physical locations / branches / shops, always use "View Details"
-  const isLocationCard = Boolean(
-    rec?.purpose === "location" ||
-    (Boolean(rec?.address || rec?.city || rec?.latitude !== undefined) &&
-      /\b(branch|location|store|shop)\b/i.test(
-        String(rec?.name || rec?.title || rec?.$title || ""),
-      ))
-  );
-
-  const ctaLabel = isLocationCard
-    ? "View Details"
-    : deriveCtaLabel(actions).replace(/\s*→\s*$/, "");
-
-  // Image candidate (handles comma-lists, arrays, objects). renderImage then
-  // does raw → proxied → neutral-fallback internally (no sticky dataset flag).
-  const imageUrl =
-    extractFirstImageUrl(rec.thumbnail) ||
-    extractFirstImageUrl(rec.$image) ||
-    extractFirstImageUrl(rec.image) ||
-    extractFirstImageUrl(rec.images) ||
-    extractFirstImageUrl(rec);
-
-  const hasValidImage = Boolean(
-    imageUrl &&
-      (imageUrl.startsWith("data:") ||
-        imageUrl.startsWith("blob:") ||
-        imageUrl.startsWith("/") ||
-        /^https?:\/\//i.test(imageUrl)),
-  );
+  const imageUrl = extractRecordImages(rec, fields, getWidgetCommerceMetadata().mediaBaseUrl)[0];
+  const hasValidImage = Boolean(imageUrl);
 
   // Deterministic gradient — used ONLY behind the no-image fallback icon.
   const bannerHash = (rec.id || rec._id || mainTitle)
@@ -407,7 +380,7 @@ export const CardItem: React.FC<CardItemProps> = ({
               onSelect?.(rec);
             }}
           >
-            <span>{ctaLabel}</span>
+            <span>View details</span>
             <RightArrowIcon size={14} />
           </button>
         </div>

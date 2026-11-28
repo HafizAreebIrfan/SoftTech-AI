@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { BracesIcon as Braces, ChevronDownIcon as ChevronDown, FileJsonIcon as FileJson, PencilIcon as Pencil, Plus, RefreshIcon as RefreshCw, SearchIcon as Search, SparklesIcon as Sparkles, TrashIcon as Trash2, UploadIcon } from "../../../../assets/icons";
 import { analyzeSingleCompanyApi } from "../../../../adapters/api/authApi";
-import { manageCompanyApi, importCompanyApis } from "../../../../adapters/api/companyManagementApi";
+import { manageCompanyApi, importCompanyApis, saveCompanyApiDisplay, type ApiDisplayUpdate } from "../../../../adapters/api/companyManagementApi";
 import { prepareCompanyApiImport, type CompanyApiImportPreview } from "../../../../domain/company/companyApiImport";
 import { hasSampleResponse, savedApiId, selectSavedTestApi } from "../../../../domain/company/apiManagementEditor";
 import type { ApiConnection } from "../../../../interfaces/auth/signup.interface";
@@ -42,8 +42,9 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [legacyDraft, setLegacyDraft] = useState(false);
-  const [widgetDrafts, setWidgetDrafts] = useState<Record<string, Partial<SavedApi>>>({});
+  const [widgetDrafts, setWidgetDrafts] = useState<Record<string, Pick<SavedApi, "isWidgetEnabled" | "isMapViewEnabled">>>({});
   const [draftBase, setDraftBase] = useState<CompanySnapshot | null>(null);
+  const savingDisplay = useRef(false);
   const company = query.data;
 
   useEffect(() => {
@@ -132,33 +133,46 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
     finally { setBusy(false); }
   };
   const toggle = (api: SavedApi, field: "isWidgetEnabled" | "isMapViewEnabled", value: boolean) => {
-    if (!company) return;
+    if (!company || savingDisplay.current) return;
     if (!Object.keys(widgetDrafts).length) setDraftBase(company);
     setWidgetDrafts((current) => ({ ...current, [apiKey(api)]: { ...current[apiKey(api)], [field]: value } }));
   };
   const toggleAll = (enabled: boolean) => {
-    if (!company) return;
-    const eligible = company.apis.filter((api) => api.bodyMode !== "multipart");
+    if (!company || savingDisplay.current) return;
+    const eligible = company.apis.filter((api) => api.bodyMode !== "multipart" &&
+      (Object.hasOwn(widgetDrafts, apiKey(api)) || resolveApiUiPreferences({}, api).isWidgetEnabled !== enabled));
     if (!eligible.length) return;
     if (!Object.keys(widgetDrafts).length) setDraftBase(company);
     setWidgetDrafts((current) => Object.fromEntries(eligible.map((api) => [apiKey(api), { ...current[apiKey(api)], isWidgetEnabled: enabled }])));
   };
   const saveWidgets = async () => {
-    if (!draftBase) return;
-    setBusy(true); setError("");
-    let latest = draftBase;
+    if (!draftBase || savingDisplay.current || busy) return;
+    if (useAuthStore.getState().user?.id !== draftBase._id) { setError("The active company changed. Refresh this workspace."); return; }
+    savingDisplay.current = true;
+    setBusy(true); setError(""); setMessage("");
     try {
-      for (const [key, changes] of Object.entries(widgetDrafts)) {
-        const api = latest.apis.find((item) => apiKey(item) === key);
-        if (!api) throw new Error("An API changed. Discard these display edits and refresh.");
-        const flags = resolveApiUiPreferences(changes, api);
-        latest = await persist(latest, "update", api, flags);
-        setWidgetDrafts((current) => { const next = { ...current }; delete next[key]; return next; });
-        setDraftBase(latest);
-      }
-      setDraftBase(null); setMessage("Display preferences saved to the company record.");
-    } catch (err) { setError(err instanceof Error ? err.message : "Could not save display preferences."); }
-    finally { setBusy(false); }
+      const updates: ApiDisplayUpdate[] = Object.entries(widgetDrafts).map(([key, changes]) => {
+        const matches = draftBase.apis.filter((api) => apiKey(api) === key);
+        const api = matches[0];
+        if (matches.length !== 1 || api.bodyMode === "multipart") throw new Error("An API changed. Discard these display edits and refresh.");
+        const id = savedApiId(api);
+        if (id) return { apiId: id, ...changes };
+        if (api.mcpToolName) return { mcpToolName: api.mcpToolName, ...changes };
+        throw new Error("One API has no saved identifier. Refresh and reopen its configuration before changing display preferences.");
+      });
+      if (!updates.length) return;
+      const response = await saveCompanyApiDisplay(draftBase, updates);
+      if (!mounted.current || useAuthStore.getState().user?.id !== draftBase._id) return;
+      saveSnapshot(response.data, draftBase._id);
+      setWidgetDrafts({});
+      setDraftBase(null);
+      setMessage("Display preferences saved to the company record.");
+    } catch (err) {
+      if (mounted.current && useAuthStore.getState().user?.id === draftBase._id) setError(err instanceof Error ? err.message : "Could not save display preferences.");
+    } finally {
+      savingDisplay.current = false;
+      if (mounted.current) setBusy(false);
+    }
   };
   const analyzeSample = async (sampleJson: string) => {
     if (!editor?.api || editGuard.current) return;
@@ -208,12 +222,17 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
     <div className={ui.actions}><button className={ui.button} type="button" disabled={busy || !hasWidgetTools} onClick={() => toggleAll(true)}>Enable all widgets</button><button className={ui.button} type="button" disabled={busy || !hasWidgetTools} onClick={() => toggleAll(false)}>Text only for all</button></div>
     <div className={styles.apiList}>{filtered.map((api, index) => {
       const key = apiKey(api, index); const current = resolveApiUiPreferences(widgetDrafts[key] || {}, api);
-      const sampleAction = hasSampleResponse(api) ? "Edit sample response" : "Add sample response";
+      const hasSample = hasSampleResponse(api);
+      const sampleAction = hasSample ? "Edit sample response" : "Add sample response";
       return <article key={key} className={styles.apiCard}><div className={styles.apiTop}><button className={styles.expand} type="button" aria-expanded={expanded === key} onClick={() => setExpanded(expanded === key ? "" : key)}><span className={styles.method} data-method={api.method}>{api.method || "GET"}</span><span className={styles.apiIdentity}><strong>{api.name || "Unnamed API"}</strong><span>{String(api.baseUrl || "")}{String(api.endpoint || "")}</span></span><ChevronDown size={16} className={expanded === key ? styles.rotated : ""} /></button><div className={ui.actions}><button type="button" className={ui.iconButton} aria-label={`Edit ${api.name}`} disabled={busy || hasDrafts} onClick={() => { setError(""); setEditor({ api, snapshot: company }); }}><Pencil size={15} /></button><button type="button" className={ui.iconButton} aria-label={`Delete ${api.name}`} disabled={busy || hasDrafts} onClick={() => { setError(""); setRemove({ api, snapshot: company }); }}><Trash2 size={15} /></button></div></div>
         <div className={styles.apiMeta}><span className={ui.mono}>{api.mcpToolName || "Tool identifier not recorded"}</span><span>{authenticationLabel(api.authType)}</span><span>{api.bodyMode === "multipart" ? "Form data · Upload status only" : current.isWidgetEnabled ? "Widget enabled" : "Text only"}</span></div>
         <div className={styles.rowActions}>
+          <div className={styles.sampleResource}>
+            <FileJson size={17} aria-hidden="true" />
+            <div><strong>Sample response</strong><span>{hasSample ? "JSON saved" : "No JSON sample yet"}</span></div>
+            <button type="button" className={ui.button} disabled={actionsLocked} onClick={() => { setError(""); setEditor({ api, snapshot: company, initialSection: "sample" }); }} aria-label={`${sampleAction}: ${api.name || "Unnamed API"}`}>{hasSample ? "Edit sample" : "Add sample"}</button>
+          </div>
           <button type="button" className={ui.button} disabled={actionsLocked} onClick={() => { setError(""); setTestTarget({ api, snapshot: company }); }} aria-label={`Test API: ${api.name || "Unnamed API"}`}>Test API</button>
-          <button type="button" className={ui.button} disabled={actionsLocked} onClick={() => { setError(""); setEditor({ api, snapshot: company, initialSection: "sample" }); }} aria-label={`${sampleAction}: ${api.name || "Unnamed API"}`}><FileJson size={14} />{sampleAction}</button>
         </div>
         {expanded === key && <div className={styles.expanded}>{api.bodyMode === "multipart" ? <p className={ui.help}>Choose files in MCP simulation. Form-data tools return a status receipt instead of a widget.</p> : <div className={styles.displayControls}><label className={styles.toggle}><input type="checkbox" checked={current.isWidgetEnabled} disabled={busy} onChange={(event) => toggle(api, "isWidgetEnabled", event.target.checked)} /><span>Interactive widget</span></label><label className={styles.toggle}><input type="checkbox" checked={current.isMapViewEnabled} disabled={busy || !current.isWidgetEnabled} onChange={(event) => toggle(api, "isMapViewEnabled", event.target.checked)} /><span>Map preference</span></label><button className={ui.button} type="button" onClick={() => onNavigateToUpgrade ? onNavigateToUpgrade() : navigate({ to: "/upgrade" })}>Custom layouts</button></div>}
           <div className={styles.description}><h3>Tool description</h3><p>{api.mcpDescription || "No description recorded. Add one in the API editor."}</p></div>
@@ -232,7 +251,7 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
         {error && <p className={ui.error} role="alert">{error}</p>}
       </div>
     </WorkspaceDialog>}
-    {editor && <ApiEditor api={editor.api} initialDescription={editor.initialDescription} initialSection={editor.initialSection}
+    {editor && <ApiEditor api={editor.api} companyName={editor.snapshot.companyName} initialDescription={editor.initialDescription} initialSection={editor.initialSection}
       onClose={() => setEditor(null)} onSave={editSave} onAnalyzeSample={editor.api && savedApiId(editor.api) ? analyzeSample : undefined} saving={busy} error={error} />}
     {testTarget && <SavedApiTestDialog company={testTarget.snapshot} api={testTarget.api} onClose={() => setTestTarget(null)} />}
     {remove && <WorkspaceDialog title={`Delete ${remove.api.name || "API"}?`} description="This removes the API configuration from this company. It does not delete data in the upstream service." onClose={() => { if (!busy) setRemove(null); }} footer={<><button className={ui.button} type="button" disabled={busy} onClick={() => setRemove(null)}>Keep API</button><button className={ui.danger} type="button" disabled={busy} onClick={deleteApi}>{busy ? "Deleting…" : "Delete API"}</button></>}><p className={ui.description}>Existing MCP clients need to reconnect to refresh their tool definitions.</p>{error && <p className={ui.error} role="alert">{error}</p>}</WorkspaceDialog>}

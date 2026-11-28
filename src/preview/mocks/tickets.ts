@@ -77,6 +77,12 @@ function payload(records: PreviewTicket[], scenario: TicketPreviewScenario, rece
       created: records[0].createdAt,
       updated: records[0].updatedAt,
       labels: records[0].labels,
+      parent: { key: "TRACK-090", fields: { summary: "Make account sessions more reliable" } },
+      issuelinks: [
+        { outwardIssue: { key: "TRACK-109", fields: { summary: "Keep a workspace link after signing back in", priority: { name: "High" }, status: { name: "In review" } } } },
+        { inwardIssue: { key: "TRACK-110", fields: { summary: "Show when a session has expired", priority: { name: "Medium" }, status: { name: "Resolved" } } } },
+        { outwardIssue: { key: "TRACK-111", fields: { summary: "Verify refresh on a second device", priority: { name: "Medium" }, status: { name: "In review" } } } },
+      ],
       description: { type: "doc", content: records[0].description.split("\n\n").map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })) },
     },
   }] : records;

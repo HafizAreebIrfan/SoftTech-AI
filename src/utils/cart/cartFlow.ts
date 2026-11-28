@@ -1,26 +1,5 @@
-/**
- * Cart flow — shared "add to cart" behavior for both the catalog card and the
- * product detail page. Fully generic (keys off actions/verbs, never company or
- * entity names):
- *
- *  1. Always add the item to the local Zustand cart (drives the badge count and
- *     the fallback overlay).
- *  2. If the company registered an "add to cart / create order / book / reserve"
- *     tool (detected from `actions` by verb), call it via the Apps SDK and render
- *     the tool's result — the real server cart — in the SAME widget.
- *  3. If no such tool exists (or the call yields no usable result), fall back to
- *     the local cart overlay built from the Zustand items.
- */
 import { callMcpTool } from "../mcp/mcpBridge";
-import {
-  useCartStore,
-  findCartAction,
-  type CartItemData,
-} from "../../infrastructure/store/cartStore";
-import {
-  useMcpWidgetStore,
-  extractToolResult,
-} from "../../infrastructure/store/mcpWidgetStore";
+import { useCartStore, type CartItemData } from "../../infrastructure/store/cartStore";
 import type { WidgetAction } from "../../domain/entities/GenericWidget";
 
 interface AddToCartOptions {
@@ -40,8 +19,9 @@ export async function addToCartAndSync({
   // 1. Local cart is always updated (drives badge count and persistent localStorage).
   useCartStore.getState().addItem(item, quantity);
 
-  // 2. If the company registered a cart/order tool, sync server state in the background.
-  const cartAction = findCartAction(actions);
+  // Adding to a cart must not invoke order, booking or payment tools.
+  const cartAction = actions.find(({ id, tool, enabled }) => enabled !== false && tool &&
+    /(?:^|[^a-z])(?:add[_ -]?to[_ -]?(?:cart|bag)|add[_ -]?(?:cart|bag)[_ -]?item)(?:[^a-z]|$)/i.test(`${id} ${tool}`));
   if (cartAction?.tool) {
     try {
       await callMcpTool(cartAction.tool, {

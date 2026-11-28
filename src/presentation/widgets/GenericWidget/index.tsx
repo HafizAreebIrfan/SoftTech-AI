@@ -18,6 +18,7 @@ import { WeatherBlock } from "../components/WeatherBlock/WeatherBlock";
 import { findLegacyWeatherData } from "../components/WeatherBlock/weatherData";
 import { normalizeWidgetRecords } from "./normalizeWidgetRecords";
 import { AQIBlock } from "../components/AQIBlock";
+import { hasAirQualityShape } from "../components/AQIBlock/airQualityData";
 import { OptionPickerBlock } from "../components/OptionPickerBlock/OptionPickerBlock";
 import { DetailBlock } from "../components/DetailBlock";
 import { MapCatalogLayout } from "../layouts/MapCatalogLayout";
@@ -26,6 +27,7 @@ import type { NormalizedWidgetData } from "../../../interfaces/mcp/normalizedwid
 import styles from "../../../styles/genericwidgetrenderer.module.css";
 import { buildPresentationPlan } from "../helper/WidgetDeciderHelper";
 import { setOpenInApp } from "../../../utils/mcp";
+import { allowsWidgetCommerce, getCatalogUrl, hasConfiguredCheckout } from "../../../utils/checkout/widgetCommerce";
 import { env } from "../../../infrastructure/config/env";
 import { useCssVariables } from "../../../hooks/useCssVariables";
 import CartIcon from "../../../assets/icons/CartIcon";
@@ -54,39 +56,13 @@ const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) =
     "--widget-accent": themeColor || undefined,
   });
 
-  // Extract company authStrategy and URLs from current tool response
-  const rawAuthStrategy =
-    (structuredContent as any)?.authStrategy ||
-    (structuredContent as any)?.metadata?.authStrategy ||
-    (structuredContent as any)?.data?.authStrategy ||
-    (toolResult as any)?.authStrategy;
-
+  // Use registration metadata, never auth/link fields inside the API data.
   const rawMetadata =
-    (structuredContent as any)?.metadata ||
     hostMeta?.widget?.metadata ||
+    (structuredContent as any)?.metadata ||
     hostMeta?.metadata ||
     {};
-
-  const currentGlobalCheckoutUrl =
-    rawAuthStrategy?.hasGlobalCheckout !== false &&
-    rawAuthStrategy?.globalCheckoutUrl
-      ? rawAuthStrategy.globalCheckoutUrl
-      : rawMetadata?.hasGlobalCheckout !== false &&
-          (rawMetadata?.globalCheckoutUrl || rawMetadata?.webCheckoutUrl)
-        ? rawMetadata.globalCheckoutUrl || rawMetadata.webCheckoutUrl
-        : undefined;
-
-  const currentProductItemUrlTemplate =
-    rawAuthStrategy?.hasProductPages !== false &&
-    rawAuthStrategy?.productItemUrlTemplate
-      ? rawAuthStrategy.productItemUrlTemplate
-      : rawMetadata?.hasProductPages !== false &&
-          rawMetadata?.productItemUrlTemplate
-        ? rawMetadata.productItemUrlTemplate
-        : undefined;
-
-  const currentShopCatalogUrl =
-    rawAuthStrategy?.shopCatalogUrl || rawMetadata?.shopCatalogUrl;
+  const rawAuthStrategy = rawMetadata.authStrategy || (structuredContent as any)?.authStrategy;
 
   const companyName =
     rawMetadata?.companyName ||
@@ -133,10 +109,6 @@ const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) =
     return {
       ...rawMetadata,
       authStrategy: rawAuthStrategy,
-      globalCheckoutUrl: currentGlobalCheckoutUrl,
-      webCheckoutUrl: currentGlobalCheckoutUrl,
-      productItemUrlTemplate: currentProductItemUrlTemplate,
-      shopCatalogUrl: currentShopCatalogUrl,
       companyName,
       themeColor:
         themeColor || rawMetadata?.themeColor || rawAuthStrategy?.themeColor,
@@ -148,9 +120,6 @@ const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) =
   }, [
     rawMetadata,
     rawAuthStrategy,
-    currentGlobalCheckoutUrl,
-    currentProductItemUrlTemplate,
-    currentShopCatalogUrl,
     companyName,
     themeColor,
   ]);
@@ -203,8 +172,9 @@ const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) =
     };
   }, [structuredContent, hostCollection, hostPurpose]);
 
+  const catalogUrl = getCatalogUrl(currentMetadata);
   useEffect(() => {
-    if (!currentShopCatalogUrl || !normalizedData) return;
+    if (!catalogUrl || !normalizedData) return;
     const { collection, content, fields, records } = normalizedData;
     const entity = String(collection?.entity || content.metadata?.entity || content.metadata?.apiName || content.title).toLowerCase();
     const isLocation = collection?.purpose === "location" ||
@@ -212,9 +182,9 @@ const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) =
     const isSemantic = collection?.purpose === "work-item" || collection?.purpose === "document" ||
       (records.length > 0 && records.every((record) => inferRecordKind(record, fields)));
     if (!isLocation && !isSemantic && collection?.purpose !== "weather") {
-      setOpenInApp(currentShopCatalogUrl);
+      setOpenInApp(catalogUrl);
     }
-  }, [currentShopCatalogUrl, normalizedData]);
+  }, [catalogUrl, normalizedData]);
 
   const presentationPlan = useMemo(() => {
     if (!normalizedData) {
@@ -260,16 +230,10 @@ const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) =
     !/air_pollution|aqi/.test(entityName)) || Boolean(legacyWeatherData);
   const renderWeather = () => <WeatherBlock data={rawData} records={records} />;
 
-  const isAQI =
-    /air_pollution|aqi|air_quality|pollution/.test(entityName) ||
-    Boolean(
-      rawData &&
-      typeof rawData === "object" &&
-      "list" in (rawData as object) &&
-      "coord" in (rawData as object),
-    );
+  const isExplicitAQI = collection?.purpose === "air-quality" || hostCollection?.purpose === "air-quality";
+  const isAQI = isExplicitAQI || hasAirQualityShape(rawData, records);
 
-  const normalizedLayout = isExplicitWeather ? "general"
+  const normalizedLayout = isExplicitWeather || isExplicitAQI ? "general"
     : isMapOnlyMode && !["work-items", "documents"].includes(presentationPlan.layout)
       ? "mapcatalog"
       : presentationPlan.layout;
@@ -309,6 +273,7 @@ const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) =
       );
     }
 
+    if (isExplicitAQI) return <AQIBlock title={content.title} subtitle={content.subtitle} data={rawData} records={records} />;
     if (isExplicitWeather) return renderWeather();
 
     if (normalizedLayout === "work-items" || normalizedLayout === "documents") {
@@ -459,13 +424,15 @@ const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) =
   };
 
   const semanticSurface = ["work-items", "documents"].includes(normalizedLayout) || Boolean(detailKind);
+  const canOpenCart = !semanticSurface && !isAQI && !isWeather &&
+    allowsWidgetCommerce(collection?.purpose, content.audience) && hasConfiguredCheckout(currentMetadata);
 
   return (
     <div
       className={[styles.container, semanticSurface && styles.semanticContainer].filter(Boolean).join(" ")}
       ref={accentRef}
     >
-      {viewFullCart ? (
+      {viewFullCart && canOpenCart ? (
         <div>
           <button
             type="button"
@@ -495,6 +462,7 @@ const GenericWidgetInner: React.FC<{ toolResult: unknown }> = ({ toolResult }) =
               title={content.title || "Shopping Cart"}
               subtitle={content.subtitle}
               data={buildCartDataFromItems(cartItems) as any}
+              metadata={currentMetadata}
               records={records}
               fields={fields}
               collection={collection}

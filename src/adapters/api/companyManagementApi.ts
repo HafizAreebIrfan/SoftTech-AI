@@ -2,6 +2,18 @@ import { post } from "./httpClient";
 import { env } from "../../infrastructure/config/env";
 import type { CompanySnapshot, SavedApi } from "../../domain/company/companySnapshot";
 
+type ApiDisplayFlags = { isWidgetEnabled?: boolean; isMapViewEnabled?: boolean };
+export type ApiDisplayUpdate = ApiDisplayFlags & ({ apiId: string; mcpToolName?: never } | { mcpToolName: string; apiId?: never });
+
+export async function saveCompanyApiDisplay(company: CompanySnapshot, updates: ApiDisplayUpdate[]) {
+  const base = env.isDev ? env.apiBaseUrlLocal : env.apiBaseUrl;
+  const response = await post(`${base}/api/companies/${encodeURIComponent(company._id)}/api-management`, {
+    action: "update-display", expectedUpdatedAt: company.updatedAt, updates,
+  }, { skipRedirect: true, silent: true });
+  if (!response?.success || !response.data) throw new Error(response?.message || "The display preferences were not saved.");
+  return response;
+}
+
 export async function importCompanyApis(company: CompanySnapshot, apis: Record<string, unknown>[]) {
   const base = env.isDev ? env.apiBaseUrlLocal : env.apiBaseUrl;
   const response = await post(`${base}/api/companies/${encodeURIComponent(company._id)}/api-management`, {

@@ -1,6 +1,7 @@
 .behavior { display:grid; gap:1rem; padding:1rem; border:1px solid var(--app-card-border); background:var(--app-bg); border-radius:.5rem; }
 .checkboxHelp { display:block; font-size:.75rem; color:var(--app-text-secondary); }
 .endpointFields { display:grid; grid-template-columns:8rem minmax(0,1fr); gap:1rem; }
+.endpointError { color:var(--app-error-badge-text); font-size:.78rem; line-height:1.6; }
 .tabs { display:flex; gap:.25rem; border-bottom:1px solid var(--app-card-border); overflow-x:auto; }
 .tab,.tabActive { padding:.75rem 1rem; border:0; border-bottom:2px solid transparent; background:none; color:var(--app-text-secondary); font:inherit; font-size:.8rem; cursor:pointer; white-space:nowrap; }
 .tabActive { border-bottom-color:var(--app-card-active-border); color:var(--app-text-primary); font-weight:600; }

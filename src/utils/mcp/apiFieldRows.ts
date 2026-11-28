@@ -25,3 +25,8 @@ export function parseApiFields(input: unknown, dynamic = true): ApiFieldRow[] {
 export function displayFieldValue(value: unknown) {
   return value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
 }
+
+export function endpointPathParameterNames(pathname: string): Set<string> {
+  const path = pathname.replace(/%7B/gi, "{").replace(/%7D/gi, "}");
+  return new Set(Array.from(path.matchAll(/\{([a-zA-Z0-9_-]+)\}|\/:([a-zA-Z0-9_-]+)/g), (match) => match[1] || match[2]));
+}

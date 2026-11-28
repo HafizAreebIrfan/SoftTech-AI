@@ -1,6 +1,7 @@
 import React, { useEffect, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
-import { getProxiedImageUrl, getRawImageUrl } from "../../helper/RenderImage/getproxiedimageurl";
+import { WidgetImage } from "../../helper/RenderImage";
+import { getRawImageUrl } from "../../helper/RenderImage/getproxiedimageurl";
 import styles from "../../../../styles/imagelightbox.module.css";
 import CloseIcon from "../../../../assets/icons/CloseIcon";
 import LeftArrowIcon from "../../../../assets/icons/LeftArrow";
@@ -80,7 +81,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   if (!isOpen || !src) return null;
 
   const activeSrc = images[currentIndex] || src;
-  const proxied = getRawImageUrl(activeSrc) || getProxiedImageUrl(activeSrc) || activeSrc;
+  const image = getRawImageUrl(activeSrc);
 
   const content = (
     <div
@@ -114,7 +115,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
           </button>
         )}
 
-        <img src={proxied} alt={alt} className={styles.image} />
+        <WidgetImage key={image} src={image} alt={alt} className={styles.image} />
 
         {hasMultiple && (
           <button
@@ -136,7 +137,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
         {hasMultiple && images.length <= 10 && (
           <div className={styles.thumbnailStrip}>
             {images.map((img, idx) => {
-              const thumbProxied = getRawImageUrl(img) || getProxiedImageUrl(img) || img;
+              const thumbnail = getRawImageUrl(img);
               return (
                 <button
                   key={`lb-thumb-${idx}`}
@@ -145,7 +146,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                   onClick={() => onNavigate?.(idx)}
                   aria-label={`View image ${idx + 1}`}
                 >
-                  <img src={thumbProxied} alt={`Thumbnail ${idx + 1}`} />
+                  <WidgetImage key={thumbnail} src={thumbnail} alt="" lazy />
                 </button>
               );
             })}

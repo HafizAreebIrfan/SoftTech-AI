@@ -7,21 +7,23 @@ import { useMcpWidgetStore } from "../../../../infrastructure/store/mcpWidgetSto
 import {
   requestDisplayMode,
   openExternalUrl,
-  interpolateTemplate,
   callMcpTool,
   setOpenInApp,
 } from "../../../../utils/mcp";
 import {
-  extractAllImageUrls,
+  extractRecordImages,
   extractFirstImageUrl,
 } from "../../helper/RenderImage/getproxiedimageurl";
 import { renderImage } from "../../helper/RenderImage";
 import { appendChatUrlToCheckout } from "../../../../utils/checkout";
 import {
-  useCartStore,
-  findCartAction,
-  parseNumericPrice,
-} from "../../../../infrastructure/store/cartStore";
+  allowsWidgetCommerce,
+  getCatalogUrl,
+  getWidgetCommerceMetadata,
+  resolveCheckoutUrl,
+  resolveProductSiteUrl,
+} from "../../../../utils/checkout/widgetCommerce";
+import { useCartStore, parseNumericPrice } from "../../../../infrastructure/store/cartStore";
 import { addToCartAndSync } from "../../../../utils/cart";
 import { getValue } from "../../../../utils";
 import { enrichRecordViaDetailTool } from "../../helper/detailEnrichment";
@@ -428,26 +430,15 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     };
   }, [isDocked]);
 
-  const metadata = useMemo<Record<string, any>>(() => {
-    if (propMetadata && Object.keys(propMetadata).length > 0) {
-      return propMetadata;
-    }
-    if (typeof window === "undefined") return {};
-    return (
-      (window as any).__WIDGET_METADATA__ ||
-      (window as any).__WIDGET_DATA__?.metadata ||
-      {}
-    );
-  }, [propMetadata]);
-
-  const companyName = metadata.companyName || collection?.entity || "store";
+  const metadata = propMetadata ?? getWidgetCommerceMetadata();
+  const companyName = typeof metadata.companyName === "string" ? metadata.companyName.trim() : "";
+  const siteLinkLabel = companyName ? `View on ${companyName} website` : "View on company website";
 
   // Dynamic Theme Color: Read from metadata / company settings
   const themeColor = useMemo(() => {
     return (
-      metadata.themeColor ||
-      metadata.accentColor ||
-      (window as any).__WIDGET_METADATA__?.themeColor ||
+      (typeof metadata.themeColor === "string" && metadata.themeColor) ||
+      (typeof metadata.accentColor === "string" && metadata.accentColor) ||
       "var(--app-brand-blue)"
     );
   }, [metadata]);
@@ -886,8 +877,8 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
 
   /* --------------------------- Image gallery --------------------------- */
   const allImages = useMemo(
-    () => (targetRecord ? extractAllImageUrls(targetRecord).slice(0, 12) : []),
-    [targetRecord],
+    () => (targetRecord ? extractRecordImages(targetRecord, fields, metadata.mediaBaseUrl).slice(0, 12) : []),
+    [targetRecord, fields, metadata.mediaBaseUrl],
   );
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   useEffect(() => {
@@ -1833,54 +1824,19 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
   const [toast, setToast] = useState(false);
 
   /* ----------------------- Registered redirects ------------------------ */
-  const cartAction = useMemo(() => findCartAction(actions), [actions]);
-  const canAddToCart = Boolean(cartAction);
-
-  const productItemUrl = useMemo(() => {
-    const tpl =
-      metadata.productItemUrlTemplate ||
-      metadata.itemUrlTemplate ||
-      targetRecord?.url ||
-      targetRecord?.productUrl ||
-      targetRecord?.link;
-    if (!tpl) {
-      return metadata.shopCatalogUrl || "";
-    }
-    if (!targetRecord) return "";
-    return interpolateTemplate(String(tpl), targetRecord, selectedOptions);
-  }, [metadata, targetRecord, selectedOptions]);
-
-  // Keep ChatGPT / host header "Open in {Company}" button in sync with single product page (never for locations)
-  useEffect(() => {
-    if (isLocationRecord) return;
-    const targetUrl =
-      productItemUrl || metadata.shopCatalogUrl || metadata.globalCheckoutUrl;
-    if (targetUrl) {
-      setOpenInApp(targetUrl);
-    }
-    return () => {
-      if (metadata.shopCatalogUrl && !isLocationRecord) {
-        setOpenInApp(metadata.shopCatalogUrl);
-      }
-    };
-  }, [
-    isLocationRecord,
-    productItemUrl,
-    metadata.shopCatalogUrl,
-    metadata.globalCheckoutUrl,
-  ]);
+  const isCommerceSurface = !isLocationRecord && allowsWidgetCommerce(collection?.purpose, audience);
+  const recordId = targetRecord?.id ?? targetRecord?._id ?? targetRecord?.productId;
 
   const checkoutUrl = useMemo(() => {
-    const tpl = metadata.globalCheckoutUrl || metadata.webCheckoutUrl;
-    if (!tpl || !targetRecord) return "";
+    if (!targetRecord || !isCommerceSurface) return;
 
     const extraParams: Record<string, unknown> = {
       ...selectedOptions,
       quantity: isRental ? rentalDays : quantity,
       qty: isRental ? rentalDays : quantity,
       price: isRental ? baseDailyRate : priceInfo.value,
-      total: isRental ? totalRentalCost : priceInfo.value,
-      amount: isRental ? totalRentalCost : priceInfo.value,
+      total: isRental ? totalRentalCost : parseNumericPrice(priceInfo.value) * quantity,
+      amount: isRental ? totalRentalCost : parseNumericPrice(priceInfo.value) * quantity,
       date: pickupDate,
       pickupDate,
       startDate: pickupDate,
@@ -1892,11 +1848,11 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
       checkinDate: pickupDate,
       checkout: dropoffDate,
       checkoutDate: dropoffDate,
-      id: targetRecord.id,
-      itemId: targetRecord.id,
-      productId: targetRecord.id,
-      carId: targetRecord.id,
-      roomId: targetRecord.id,
+      id: recordId,
+      itemId: recordId,
+      productId: recordId,
+      carId: recordId,
+      roomId: recordId,
       locationId: effectivePickupLocationId,
       pickupLocationId: effectivePickupLocationId,
       dropoffLocationId: effectiveDropoffLocationId,
@@ -1910,11 +1866,12 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
         : {}),
     };
 
-    return interpolateTemplate(String(tpl), targetRecord, extraParams);
+    return resolveCheckoutUrl(metadata, targetRecord, extraParams);
   }, [
-    metadata.globalCheckoutUrl,
-    metadata.webCheckoutUrl,
+    metadata,
+    isCommerceSurface,
     targetRecord,
+    recordId,
     selectedOptions,
     isRental,
     rentalDays,
@@ -1930,6 +1887,20 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     insuranceTotalCost,
   ]);
 
+  const productItemUrl = targetRecord && isCommerceSurface
+    ? resolveProductSiteUrl(metadata, targetRecord, selectedOptions, checkoutUrl)
+    : undefined;
+  const catalogUrl = getCatalogUrl(metadata);
+
+  // The host's "Open in app" entry is a website link, not a checkout action.
+  useEffect(() => {
+    if (!productItemUrl) return;
+    setOpenInApp(productItemUrl);
+    return () => { if (catalogUrl) setOpenInApp(catalogUrl); };
+  }, [productItemUrl, catalogUrl]);
+
+  const canAddToCart = Boolean(checkoutUrl) && !isRental;
+
   const reviewWriteAction = useMemo(() => {
     return actions.find((a: any) => {
       if (!a?.tool) return false;
@@ -1942,10 +1913,8 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     });
   }, [actions]);
 
-  const recordId = targetRecord?.id ?? targetRecord?._id;
-
   const handleAddToCart = useCallback(async () => {
-    if (!targetRecord) return;
+    if (!canAddToCart) return;
     await addToCartAndSync({
       item: {
         id: recordId ?? title,
@@ -1955,8 +1924,6 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
         ...(Object.keys(selectedOptions).length
           ? { options: selectedOptions }
           : {}),
-        ...(productItemUrl ? { productUrl: productItemUrl } : {}),
-        ...(checkoutUrl ? { checkoutUrl } : {}),
       },
       quantity,
       actions,
@@ -1965,14 +1932,12 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     setToast(true);
     setTimeout(() => setToast(false), 4000);
   }, [
-    targetRecord,
+    canAddToCart,
     recordId,
     title,
     priceInfo.value,
     activeImageUrl,
     selectedOptions,
-    productItemUrl,
-    checkoutUrl,
     quantity,
     actions,
   ]);
@@ -1982,15 +1947,21 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
     openExternalUrl(appendChatUrlToCheckout(checkoutUrl));
   }, [checkoutUrl]);
 
-  const handleBuyNowWithCart = useCallback(async () => {
-    await handleAddToCart();
-    openCart();
-  }, [handleAddToCart, openCart]);
-
-  const handleViewOnCompany = useCallback(() => {
-    if (!productItemUrl) return;
-    openExternalUrl(productItemUrl);
-  }, [productItemUrl]);
+  const companyWebsiteLink = productItemUrl ? (
+    <a
+      className={styles.viewOnCompanyBtn}
+      href={productItemUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => {
+        event.preventDefault();
+        openExternalUrl(productItemUrl);
+      }}
+    >
+      <ArrowUpRightIcon size={16} />
+      <span>{siteLinkLabel}</span>
+    </a>
+  ) : null;
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
@@ -2861,8 +2832,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
               </div>
             </div>
 
-            {/* Continue to Booking CTA */}
-            {checkoutUrl ? (
+            {checkoutUrl && (
               <button
                 type="button"
                 className={styles.continueBookingBtn}
@@ -2870,27 +2840,13 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
               >
                 Continue to booking <RightArrowIcon size={16} />
               </button>
-            ) : productItemUrl ? (
-              <button
-                type="button"
-                className={styles.continueBookingBtn}
-                onClick={handleViewOnCompany}
-              >
-                View on {companyName} <RightArrowIcon size={16} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={styles.continueBookingBtn}
-                onClick={handleBuyNowWithCart}
-              >
-                Reserve now <RightArrowIcon size={16} />
-              </button>
             )}
-
-            <p className={styles.bookingNote}>
-              You won't be charged yet — review and confirm on the next step.
-            </p>
+            {companyWebsiteLink}
+            {checkoutUrl && (
+              <p className={styles.bookingNote}>
+                You won't be charged yet — review and confirm on the next step.
+              </p>
+            )}
           </>
         ) : (
           /* ----------------- E-COMMERCE PRODUCT CARD ------------------ */
@@ -2940,7 +2896,7 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
             ))}
 
             {/* Quantity Selector */}
-            {!isLocationRecord && (
+            {checkoutUrl && (
               <div className={styles.qtySection}>
                 <label className={styles.fieldLabel}>Quantity</label>
                 <div className={styles.qtyRow}>
@@ -2992,8 +2948,8 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
               </div>
             )}
 
-            {toast && (
-              <div className={styles.toastNotice}>
+            {canAddToCart && toast && (
+              <div className={styles.toastNotice} role="status">
                 <span><CheckIcon size={14} /> Added to cart ({quantity}×)</span>
                 <button
                   type="button"
@@ -3005,12 +2961,9 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
               </div>
             )}
 
-            {/* Action Buttons: Add to Cart and Buy Now — only for product purpose (never for physical locations/branches/shops) */}
-            {collection?.purpose !== "profile" &&
-              collection?.purpose !== "utility" &&
-              collection?.purpose !== "analytics" &&
-              !isLocationRecord && (
-                <div className={styles.buttonGroup}>
+            {(checkoutUrl || companyWebsiteLink) && (
+              <div className={styles.buttonGroup}>
+                {canAddToCart && (
                   <button
                     type="button"
                     className={styles.addToCartBtn}
@@ -3019,35 +2972,21 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
                     <CartIcon size={18} />
                     <span>Add to cart</span>
                   </button>
+                )}
 
+                {checkoutUrl && (
                   <button
                     type="button"
                     className={styles.buyNowBtn}
-                    onClick={
-                      checkoutUrl ? handleBuyNowOrBook : handleBuyNowWithCart
-                    }
+                    onClick={handleBuyNowOrBook}
                   >
                     <BoltIcon size={18} />
                     <span>Buy now</span>
                   </button>
+                )}
 
-                  {productItemUrl && (
-                    <button
-                      type="button"
-                      className={styles.viewOnCompanyBtn}
-                      onClick={handleViewOnCompany}
-                    >
-                      <ArrowUpRightIcon size={16} />
-                      <span>View on {companyName}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-            {!isLocationRecord && (
-              <p className={styles.bookingNote}>
-                You won't be charged yet — review and confirm on the next step.
-              </p>
+                {companyWebsiteLink}
+              </div>
             )}
           </>
         )}
@@ -3077,7 +3016,10 @@ export const DetailBlock: React.FC<DetailBlockProps> = ({
           {sidebarColumn}
         </div>
       ) : (
-        mainColumn
+        <>
+          {mainColumn}
+          {companyWebsiteLink}
+        </>
       )}
     </div>
   );

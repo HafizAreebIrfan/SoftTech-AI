@@ -28,7 +28,7 @@ export const aqiPayload: McpToolResultPayload = {
         },
       ],
     },
-    collection: { entity: "air_quality", layout: "general" },
+    collection: { entity: "air_quality", layout: "general", purpose: "air-quality" },
     audience: "customer",
   },
 };

@@ -4,6 +4,7 @@ import { SemanticRecordTable } from "./SemanticRecordTable";
 import { WorkItemEditor } from "./WorkItemEditor";
 import { DocumentBody } from "./DocumentBody";
 import { DocumentEditor } from "./DocumentEditor";
+import { WorkItemRelationships, WorkItemStatus } from "./WorkItemRelationships";
 import { canEditDocument } from "../../../domain/widgets/documentEditing";
 import { callMcpTool } from "../../../utils/mcp/mcpAppBridge";
 import { bindRecordIdentifiers, readRecordPath } from "../../../domain/widgets/workItemEditing";
@@ -21,7 +22,9 @@ import styles from "../../../styles/semanticRecords.module.css";
 const dateLabel = (value: string | null) => {
   if (!value) return null;
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : value;
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", ...(/^\d{4}-\d{2}-\d{2}$/.test(value) && { timeZone: "UTC" }) })
+    : value;
 };
 
 export function SemanticRecordsLayout({ records, fields, kind, receipt, data, onBack, onRecordUpdated, onOpenDocument, ...layoutProps }: SemanticRecordsProps) {
@@ -103,24 +106,26 @@ export function SemanticRecordsLayout({ records, fields, kind, receipt, data, on
         const metadata = [
           { label: "Priority", value: item.priority, Icon: FlagIcon },
           { label: "Assignee", value: item.owner || (item.ownerRecorded ? "Unassigned" : null), Icon: UserIcon },
+          ...(kind === "work-item" ? [{ label: "Due date", value: dateLabel(item.due), Icon: CalendarIcon }] : []),
           { label: kind === "work-item" ? "Reporter" : "Author", value: item.author, Icon: IdCardIcon },
-          { label: "Type", value: item.category, Icon: Icon },
-          { label: "Due", value: dateLabel(item.due), Icon: CalendarIcon },
+          { label: "Type", value: item.category, Icon },
+          ...(kind === "document" ? [{ label: "Due", value: dateLabel(item.due), Icon: CalendarIcon }] : []),
         ].filter((entry) => entry.value !== null);
         const dates = [{ label: "Created", value: dateLabel(item.created) }, { label: "Updated", value: dateLabel(item.updated) }].filter((entry) => entry.value !== null);
-        return <article className={styles.record} key={key}>
+        return <article className={kind === "work-item" ? `${styles.record} ${styles.ticketRecord}` : styles.record} data-detail={kind === "work-item" && isOpen ? true : undefined} key={key}>
           <div className={styles.recordHeader}>
             <div className={styles.titleGroup}>
               {item.identifier && <span className={styles.identifier}>{item.identifier}</span>}
               {visibleEntries.length === 1 && isOpen ? <h1>{item.title}</h1> : kind === "document" ? <h2><button type="button" className={styles.expand} aria-expanded={isOpen} aria-controls={`semantic-body-${id}-${sourceIndex}`} onClick={() => void openRecord(entries.findIndex((entry) => entry.sourceIndex === sourceIndex))}>{item.title}</button></h2> : <h2>{item.title}</h2>}
             </div>
             <div className={styles.recordControls}>
-              {item.status && <span className={styles.badge}><CircleIcon size={9} />{item.status}</span>}
+              {item.status && (kind === "work-item" ? <WorkItemStatus status={item.status} /> : <span className={styles.badge}><CircleIcon size={9} />{item.status}</span>)}
               {editAction && <button className={styles.editButton} type="button" aria-label={`Edit ${item.identifier || item.title}`} aria-expanded={editing?.key === key && editing.record === record} aria-controls={`semantic-editor-${id}-${sourceIndex}`} disabled={currentEditing !== null && (currentEditing.key !== key || editorBusy)} onClick={() => { setEditorBusy(false); setEditing({ key, record }); }}><PencilIcon size={15} />Edit</button>}
             </div>
           </div>
           {metadata.length > 0 && <dl className={styles.metadata}>{metadata.map(({ label, value, Icon }) => <div key={label}><dt><Icon size={14} />{label}</dt><dd>{value}</dd></div>)}</dl>}
           {item.labelsRecorded && <div className={styles.labelRow}><span className={styles.metaLabel}><TagIcon size={14} />Labels</span>{item.labels.length > 0 ? <ul className={styles.tags} aria-label="Labels">{item.labels.map((label, labelIndex) => <li key={`${label}:${labelIndex}`}>{label}</li>)}</ul> : <span className={styles.noLabels}>No labels</span>}</div>}
+          {kind === "work-item" && <WorkItemRelationships record={record} fields={fields} identifier={item.identifier} open={isOpen} />}
           {kind === "document" && <div id={`semantic-body-${id}-${sourceIndex}`} hidden={!isOpen} className={styles.body}>
             <h3>Content</h3><DocumentBody record={record} fields={fields} baseUrl={item.url || undefined} />
             {operation.outcome === "unknown" && <p className={styles.note}>This document was returned by the tool. Its creation or update is not confirmed by this result.</p>}

@@ -1,5 +1,5 @@
 import type { ApiConnection } from "../../interfaces/auth/signup.interface";
-import { parseApiFields, type ApiFieldRow } from "./apiFieldRows";
+import { endpointPathParameterNames, parseApiFields, type ApiFieldRow } from "./apiFieldRows";
 
 export function signupMultipartUrl(value: string): URL {
   const url = new URL(value);
@@ -28,8 +28,7 @@ export function signupMultipartConfig(api: ApiConnection, url = signupMultipartU
     return { key, type: "file", isDynamic: true, required: required !== false, inputName, description, maxFileBytes };
   });
   const params = readMultipartRows(api.apiQueryParams, true).map((row) => ({ ...row, key: row.key.trim() }));
-  for (const match of url.pathname.replace(/%7B/gi, "{").replace(/%7D/gi, "}").matchAll(/\{([a-zA-Z0-9_-]+)\}|\/:([a-zA-Z0-9_-]+)/g)) {
-    const key = match[1] || match[2];
+  for (const key of endpointPathParameterNames(url.pathname)) {
     if (!params.some((row) => row.key.trim().replace(/^[{:]|[}]$/g, "") === key)) {
       params.push({ key, type: "string", isDynamic: true, required: true, location: "path" });
     }

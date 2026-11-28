@@ -100,10 +100,24 @@ export function interpolateTemplate(
   template: string,
   record: Record<string, unknown> = {},
   extra: Record<string, unknown> = {},
+  options: { preserveUnresolved?: boolean } = {},
 ): string {
   if (!template) return "";
 
   return template.replace(/\{([^}]+)\}/g, (_match, rawKey, offset, fullString) => {
+    const unresolved = options.preserveUnresolved ? _match : "";
+    const encode = (value: unknown) => {
+      if (options.preserveUnresolved && (
+        (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") ||
+        (typeof value === "string" && !value.trim()) ||
+        (typeof value === "number" && !Number.isFinite(value))
+      )) return unresolved;
+      try {
+        return encodeURIComponent(String(value));
+      } catch {
+        return unresolved;
+      }
+    };
     let key = String(rawKey).trim();
     let lower = key.toLowerCase();
 
@@ -133,23 +147,23 @@ export function interpolateTemplate(
     }
 
     // 1. Exact match in extra (user-selected options or explicit call params have highest priority)
-    if (key in extra && extra[key] !== undefined && extra[key] !== null) {
-      return encodeURIComponent(String(extra[key]));
+    if (Object.hasOwn(extra, key) && extra[key] !== undefined && extra[key] !== null) {
+      return encode(extra[key]);
     }
     for (const k of Object.keys(extra)) {
       if (k.toLowerCase() === lower && extra[k] !== undefined && extra[k] !== null) {
-        return encodeURIComponent(String(extra[k]));
+        return encode(extra[k]);
       }
     }
 
     // 2. Exact match in record (scalars only, not objects)
     if (
-      key in record &&
+      Object.hasOwn(record, key) &&
       record[key] !== undefined &&
       record[key] !== null &&
       typeof record[key] !== "object"
     ) {
-      return encodeURIComponent(String(record[key]));
+      return encode(record[key]);
     }
     for (const k of Object.keys(record)) {
       if (
@@ -158,7 +172,7 @@ export function interpolateTemplate(
         record[k] !== null &&
         typeof record[k] !== "object"
       ) {
-        return encodeURIComponent(String(record[k]));
+        return encode(record[k]);
       }
     }
 
@@ -183,7 +197,7 @@ export function interpolateTemplate(
           record.locationId ??
           locObj?.id ??
           locObj?._id;
-        if (dVal !== undefined && dVal !== null) return encodeURIComponent(String(dVal));
+        if (dVal !== undefined && dVal !== null) return encode(dVal);
       }
       const lVal =
         extra.pickupLocationId ??
@@ -194,7 +208,7 @@ export function interpolateTemplate(
         record.locationId ??
         locObj?.id ??
         locObj?._id;
-      if (lVal !== undefined && lVal !== null) return encodeURIComponent(String(lVal));
+      if (lVal !== undefined && lVal !== null) return encode(lVal);
     }
 
     // B. Dates (pickupDate, dropoffDate, startDate, endDate, date, dateto)
@@ -213,7 +227,7 @@ export function interpolateTemplate(
         record.startDate ??
         record.date ??
         new Date().toISOString().split("T")[0];
-      if (dVal !== undefined && dVal !== null) return encodeURIComponent(String(dVal));
+      if (dVal !== undefined && dVal !== null) return encode(dVal);
     }
 
     if (
@@ -228,7 +242,7 @@ export function interpolateTemplate(
         record.dropoffDate ??
         record.endDate ??
         record.dateto;
-      if (dVal !== undefined && dVal !== null && dVal !== "") return encodeURIComponent(String(dVal));
+      if (dVal !== undefined && dVal !== null && dVal !== "") return encode(dVal);
     }
 
     // C. Tier / Insurance
@@ -240,13 +254,13 @@ export function interpolateTemplate(
         record.insuranceTier ??
         record.insurancetier ??
         record.tier;
-      if (tVal !== undefined && tVal !== null) return encodeURIComponent(String(tVal));
+      if (tVal !== undefined && tVal !== null) return encode(tVal);
     }
 
     // D. Quantity
     if (lower === "qty" || lower === "quantity" || lower === "count") {
       const qVal = extra.quantity ?? extra.qty ?? record.quantity ?? record.qty ?? 1;
-      return encodeURIComponent(String(qVal));
+      return encode(qVal);
     }
 
     // E. Price / Total
@@ -264,7 +278,7 @@ export function interpolateTemplate(
         record.pricePerDay ??
         record.dailyRate ??
         record.amount;
-      if (pVal !== undefined && pVal !== null) return encodeURIComponent(String(pVal));
+      if (pVal !== undefined && pVal !== null) return encode(pVal);
     }
 
     // F. Entity / Car / Product ID (Strict check so it doesn't match location keys)
@@ -276,9 +290,9 @@ export function interpolateTemplate(
       lower === "_id"
     ) {
       const idVal = record.id ?? record._id ?? extra.carId ?? extra.productId ?? extra.id ?? extra._id;
-      if (idVal !== undefined && idVal !== null) return encodeURIComponent(String(idVal));
+      if (idVal !== undefined && idVal !== null) return encode(idVal);
     }
 
-    return "";
+    return unresolved;
   });
 }

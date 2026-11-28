@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { FileJsonIcon, SaveIcon as Save } from "../../../assets/icons";
 import { MAX_SAMPLE_RESPONSE_SIZE, readSampleResponse, serializeSampleResponse } from "../../../domain/company/apiManagementEditor";
+import { draftEditorDescription, prepareEditorEndpoint } from "../../../domain/company/apiEditorEndpoint";
 import type { ApiEditorProps } from "../../../interfaces/common/apiEditor.interface";
 import type { ApiBodyMode } from "../../../types/apiBody.types";
 import { parseApiFields, type ApiFieldRow } from "../../../utils/mcp/apiFieldRows";
@@ -25,7 +26,7 @@ const rowsOf = (value: unknown, dynamic: boolean) => {
   catch { return { rows: [], error: "One saved field group could not be parsed. It will be retained unless you explicitly edit that group." }; }
 };
 
-export function ApiEditor({ api, initialDescription, initialSection, onClose, onSave, onAnalyzeSample, saving, error }: ApiEditorProps) {
+export function ApiEditor({ api, companyName, initialDescription, initialSection, onClose, onSave, onAnalyzeSample, saving, error }: ApiEditorProps) {
   const original = useMemo(() => ({ name: String(api?.name || ""), endpoint: `${api?.baseUrl || ""}${api?.endpoint || ""}`, method: String(api?.method || "GET"), auth: normalizeAuth(api?.authType), authHeader: String(api?.authHeader || "x-api-key"), clientId: String(api?.oauth?.clientId || ""), tokenUrl: String(api?.oauth?.tokenUrl || ""), authorizationUrl: String(api?.oauth?.authorizationUrl || ""), scopes: (api?.oauth?.scopes || []).join(" "), description: String(api?.mcpDescription || ""), partialUpdates: (api?.uiConfig?.inlineEdit as { partialUpdates?: boolean } | undefined)?.partialUpdates === true, admin: api?.audience === "admin", checkout: typeof api?.isCheckout === "boolean" ? api.isCheckout : api?.isCheckoutApi === true, realtime: api?.isRealtimeApi === true, checkoutUrl: String(api?.webCheckoutUrl || ""), mobileLink: String(api?.mobileDeepLinkUrl || api?.mobileDeepLink || ""), streamUrl: String(api?.streamUrl || "") }), [api]);
   const [form, setForm] = useState(() => ({ ...original, description: initialDescription ?? original.description }));
   const initialFields = useMemo(() => ({ params: rowsOf(api?.params, true), headers: rowsOf(api?.headers, false), body: rowsOf(api?.body, true) }), [api]);
@@ -49,9 +50,44 @@ export function ApiEditor({ api, initialDescription, initialSection, onClose, on
   const requestChanged = !api || bodyMode !== initialBodyMode || JSON.stringify(form) !== JSON.stringify(original) || dirtyFields.length > 0 || secret !== "" || basicUsername !== "" || clearCredentials;
   const sampleChanged = sample !== originalSample;
   const pendingFields = Object.values(pendingJson).some(Boolean);
+  const [endpointNotice, setEndpointNotice] = useState("");
+  const [endpointError, setEndpointError] = useState("");
+  const endpointHintId = useId();
   const changed = requestChanged || sampleChanged || pendingFields;
   const close = () => { if (saving) return; if (changed || readingSample) setDiscard(true); else onClose(); };
   const edit = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const editEndpoint = (value: string) => { edit("endpoint", value); setEndpointNotice(""); setEndpointError(""); };
+  const prepareEndpoint = (value: string) => {
+    const prepared = prepareEditorEndpoint(value, fields.params, form.auth === "API Key" ? form.authHeader : undefined);
+    if (prepared.rows.length > 150) throw new Error("An API can have at most 150 parameters.");
+    if (prepared.added && initialFields.params.error && !dirtyFields.includes("params")) {
+      throw new Error("The saved parameter group could not be read. Review it in Request before importing URL parameters.");
+    }
+    return prepared;
+  };
+  const commitEndpoint = (value: string) => {
+    if (saving || (value === original.endpoint && api) || !value.trim()) return;
+    if (pendingJson.params) { setEndpointError("Apply the open Parameters JSON editor before importing URL parameters."); return; }
+    try {
+      const next = prepareEndpoint(value);
+      setEndpointError("");
+      edit("endpoint", next.href);
+      if (next.added) {
+        setFields((current) => ({ ...current, params: next.rows }));
+        setDirtyFields((current) => current.includes("params") ? current : [...current, "params"]);
+      }
+      const notes = [
+        next.added ? `Added ${next.added} ${next.added === 1 ? "parameter" : "parameters"} to Request.` : "",
+        next.reused ? "Existing parameter values were kept." : "",
+        next.retained ? "Repeated or path-matching query keys stay in the URL." : "",
+      ].filter(Boolean).join(" ");
+      if (notes) setEndpointNotice(notes);
+    } catch (cause) {
+      edit("endpoint", value);
+      setEndpointNotice("");
+      setEndpointError(cause instanceof Error ? cause.message : "Could not read the endpoint URL.");
+    }
+  };
   const editSample = (value: string) => {
     sampleLoad.current++;
     setReadingSample(false);
@@ -91,20 +127,28 @@ export function ApiEditor({ api, initialDescription, initialSection, onClose, on
     if (sampleChanged && (api || sampleValue !== undefined)) changes.sampleResponse = sampleValue ?? null;
     if (api && !requestChanged) { onSave(changes, openTest); return; }
     if (!form.name.trim()) { setLocalError("Enter an API name."); return; }
-    let endpoint: URL;
-    try { endpoint = new URL(form.endpoint); if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.hash) throw new Error(); }
-    catch { setLocalError("Enter a complete HTTP(S) endpoint without embedded credentials or a fragment."); return; }
-    if (api && form.endpoint !== original.endpoint && configured && !clearCredentials) {
+    const endpointChanged = !api || form.endpoint !== original.endpoint;
+    let endpoint: ReturnType<typeof prepareEditorEndpoint> | undefined;
+    if (endpointChanged) {
+      try { endpoint = prepareEndpoint(form.endpoint); setEndpointError(""); }
+      catch (cause) { setEndpointError(cause instanceof Error ? cause.message : "Enter a valid endpoint URL."); return; }
+    }
+    if (api && endpoint && configured && !clearCredentials) {
       try {
-        if (endpoint.origin !== new URL(original.endpoint).origin) { setLocalError("Remove the stored credentials explicitly before changing the API host, then supply credentials for the new host."); return; }
+        if (endpoint.baseUrl !== new URL(original.endpoint).origin) { setLocalError("Remove the stored credentials explicitly before changing the API host, then supply credentials for the new host."); return; }
       } catch { setLocalError("Remove the stored credentials explicitly before replacing an invalid saved API URL."); return; }
     }
     if (bodyMode === "multipart" && !["POST", "PUT", "PATCH"].includes(form.method)) { setLocalError("Form data requires POST, PUT or PATCH."); return; }
     if (bodyMode !== initialBodyMode || !api && bodyMode === "multipart") changes.bodyMode = bodyMode;
     if (!api || form.name !== original.name) changes.name = form.name;
     if (!api || form.method !== original.method) changes.method = form.method;
-    if (!api || form.endpoint !== original.endpoint) { changes.baseUrl = endpoint.origin; changes.endpoint = endpoint.pathname.replace(/%7B/gi, "{").replace(/%7D/gi, "}") + endpoint.search; }
-    if (!api || form.description !== original.description) changes.mcpDescription = form.description;
+    if (endpoint) { changes.baseUrl = endpoint.baseUrl; changes.endpoint = endpoint.endpoint; }
+    if (!api || form.description !== original.description) {
+      changes.mcpDescription = !api && !form.description.trim() ? draftEditorDescription({
+        name: form.name, method: form.method, endpoint: endpoint?.endpoint ?? form.endpoint, companyName,
+        params: endpoint?.rows ?? fields.params, body: fields.body, isMultipart: bodyMode === "multipart",
+      }) : form.description;
+    }
     if (!api || form.auth !== original.auth) { changes.authType = form.auth; changes.requiresAuth = form.auth === "User OAuth"; }
     if (form.auth === "API Key" && (!api || form.authHeader !== original.authHeader)) changes.authHeader = form.authHeader;
     if (secret) {
@@ -121,7 +165,11 @@ export function ApiEditor({ api, initialDescription, initialSection, onClose, on
     for (const [field, key] of [["checkoutUrl", "webCheckoutUrl"], ["mobileLink", "mobileDeepLinkUrl"], ["streamUrl", "streamUrl"]] as const) if (!api || form[field] !== original[field]) changes[key] = form[field];
     if (form.realtime && !form.streamUrl.trim()) { setLocalError("Enter the WebSocket or event-stream URL."); return; }
     if (form.partialUpdates !== original.partialUpdates) changes.uiConfig = { ...api?.uiConfig, inlineEdit: { partialUpdates: form.partialUpdates } };
-    for (const key of ["params", "headers", "body"] as const) if (!api || dirtyFields.includes(key) || key === "body" && bodyMode !== initialBodyMode) changes[key] = fields[key].filter((row) => row.key.trim());
+    for (const key of ["params", "headers", "body"] as const) {
+      if (!api || dirtyFields.includes(key) || key === "body" && bodyMode !== initialBodyMode || key === "params" && endpoint?.added) {
+        changes[key] = (key === "params" ? endpoint?.rows ?? fields.params : fields[key]).filter((row) => row.key.trim());
+      }
+    }
     if (form.auth === "Basic Auth" && (basicUsername || secret)) {
       if (!basicUsername || !secret) { setLocalError("Enter both the Basic username and password or API token."); return; }
       try { changes.headers = [...fields.headers.filter((row) => !/^authorization$/i.test(row.key)), { key: "Authorization", value: `Basic ${btoa(`${basicUsername}:${secret}`)}`, isDynamic: false }]; }
@@ -143,7 +191,26 @@ export function ApiEditor({ api, initialDescription, initialSection, onClose, on
     <div className={ui.form}>
       {discard && <div className={ui.notice}><p>Discard the unsaved changes in this editor?</p><div className={ui.actions}><button type="button" className={ui.danger} onClick={onClose}>Discard changes</button><button type="button" className={ui.button} onClick={() => setDiscard(false)}>Keep editing</button></div></div>}
       <label className={ui.field}><span className={ui.label}>API name</span><input autoFocus className={ui.input} value={form.name} onChange={(event) => edit("name", event.target.value)} placeholder="e.g. Search records" /></label>
-      <div className={styles.endpointFields}><label className={ui.field}><span className={ui.label}>Method</span><select className={ui.select} value={form.method} onChange={(event) => edit("method", event.target.value)}>{["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].map((method) => <option key={method}>{method}</option>)}</select></label><label className={ui.field}><span className={ui.label}>Endpoint URL</span><input className={ui.input} value={form.endpoint} onChange={(event) => edit("endpoint", event.target.value)} placeholder="https://api.example.com/records" /></label></div>
+      <div className={styles.endpointFields}>
+        <label className={ui.field}><span className={ui.label}>Method</span><select className={ui.select} value={form.method} onChange={(event) => edit("method", event.target.value)}>{["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].map((method) => <option key={method}>{method}</option>)}</select></label>
+        <div className={ui.field}>
+          <label htmlFor={`${endpointHintId}-input`} className={ui.label}><span>Endpoint URL</span></label>
+          <input id={`${endpointHintId}-input`} className={ui.input} value={form.endpoint} placeholder="https://api.example.com/records"
+            aria-invalid={Boolean(endpointError)} aria-describedby={endpointHintId}
+            onChange={(event) => editEndpoint(event.target.value)}
+            onBlur={(event) => commitEndpoint(event.currentTarget.value)}
+            onPaste={(event) => {
+              const pasted = event.clipboardData.getData("text").trim();
+              if (!/^https?:\/\//i.test(pasted) || /\r|\n/.test(pasted)) return;
+              event.preventDefault();
+              if (pendingJson.params) editEndpoint(pasted);
+              commitEndpoint(pasted);
+            }} />
+          {endpointError ? <span id={endpointHintId} role="alert" className={styles.endpointError}>{endpointError}</span> : (
+            <span id={endpointHintId} className={ui.help} role={endpointNotice ? "status" : undefined}>{endpointNotice || "Paste a URL to fill in its path and query parameters under Request."}</span>
+          )}
+        </div>
+      </div>
       <div className={styles.behavior}>
         <label className={styles.checkbox}><input type="checkbox" checked={form.admin} onChange={(event) => setForm((form) => ({ ...form, admin: event.target.checked }))} /><span>Admin API<span className={styles.checkboxHelp}>Show registered management actions to the Admin audience.</span></span></label>
         <label className={styles.checkbox}><input type="checkbox" checked={form.checkout} onChange={(event) => setForm((form) => ({ ...form, checkout: event.target.checked }))} /><span>Checkout API<span className={styles.checkboxHelp}>Use this response for checkout rather than ordinary records.</span></span></label>
@@ -163,7 +230,7 @@ export function ApiEditor({ api, initialDescription, initialSection, onClose, on
         {form.auth !== "No Auth" && <label className={ui.field}><span className={ui.label}>{form.auth.includes("OAuth") ? "Client secret" : form.auth === "API Key" ? "API key" : form.auth === "Basic Auth" ? "Password / API token" : "Bearer token"}</span><input type="password" autoComplete="new-password" className={ui.input} value={secret} placeholder={configured ? "Leave blank to keep the stored credential" : "Enter a credential"} onChange={(event) => setSecret(event.target.value)} /><span className={ui.help}>New credentials are held only in this editor and sent to your backend when you save.</span></label>}
         {configured && <label className={styles.checkbox}><input type="checkbox" checked={clearCredentials} onChange={(event) => setClearCredentials(event.target.checked)} /><span>Remove the stored API credentials when saving</span></label>}
       </div>
-      <div hidden={tab !== "description"}><label className={ui.field}><span className={ui.label}>MCP tool description</span><textarea rows={6} className={ui.textarea} value={form.description} onChange={(event) => edit("description", event.target.value)} /><span className={ui.help}>Describe the operation, required inputs and side effects. The existing tool identifier is preserved.</span></label></div>
+      <div hidden={tab !== "description"}><label className={ui.field}><span className={ui.label}>MCP tool description</span><textarea rows={6} className={ui.textarea} value={form.description} onChange={(event) => edit("description", event.target.value)} /><span className={ui.help}>{api ? "Describe the operation, required inputs and side effects. The existing tool identifier is preserved." : "Leave this blank to draft a description from the API name, method and input fields when you add it."}</span></label></div>
       <div hidden={tab !== "sample"} className={styles.sampleFields}>
         <label className={ui.field}>
           <span className={ui.label}>Sample response JSON</span>

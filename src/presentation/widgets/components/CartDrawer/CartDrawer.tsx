@@ -8,6 +8,7 @@ import {
   clearCheckoutPending,
   monitorCheckoutWindow,
 } from "../../../../utils/checkout";
+import { getWidgetCommerceMetadata, hasConfiguredCheckout, resolveCartCheckoutUrl } from "../../../../utils/checkout/widgetCommerce";
 import styles from "../../../../styles/cartdrawer.module.css";
 import CartIcon from "../../../../assets/icons/CartIcon";
 import CloseIcon from "../../../../assets/icons/CloseIcon";
@@ -49,46 +50,9 @@ export const CartDrawer: React.FC = () => {
   const totalCount = getTotalCount();
   const subtotal = getSubtotal();
 
-  const metadata = (window as any).__WIDGET_METADATA__ || {};
-  const externalBase =
-    metadata.webCheckoutUrl ||
-    metadata.globalCheckoutUrl ||
-    metadata.checkoutUrl ||
-    metadata.websiteURL ||
-    metadata.website ||
-    metadata.domain ||
-    "";
-
-  // Check item-specific checkout URL first
-  const itemWithCheckout = items.find((i) => i.checkoutUrl);
-  let rawCheckoutUrl = itemWithCheckout?.checkoutUrl || "";
-
-  if (!rawCheckoutUrl && externalBase && typeof externalBase === "string") {
-    const safeBase = externalBase.startsWith("http")
-      ? externalBase
-      : `https://${externalBase}`;
-    try {
-      const parsed = new URL(safeBase);
-      if (!parsed.pathname.includes("checkout")) {
-        parsed.pathname = parsed.pathname.replace(/\/$/, "") + "/checkout";
-      }
-      parsed.searchParams.set("qty", String(totalCount));
-      parsed.searchParams.set("total", subtotal.toFixed(2));
-      rawCheckoutUrl = parsed.toString();
-    } catch {
-      rawCheckoutUrl = `${safeBase}/checkout`;
-    }
-  }
-
-  // Fallback to company product URL if available
-  if (!rawCheckoutUrl) {
-    const itemWithUrl = items.find((i) => i.productUrl);
-    if (itemWithUrl?.productUrl) {
-      rawCheckoutUrl = itemWithUrl.productUrl;
-    }
-  }
-
-  const checkoutUrl = rawCheckoutUrl ? appendChatUrlToCheckout(rawCheckoutUrl) : "";
+  const metadata = getWidgetCommerceMetadata();
+  const destination = resolveCartCheckoutUrl(metadata, items, subtotal);
+  const checkoutUrl = destination ? appendChatUrlToCheckout(destination) : "";
 
   const handleCheckout = () => {
     if (!checkoutUrl) {
@@ -117,11 +81,8 @@ export const CartDrawer: React.FC = () => {
         setCheckoutSuccess(true);
       },
       onClosed: () => {
-        // Checkout window was closed or navigated away
-        console.log("[CartDrawer] Checkout window closed");
-        clearCart();
+        clearCheckoutPending();
         setPendingCheckout(false);
-        setCheckoutSuccess(true);
       },
     });
 
@@ -138,7 +99,7 @@ export const CartDrawer: React.FC = () => {
     };
   }, []);
 
-  if (!isOpen) return null;
+  if (!isOpen || !hasConfiguredCheckout(metadata)) return null;
 
   return (
     <>
@@ -303,14 +264,12 @@ export const CartDrawer: React.FC = () => {
               <span className={styles.summaryValue}>{renderCurrency(subtotal)}</span>
             </div>
 
-            <button
-              type="button"
-              className={styles.checkoutBtn}
-              onClick={handleCheckout}
-            >
-              <CreditCardIcon size={18} />
-              <span>Proceed to Checkout</span>
-            </button>
+            {checkoutUrl && (
+              <button type="button" className={styles.checkoutBtn} onClick={handleCheckout}>
+                <CreditCardIcon size={18} />
+                <span>Proceed to Checkout</span>
+              </button>
+            )}
 
             <button
               type="button"

@@ -5,7 +5,10 @@ import { isWeatherData, readWeatherForecastRows } from "../components/WeatherBlo
 const ENVELOPES = ["data", "result", "response", "payload"];
 const ID_KEYS = ["id", "_id", "key", "$title"];
 const DETAIL_LAYOUTS = ["general", "detail", "details", "profile"];
-const ANCILLARY_ARRAY_KEYS = new Set(["tags", "labels", "attachment", "attachments"]);
+const ANCILLARY_ARRAY_KEYS = new Set([
+  "tags", "labels", "attachment", "attachments", "linkedtickets", "linkedissues",
+  "linkedworkitems", "subtasks", "childtickets", "issuelinks",
+]);
 
 const asObject = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -97,7 +100,7 @@ export function normalizeWidgetRecords(data: unknown, collection?: CollectionRes
     if (detail) return result(candidate, [record]);
     if (nested === undefined) {
       const list = !path ? Object.entries(record).find(([key, value]) =>
-        Array.isArray(value) && !ANCILLARY_ARRAY_KEYS.has(key.toLowerCase()),
+        Array.isArray(value) && !ANCILLARY_ARRAY_KEYS.has(key.toLowerCase().replace(/[_-]/g, "")),
       )?.[1] : undefined;
       return result(candidate, Array.isArray(list) ? list : [record]);
     }
