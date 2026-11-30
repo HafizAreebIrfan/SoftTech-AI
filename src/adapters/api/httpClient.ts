@@ -357,7 +357,7 @@ export const postDownload = async (
     throw new Error("The server did not return a plugin ZIP.");
   }
   const disposition = res.headers.get("Content-Disposition") || "";
-  const rawName = /filename="?([^";]+)"?/i.exec(disposition)?.[1] || "openai-plugin-draft.zip";
+  const rawName = /filename="?([^";]+)"?/i.exec(disposition)?.[1] || "openai-plugin-package.zip";
   const filename = rawName.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 160);
   const blob = await res.blob();
   if (blob.size > 12 * 1024 * 1024) throw new Error("The plugin ZIP exceeds the download limit.");

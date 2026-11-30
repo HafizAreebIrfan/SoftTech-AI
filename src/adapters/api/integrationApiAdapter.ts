@@ -1,6 +1,11 @@
 import { get, postDownload } from "./httpClient";
 
+export type OpenAiExportMode = "submission" | "draft";
+export type OpenAiCategory = "Productivity" | "Creativity" | "Developer Tools" | "Business & Operations" | "Data & Analytics" | "Communication" | "Education & Research" | "Security" | "Finance" | "Healthcare" | "Travel" | "Entertainment" | "Other";
+
 export interface OpenAiPluginInput {
+  mode: OpenAiExportMode;
+  publishingRightsConfirmed?: boolean;
   name?: string;
   version?: string;
   displayName?: string;
@@ -11,22 +16,28 @@ export interface OpenAiPluginInput {
   supportURL?: string;
   privacyPolicyURL?: string;
   termsOfServiceURL?: string;
+  category?: OpenAiCategory;
+  demoRecordingUrl?: string;
+  releaseNotes?: string;
   defaultPrompt?: string[];
   logoPng?: string;
 }
+
+export type OpenAiFinalTextLimits = Record<"name" | "version" | "displayName" | "shortDescription" | "longDescription" | "developerName" | "websiteURL" | "supportURL" | "privacyPolicyURL" | "termsOfServiceURL", number>;
 
 export interface OpenAiPackagePreview {
   mcpUrl: string;
   packageName: string;
   requirements: {
-    draft: true;
-    uploadLimits: Record<string, number>;
-    finalLimits: Record<string, number>;
-    sources: unknown;
-    [key: string]: unknown;
+    finalLimits: OpenAiFinalTextLimits & { defaultPrompt?: { count: number; characters: number } };
+    categories: OpenAiCategory[];
+    reviewInputLimits?: { demoRecordingUrl: number; releaseNotes: number };
+    logo?: { maxBytes: number; minDimension: number; maxDimension: number; square: boolean; format: string };
   };
   authStatus: {
     status: "unresolved" | "deployment_configured";
+    type?: "none" | "oauth" | "mixed";
+    source?: string;
     runtimeTested: false;
     clientMode?: "provided" | "dcr" | "cimd";
     warnings: Array<{ code: string; message: string }>;
@@ -53,10 +64,13 @@ const integrationHubUrl = (baseUrl: string, mcpSlug: string): string => {
 export const integrationApiAdapter = {
   async getOpenAiPreview(baseUrl: string, companyId: string): Promise<OpenAiPackagePreview> {
     const response = await get(`${baseUrl.replace(/\/+$/, "")}/api/companies/${encodeURIComponent(companyId)}/openai-plugin-package`, { silent: true, skipRedirect: true });
-    if (!response?.success || !response.data?.mcpUrl || !response.data?.authStatus) {
+    const data = response?.data;
+    if (!response?.success || typeof data?.mcpUrl !== "string" || !data.mcpUrl || typeof data.packageName !== "string" ||
+        !data.requirements?.finalLimits || !Array.isArray(data.requirements.categories) || !data.requirements.categories.length ||
+        !["unresolved", "deployment_configured"].includes(data.authStatus?.status) || !Array.isArray(data.authStatus.warnings)) {
       throw new Error("Could not load OpenAI package information.");
     }
-    return response.data;
+    return data;
   },
 
   downloadOpenAiPackage(baseUrl: string, companyId: string, payload: OpenAiPluginInput, signal?: AbortSignal) {

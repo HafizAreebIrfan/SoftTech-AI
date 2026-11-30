@@ -1,6 +1,5 @@
 .fieldHeading { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; }
-.fieldHeading h3 { margin:0; font-size:1rem; font-weight:600; }
-.formSection { display:grid; gap:1rem; padding-top:1rem; border-top:1px solid var(--app-card-border); }
+.formSection { display:grid; min-width:0; gap:.85rem; padding-top:1rem; border-top:1px solid var(--app-card-border); }
 .endpoint { display:grid; gap:.7rem; padding:1.25rem 0 1.5rem; border-bottom:1px solid var(--app-card-border); }
 .urlRow { display:flex; gap:.65rem; align-items:center; }
 .urlRow button { flex:0 0 auto; }
@@ -20,7 +19,37 @@
 .exportIcon { flex:0 0 auto; width:2.75rem; height:2.75rem; display:grid; place-items:center; color:var(--app-text-highlighted-heading); background:var(--app-bg-secondary); border:1px solid var(--app-card-border); border-radius:.5rem; }
 .fileInput { font:inherit; font-size:.8rem; color:var(--app-text-secondary); max-width:100%; }
 .fileInput::file-selector-button { padding:.6rem .75rem; color:var(--app-btn-secondary-text); border:1px solid var(--app-btn-secondary-border); background:var(--app-btn-secondary-bg); border-radius:.4rem; margin-right:.75rem; cursor:pointer; }
-.packageContents { display:flex; gap:.6rem; align-items:flex-start; color:var(--app-text-secondary); }
-.packageContents svg { flex:0 0 auto; margin-top:.1rem; }
-.packageContents p { margin:0; font-size:.75rem; line-height:1.7; }
+.exportPanel { display:grid; gap:1.15rem; min-width:0; }
+.responsibilities { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem; margin:0; }
+.responsibilities dt, .guideSteps h3, .formSection h3 { margin:0; color:var(--app-text-heading); font-size:.94rem; font-weight:600; }
+.responsibilities dd, .guideBody, .receipt p { margin:.35rem 0 0; color:var(--app-text-secondary); font-size:.84rem; line-height:1.7; }
+.exportPanel code, .guide code { color:var(--app-text-primary); font:inherit; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; overflow-wrap:anywhere; }
+.configInfo, .configIssue { display:grid; justify-items:start; gap:.4rem; font-size:.8rem; line-height:1.6; color:var(--app-text-secondary); overflow-wrap:anywhere; }
+.configInfo strong, .receipt strong { color:var(--app-text-primary); }
+.configInfo p, .configDetails ul { margin:.25rem 0; }
+.configDetails summary { cursor:pointer; text-decoration:underline; text-underline-offset:.2em; }
+.configDetails ul { padding-inline-start:1.25rem; }
+.receipt { padding:.9rem 1rem; border-left:3px solid var(--app-success-badge-border); background:var(--app-bg-secondary); font-size:.85rem; overflow-wrap:anywhere; }
+.guide { min-width:0; border:1px solid var(--app-card-border); border-radius:.7rem; background:var(--app-card); }
+.guideHeader { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:1rem; padding:1.2rem 1.35rem; border-bottom:1px solid var(--app-card-border); }
+.guideBody { max-width:80ch; padding:1.25rem 1.35rem; margin:0; }
+.guideBody > p, .guideSteps p { margin:0; }
+.guideSteps { display:grid; gap:1.05rem; padding-inline-start:1.5rem; margin:1.25rem 0 0; }
+.guideSteps li { padding-inline-start:.25rem; }
+.guideSteps li::marker { color:var(--app-text-heading); font-weight:600; }
+.guideSteps h3 { margin:0 0 .25rem; }
+.guideBody a, .receipt a { color:var(--app-text-primary); text-decoration:underline; text-underline-offset:.16em; }
+.errorSummary a { color:inherit; text-decoration:underline; text-underline-offset:.16em; }
+.errorSummary ul { margin:.45rem 0 0; padding-inline-start:1.25rem; }
+.formFields { min-width:0; margin:0; padding:0; border:0; display:grid; gap:1.25rem; }
+.formSection h3 span { font-size:.8rem; font-weight:400; color:var(--app-text-secondary); }
+.counter { margin-inline-start:auto; font-size:.75rem; color:var(--app-text-secondary); font-variant-numeric:tabular-nums; }
+.fieldError { margin:0; color:var(--app-error-badge-text); font-size:.78rem; line-height:1.5; }
+.formFields [aria-invalid="true"] { border-color:var(--app-error-badge-border); }
+.attestation, .logoSelection { display:flex; gap:.6rem; align-items:flex-start; }
+.attestation label { font-size:.85rem; font-weight:600; line-height:1.5; cursor:pointer; }
+.attestation input { width:1rem; height:1rem; flex:none; margin:.15rem 0; accent-color:var(--app-accent); }
+.logoSelection { flex-wrap:wrap; align-items:center; color:var(--app-text-secondary); font-size:.78rem; overflow-wrap:anywhere; }
+.guide a:focus-visible, .guide h2:focus-visible, .receipt:focus-visible, .configDetails summary:focus-visible, .attestation input:focus-visible, .fileInput:focus-visible { outline:2px solid var(--app-card-active-border); outline-offset:3px; }
+@media(max-width:700px) { .responsibilities { grid-template-columns:minmax(0,1fr); gap:.85rem; } .guideHeader,.guideBody { padding:1rem; } }
 @media(max-width:600px) { .urlRow { align-items:stretch; flex-direction:column; } .urlRow button { align-self:flex-start; } .sectionIntro { flex-direction:column; } .clientSelect { width:100%; } .exportRow { flex-wrap:wrap; } .exportRow > div { flex-basis:calc(100% - 4rem); } .exportRow > button { margin-left:3.75rem; } }
