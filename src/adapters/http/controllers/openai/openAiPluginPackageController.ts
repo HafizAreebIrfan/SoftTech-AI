@@ -9,8 +9,11 @@ import {
   parseOpenAiExportInput,
 } from "../../../../application/useCases/openai/openAiPluginConfig";
 
-// Inclusion-only and intentionally smaller than the general company API projection.
-export const OPENAI_EXPORT_PROJECTION = Object.freeze({ _id: 0, mcpSlug: 1 } as const);
+import { OPENAI_AUTH_PROJECTION } from "../../../../application/useCases/openai/openAiMcpAuth";
+import { OPENAI_REVIEW_PROJECTION } from "../../../../application/useCases/openai/openAiSubmissionGuide";
+
+// Never load upstream credentials, request defaults, samples or complete API records for an export.
+export const OPENAI_EXPORT_PROJECTION = Object.freeze({ _id: 0, mcpSlug: 1, ...OPENAI_AUTH_PROJECTION, ...OPENAI_REVIEW_PROJECTION } as const);
 export function openAiPluginPackageHeaders(_req: Request, res: Response, next: NextFunction): void {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -25,7 +28,7 @@ export async function loadOpenAiExportCompany(id: string): Promise<OpenAiCompany
 }
 const defaultDependencies: OpenAiExportDependencies = {
   loadCompany: loadOpenAiExportCompany,
-  // Read at request time. Do not load .env, log configuration, or infer from DB auth.
+  // These settings describe the MCP deployment, not its upstream company API clients.
   environment: () => ({
     publicBaseUrl: process.env.PUBLIC_BASE_URL,
     nodeEnv: process.env.NODE_ENV,
@@ -65,7 +68,7 @@ export function createOpenAiPluginPackageControllers(dependencies: OpenAiExportD
       res.setHeader("Content-Length", artifact.zip.length);
       res.status(200).send(artifact.zip);
     } catch (error) {
-      const safe = error instanceof OpenAiExportError ? error : new OpenAiExportError(500, "OPENAI_EXPORT_FAILED", "Unable to create the OpenAI draft package.");
+      const safe = error instanceof OpenAiExportError ? error : new OpenAiExportError(500, "OPENAI_EXPORT_FAILED", "Unable to prepare the OpenAI package.");
       res.status(safe.status).json({ success: false, error: safe.message, code: safe.code });
     }
   };

@@ -3,6 +3,7 @@
     "target": "ES2022",
     "module": "nodenext",
     "moduleResolution": "nodenext",
+    "resolveJsonModule": true,
     "lib": ["ES2022", "DOM"],
     "allowJs": true,
     "outDir": "./dist",

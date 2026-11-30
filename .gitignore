@@ -29,3 +29,4 @@ graphify-out
 *.sw?
 tests
 test
+checks
