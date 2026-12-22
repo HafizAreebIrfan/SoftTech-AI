@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useForgotPasswordStore } from "../../../../hooks";
 import { resetPassword } from "../../../../adapters/api/authApi";
+import { useErrorStore } from "../../../../infrastructure/store/errorStore";
 import {
   EyeIcon,
   EyeOffIcon,
@@ -15,6 +16,7 @@ import styles from "../../../../styles/forgotpassword.module.css";
 
 const ForgotPasswordStep3: FC = () => {
   const navigate = useNavigate();
+  const isServerOffline = useErrorStore((state) => state.isServerOffline);
   const { email, otp, isOtpVerified, clearForgotPassword } =
     useForgotPasswordStore();
   const [showPassword, setShowPassword] = useState(false);
@@ -194,9 +196,9 @@ const ForgotPasswordStep3: FC = () => {
 
         <button
           type="submit"
-          disabled={isPending}
+          disabled={isPending || isServerOffline}
           className={`w-full flex justify-center items-center py-3.5 px-4 rounded-xl text-base font-semibold transition-all duration-200 shadow-sm mt-2 ${styles.primaryActionBtn} ${
-            isPending ? "opacity-70 cursor-not-allowed" : ""
+            isPending || isServerOffline ? "opacity-70 cursor-not-allowed" : ""
           }`}
         >
           {isPending ? "Resetting..." : "Reset password"}

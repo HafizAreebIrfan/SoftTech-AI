@@ -7,6 +7,7 @@ import {
   verifyPasswordResetOtp,
 } from "../../../../adapters/api/authApi";
 import { EmailIcon, LeftArrowIcon } from "../../../../assets/icons";
+import { useErrorStore } from "../../../../infrastructure/store/errorStore";
 import { showToast } from "../../../../utils/toast";
 import { otpSchema } from "../../../../infrastructure/validation/forgotPasswordSchemas";
 import OtpInputGroup from "./components/OtpInputGroup";
@@ -20,6 +21,7 @@ const ForgotPasswordStep2: FC = () => {
     useForgotPasswordStore();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const isServerOffline = useErrorStore((state) => state.isServerOffline);
 
   useEffect(() => {
     if (!email) {
@@ -126,9 +128,9 @@ const ForgotPasswordStep2: FC = () => {
         <button
           type="button"
           onClick={handleContinue}
-          disabled={otp.length !== 6 || isVerifying}
+          disabled={otp.length !== 6 || isVerifying || isServerOffline}
           className={`w-full flex justify-center items-center py-3.5 px-4 rounded-xl text-base font-semibold transition-all duration-200 shadow-sm ${styles.primaryActionBtn} ${
-            otp.length !== 6 || isVerifying
+            otp.length !== 6 || isVerifying || isServerOffline
               ? "opacity-70 cursor-not-allowed"
               : ""
           }`}
@@ -143,9 +145,9 @@ const ForgotPasswordStep2: FC = () => {
           <button
             type="button"
             onClick={() => resendOtp()}
-            disabled={isResending || cooldown > 0}
+            disabled={isResending || cooldown > 0 || isServerOffline}
             className={`${styles.resendButton} ${
-              isResending || cooldown > 0 ? styles.buttonDisabled : ""
+              isResending || cooldown > 0 || isServerOffline ? styles.buttonDisabled : ""
             }`}
           >
             {cooldown > 0

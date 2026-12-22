@@ -6,7 +6,9 @@ import type { ApiEditorProps } from "../../../interfaces/common/apiEditor.interf
 import type { ApiBodyMode } from "../../../types/apiBody.types";
 import { parseApiFields, type ApiFieldRow } from "../../../utils/mcp/apiFieldRows";
 import { ApiFieldsEditor } from "./ApiFieldsEditor";
+import { useErrorStore } from "../../../infrastructure/store/errorStore";
 import { WorkspaceDialog } from "../company/WorkspaceDialog";
+import { OAuthCallbackGuide } from "../common/OAuthCallbackGuide";
 import ui from "../../../styles/workspace.module.css";
 import styles from "../../../styles/apiEditor.module.css";
 
@@ -27,6 +29,7 @@ const rowsOf = (value: unknown, dynamic: boolean) => {
 };
 
 export function ApiEditor({ api, companyName, initialDescription, initialSection, onClose, onSave, onAnalyzeSample, saving, error }: ApiEditorProps) {
+  const isServerOffline = useErrorStore((state) => state.isServerOffline);
   const original = useMemo(() => ({ name: String(api?.name || ""), endpoint: `${api?.baseUrl || ""}${api?.endpoint || ""}`, method: String(api?.method || "GET"), auth: normalizeAuth(api?.authType), authHeader: String(api?.authHeader || "x-api-key"), clientId: String(api?.oauth?.clientId || ""), tokenUrl: String(api?.oauth?.tokenUrl || ""), authorizationUrl: String(api?.oauth?.authorizationUrl || ""), scopes: (api?.oauth?.scopes || []).join(" "), description: String(api?.mcpDescription || ""), partialUpdates: (api?.uiConfig?.inlineEdit as { partialUpdates?: boolean } | undefined)?.partialUpdates === true, admin: api?.audience === "admin", checkout: typeof api?.isCheckout === "boolean" ? api.isCheckout : api?.isCheckoutApi === true, realtime: api?.isRealtimeApi === true, checkoutUrl: String(api?.webCheckoutUrl || ""), mobileLink: String(api?.mobileDeepLinkUrl || api?.mobileDeepLink || ""), streamUrl: String(api?.streamUrl || "") }), [api]);
   const [form, setForm] = useState(() => ({ ...original, description: initialDescription ?? original.description }));
   const initialFields = useMemo(() => ({ params: rowsOf(api?.params, true), headers: rowsOf(api?.headers, false), body: rowsOf(api?.body, true) }), [api]);
@@ -47,14 +50,16 @@ export function ApiEditor({ api, companyName, initialDescription, initialSection
   const sampleHelpId = useId();
   const sampleLoad = useRef(0);
   const [readingSample, setReadingSample] = useState(false);
-  const requestChanged = !api || bodyMode !== initialBodyMode || JSON.stringify(form) !== JSON.stringify(original) || dirtyFields.length > 0 || secret !== "" || basicUsername !== "" || clearCredentials;
+  const hasFormEdits = bodyMode !== initialBodyMode || JSON.stringify(form) !== JSON.stringify(original) || dirtyFields.length > 0 || secret !== "" || basicUsername !== "" || clearCredentials;
+  const requestChanged = !api || hasFormEdits;
   const sampleChanged = sample !== originalSample;
   const pendingFields = Object.values(pendingJson).some(Boolean);
   const [endpointNotice, setEndpointNotice] = useState("");
   const [endpointError, setEndpointError] = useState("");
   const endpointHintId = useId();
+  const hasUnsavedEdits = hasFormEdits || sampleChanged || pendingFields;
   const changed = requestChanged || sampleChanged || pendingFields;
-  const close = () => { if (saving) return; if (changed || readingSample) setDiscard(true); else onClose(); };
+  const close = () => { if (saving) return; if (hasUnsavedEdits || readingSample) setDiscard(true); else onClose(); };
   const edit = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const editEndpoint = (value: string) => { edit("endpoint", value); setEndpointNotice(""); setEndpointError(""); };
   const prepareEndpoint = (value: string) => {
@@ -185,8 +190,8 @@ export function ApiEditor({ api, companyName, initialDescription, initialSection
   const configured = api?.hasApiKey || api?.hasBearerToken || api?.hasOAuthSecret || api?.hasBasicCredentials || Boolean(api?.oauth?.hasOAuthSecret) || initialFields.headers.rows.some((row) => Boolean(row.hasApiKey || row.hasBearerToken || row.hasOAuthSecret));
   return <WorkspaceDialog title={api ? `Edit ${api.name || "API"}` : "Add an API"} description="Changes stay in this editor until saved. Stored credentials are not returned to your browser." onClose={close} footer={<>
     <button type="button" className={ui.button} disabled={saving} onClick={close}>Cancel</button>
-    <button type="button" className={ui.button} disabled={saving || readingSample} onClick={() => save(true)}>{changed ? "Save & open test" : "Test API"}</button>
-    <button type="button" className={ui.primary} onClick={() => save()} disabled={saving || readingSample || !changed}><Save size={15} />{saving ? "Saving…" : api ? "Save API" : "Add API"}</button>
+    <button type="button" className={ui.button} disabled={saving || isServerOffline || readingSample} onClick={() => save(true)}>{changed ? "Save & open test" : "Test API"}</button>
+    <button type="button" className={ui.primary} onClick={() => save()} disabled={saving || isServerOffline || readingSample || !hasUnsavedEdits}><Save size={15} />{saving ? "Saving…" : api ? "Save API" : "Add API"}</button>
   </>}>
     <div className={ui.form}>
       {discard && <div className={ui.notice}><p>Discard the unsaved changes in this editor?</p><div className={ui.actions}><button type="button" className={ui.danger} onClick={onClose}>Discard changes</button><button type="button" className={ui.button} onClick={() => setDiscard(false)}>Keep editing</button></div></div>}
@@ -215,7 +220,7 @@ export function ApiEditor({ api, companyName, initialDescription, initialSection
         <label className={styles.checkbox}><input type="checkbox" checked={form.admin} onChange={(event) => setForm((form) => ({ ...form, admin: event.target.checked }))} /><span>Admin API<span className={styles.checkboxHelp}>Show registered management actions to the Admin audience.</span></span></label>
         <label className={styles.checkbox}><input type="checkbox" checked={form.checkout} onChange={(event) => setForm((form) => ({ ...form, checkout: event.target.checked }))} /><span>Checkout API<span className={styles.checkboxHelp}>Use this response for checkout rather than ordinary records.</span></span></label>
         <label className={styles.checkbox}><input type="checkbox" checked={form.realtime} onChange={(event) => setForm((form) => ({ ...form, realtime: event.target.checked }))} /><span>WebSocket / live updates<span className={styles.checkboxHelp}>Connect to the registered WebSocket or event stream.</span></span></label>
-        {form.checkout && <div className={ui.gridTwo}><label className={ui.field}><span className={ui.label}>Web checkout URL</span><input className={ui.input} value={form.checkoutUrl} onChange={(event) => edit("checkoutUrl", event.target.value)} /></label><label className={ui.field}><span className={ui.label}>Mobile checkout deep link</span><input className={ui.input} value={form.mobileLink} onChange={(event) => edit("mobileLink", event.target.value)} /></label></div>}
+        {form.checkout && <div className={ui.gridTwo}><label className={ui.field}><span className={ui.label}>Web checkout URL</span><input className={ui.input} value={form.checkoutUrl} onChange={(event) => edit("checkoutUrl", event.target.value)} /></label><label className={ui.field}><span className={ui.label}>Mobile app link (Universal / App Link)</span><input className={ui.input} placeholder="https://shop.example.com/checkout" value={form.mobileLink} onChange={(event) => edit("mobileLink", event.target.value)} /><span className={ui.help}>{/^[a-z][a-z0-9+.-]*:\/\//i.test(form.mobileLink.trim()) && !/^https?:\/\//i.test(form.mobileLink.trim()) ? "Custom schemes may be blocked by AI hosts. Prefer an HTTPS Universal/App Link with a web fallback." : "Prefer an HTTPS Universal Link (iOS) or App Link (Android)."}</span></label></div>}
         {form.realtime && <label className={ui.field}><span className={ui.label}>WebSocket / event-stream URL</span><input className={ui.input} value={form.streamUrl} onChange={(event) => edit("streamUrl", event.target.value)} placeholder="wss://api.example.com/updates" /></label>}
       </div>
       <div className={styles.tabs} aria-label="API editor sections">{[["request", "Request"], ["auth", "Authentication"], ["description", "Tool description"], ["sample", "Sample response"]].map(([key, label]) => <button type="button" key={key} className={tab === key ? styles.tabActive : styles.tab} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
@@ -225,7 +230,7 @@ export function ApiEditor({ api, companyName, initialDescription, initialSection
       <div hidden={tab !== "auth"} className={styles.fieldGroups}>
         <label className={ui.field}><span className={ui.label}>Authentication type</span><select className={ui.select} value={form.auth} onChange={(event) => { edit("auth", event.target.value); setSecret(""); setBasicUsername(""); }}>{!authOptions.includes(form.auth) && <option>{form.auth}</option>}{authOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
         {form.auth === "API Key" && <label className={ui.field}><span className={ui.label}>API key header</span><input className={ui.input} value={form.authHeader} onChange={(event) => edit("authHeader", event.target.value)} /></label>}
-        {form.auth.includes("OAuth") && <><label className={ui.field}><span className={ui.label}>Token URL</span><input className={ui.input} value={form.tokenUrl} onChange={(event) => edit("tokenUrl", event.target.value)} /></label>{form.auth === "User OAuth" && <label className={ui.field}><span className={ui.label}>Authorization URL</span><input className={ui.input} value={form.authorizationUrl} onChange={(event) => edit("authorizationUrl", event.target.value)} /></label>}<div className={ui.gridTwo}><label className={ui.field}><span className={ui.label}>Client ID</span><input className={ui.input} value={form.clientId} onChange={(event) => edit("clientId", event.target.value)} /></label><label className={ui.field}><span className={ui.label}>Scopes (space separated)</span><input className={ui.input} value={form.scopes} onChange={(event) => edit("scopes", event.target.value)} /></label></div></>}
+        {form.auth.includes("OAuth") && <>{form.auth === "User OAuth" && <OAuthCallbackGuide compact />}<label className={ui.field}><span className={ui.label}>Token URL</span><input className={ui.input} value={form.tokenUrl} onChange={(event) => edit("tokenUrl", event.target.value)} /></label>{form.auth === "User OAuth" && <label className={ui.field}><span className={ui.label}>Authorization URL</span><input className={ui.input} value={form.authorizationUrl} onChange={(event) => edit("authorizationUrl", event.target.value)} /></label>}<div className={ui.gridTwo}><label className={ui.field}><span className={ui.label}>Client ID</span><input className={ui.input} value={form.clientId} onChange={(event) => edit("clientId", event.target.value)} /></label><label className={ui.field}><span className={ui.label}>Scopes (space separated)</span><input className={ui.input} value={form.scopes} onChange={(event) => edit("scopes", event.target.value)} /></label></div></>}
         {form.auth === "Basic Auth" && <label className={ui.field}><span className={ui.label}>Basic username / email</span><input autoComplete="username" className={ui.input} value={basicUsername} placeholder={configured ? "Fill only when replacing stored credentials" : "Username or email"} onChange={(event) => setBasicUsername(event.target.value)} /></label>}
         {form.auth !== "No Auth" && <label className={ui.field}><span className={ui.label}>{form.auth.includes("OAuth") ? "Client secret" : form.auth === "API Key" ? "API key" : form.auth === "Basic Auth" ? "Password / API token" : "Bearer token"}</span><input type="password" autoComplete="new-password" className={ui.input} value={secret} placeholder={configured ? "Leave blank to keep the stored credential" : "Enter a credential"} onChange={(event) => setSecret(event.target.value)} /><span className={ui.help}>New credentials are held only in this editor and sent to your backend when you save.</span></label>}
         {configured && <label className={styles.checkbox}><input type="checkbox" checked={clearCredentials} onChange={(event) => setClearCredentials(event.target.checked)} /><span>Remove the stored API credentials when saving</span></label>}

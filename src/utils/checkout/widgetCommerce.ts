@@ -47,7 +47,42 @@ function checkoutTemplates(metadata: Metadata): string[] {
   const api = (metadata.isCheckout ?? metadata.isCheckoutApi) !== false
     ? inspectTemplate(metadata.webCheckoutUrl)
     : undefined;
-  return Array.from(new Set([global, api].filter((template): template is string => Boolean(template))));
+  const mobile = (metadata.isCheckout ?? metadata.isCheckoutApi) !== false
+    ? inspectTemplate(metadata.mobileDeepLinkUrl ?? metadata.mobileDeepLink)
+    : undefined;
+  const isMobile = String(metadata.platformType || "").toLowerCase() === "mobile";
+  const ordered = isMobile ? [mobile, api, global] : [global, api, mobile];
+  return Array.from(new Set(ordered.filter((template): template is string => Boolean(template))));
+}
+
+export interface CheckoutActionTargets {
+  webUrl?: string;
+  mobileAppUrl?: string;
+  preferredUrl?: string;
+  isCustomSchemeOnly: boolean;
+}
+
+export function resolveCheckoutActionTargets(metadata: Metadata, record: RecordValues, values: RecordValues = {}): CheckoutActionTargets {
+  const auth = readAuth(metadata);
+  const webTemplate = ((metadata.isCheckout ?? metadata.isCheckoutApi) !== false ? inspectTemplate(metadata.webCheckoutUrl) : undefined)
+    ?? ((auth.hasGlobalCheckout ?? metadata.hasGlobalCheckout) !== false ? inspectTemplate(auth.globalCheckoutUrl) ?? inspectTemplate(metadata.globalCheckoutUrl) : undefined);
+  const rawMobile = (metadata.isCheckout ?? metadata.isCheckoutApi) !== false ? (metadata.mobileDeepLinkUrl ?? metadata.mobileDeepLink) : undefined;
+  const mobileTemplate = inspectTemplate(rawMobile);
+  const webUrl = webTemplate ? resolveTemplate(webTemplate, record, values) : undefined;
+  const mobileAppUrl = mobileTemplate ? resolveTemplate(mobileTemplate, record, values) : undefined;
+  const isMobile = String(metadata.platformType || "").toLowerCase() === "mobile";
+  const isCustomSchemeOnly = Boolean(
+    typeof rawMobile === "string" &&
+    /^[a-z][a-z0-9+.-]*:\/\//i.test(rawMobile.trim()) &&
+    !/^https?:\/\//i.test(rawMobile.trim()) &&
+    !webUrl
+  );
+  return {
+    webUrl,
+    mobileAppUrl,
+    preferredUrl: (isMobile ? mobileAppUrl ?? webUrl : webUrl ?? mobileAppUrl),
+    isCustomSchemeOnly,
+  };
 }
 
 function resolveTemplate(template: string, record: RecordValues, values: RecordValues): string | undefined {

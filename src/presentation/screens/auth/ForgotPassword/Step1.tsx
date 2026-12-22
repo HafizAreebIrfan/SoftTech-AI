@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useThemeStore, useForgotPasswordStore } from "../../../../hooks";
 import { requestPasswordResetOtp } from "../../../../adapters/api/authApi";
+import { useErrorStore } from "../../../../infrastructure/store/errorStore";
 import { LeftArrowIcon, LockIcon } from "../../../../assets/icons";
 import { showToast } from "../../../../utils/toast";
 import { emailSchema } from "../../../../infrastructure/validation/forgotPasswordSchemas";
@@ -10,6 +11,7 @@ import styles from "../../../../styles/forgotpassword.module.css";
 
 const ForgotPasswordStep1: FC = () => {
   const navigate = useNavigate();
+  const isServerOffline = useErrorStore((state) => state.isServerOffline);
   const { colors } = useThemeStore();
   const { email, setEmail, setOtpVerified } = useForgotPasswordStore();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -93,9 +95,9 @@ const ForgotPasswordStep1: FC = () => {
 
         <button
           type="submit"
-          disabled={isPending}
+          disabled={isPending || isServerOffline}
           className={`cursor-pointer w-full flex justify-center items-center py-3.5 px-4 rounded-xl text-base font-semibold transition-all duration-200 shadow-sm ${styles.primaryActionBtn} ${
-            isPending
+            isPending || isServerOffline
               ? "opacity-70 cursor-not-allowed"
               : "hover:shadow-md"
           }`}

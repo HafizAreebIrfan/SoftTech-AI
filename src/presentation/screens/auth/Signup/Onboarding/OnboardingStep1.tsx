@@ -11,6 +11,7 @@ import {
 } from "../../../../../infrastructure/store/signupStore";
 import { stepTwoSchema } from "../../../../../infrastructure/validation/signupSchemas";
 import { useSignupContext } from "../index";
+import { OAuthCallbackGuide } from "../../../../components/common/OAuthCallbackGuide";
 import {
   DatabaseIcon,
   TrashIcon,
@@ -1309,6 +1310,7 @@ const OnboardingStep1: FC = () => {
 
                                 {Boolean(api.isUserOAuth) && (
                                   <div>
+                                    <OAuthCallbackGuide compact />
                                     <label
                                       className={[styles.fieldLabel, viewStyles.text117].filter(Boolean).join(" ")}
 

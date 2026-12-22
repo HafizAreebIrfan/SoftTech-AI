@@ -81,6 +81,18 @@ export function getToolInput(): Record<string, any> | undefined {
     (typeof window !== "undefined" ? (window as any).__WIDGET_DATA__?.toolInput : undefined);
 }
 
+export type HostClientKind = "chatgpt" | "claude" | "cursor" | "gemini" | "mcp-app" | "browser";
+
+export function getHostClientHint(metadata?: Record<string, unknown>): HostClientKind {
+  const metaHost = String(metadata?.hostClient || "").toLowerCase();
+  if (metaHost === "chatgpt" || metaHost === "claude" || metaHost === "cursor" || metaHost === "gemini") {
+    return metaHost;
+  }
+  if (getOpenAi()) return "chatgpt";
+  if (connectedApp) return "mcp-app";
+  return "browser";
+}
+
 export function openExternalUrl(href: string): void {
   let url: URL;
   try { url = new URL(href); } catch { return; }

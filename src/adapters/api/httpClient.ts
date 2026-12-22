@@ -24,7 +24,60 @@ export class HttpStatusError extends Error {
   }
 }
 
-const handleHttpError = (res: Response, url: string, options?: RequestOptions) => {
+export class ServerOfflineError extends Error {
+  constructor(message = "Server is currently unreachable. Actions are paused until connection is restored.") {
+    super(message);
+    this.name = "ServerOfflineError";
+  }
+}
+
+let lastOfflineToastAt = 0;
+function notifyServerOffline(message: string, silent?: boolean) {
+  useErrorStore.getState().markServerOffline(message);
+  if (silent) return;
+  const now = Date.now();
+  if (now - lastOfflineToastAt > 4000) {
+    lastOfflineToastAt = now;
+    showToast(message, "error");
+  }
+}
+
+function assertServerOnline(silent?: boolean) {
+  const state = useErrorStore.getState();
+  if (state.isServerOffline) {
+    notifyServerOffline(state.serverOfflineMessage, silent);
+    throw new ServerOfflineError(state.serverOfflineMessage);
+  }
+}
+
+function isNetworkFailure(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  if (error instanceof ServerOfflineError) return false;
+  const msg = String((error as { message?: string }).message || "");
+  return error instanceof TypeError || /failed to fetch|networkerror|network request failed|load failed/i.test(msg);
+}
+
+export async function probeServerHealth(): Promise<boolean> {
+  const baseUrl = env.isDev ? env.apiBaseUrlLocal : env.apiBaseUrl;
+  try {
+    const res = await fetch(`${baseUrl}/api/health`, { method: "GET", credentials: "include" });
+    if (!criticalStatuses.includes(res.status)) {
+      useErrorStore.getState().markServerOnline();
+      return true;
+    }
+  } catch {
+    // Still unreachable
+  }
+  return false;
+}
+
+const handleHttpError = (res: Response, _url: string, options?: RequestOptions) => {
+  if (criticalStatuses.includes(res.status)) {
+    notifyServerOffline(
+      `Server is temporarily unreachable (${res.status}). Actions are paused until connection is restored.`,
+      options?.silent,
+    );
+  }
   if (options?.silent) return;
 
   if (criticalStatuses.includes(res.status) && !options?.skipRedirect) {
@@ -32,9 +85,11 @@ const handleHttpError = (res: Response, url: string, options?: RequestOptions) =
       status: res.status,
       title: `Service Unavailable (${res.status})`,
       message: `The server is temporarily unreachable or undergoing maintenance.`,
-      onRetry: () => {
-        useErrorStore.getState().clearError();
-        window.location.reload();
+      onRetry: async () => {
+        const ok = await probeServerHealth();
+        if (ok) {
+          useErrorStore.getState().clearError();
+        }
       },
     });
   } else if (res.status >= 500) {
@@ -160,6 +215,7 @@ export const get = async (
   url: string,
   options?: RequestOptions,
 ): Promise<any> => {
+  assertServerOnline(options?.silent);
   try {
     const res = await fetch(url, {
       method: "GET",
@@ -193,17 +249,13 @@ export const get = async (
           `HTTP error! status: ${res.status}`,
       );
     }
+    useErrorStore.getState().markServerOnline();
     return res.json();
   } catch (error: any) {
-    if (!options?.silent) {
+    if (isNetworkFailure(error)) {
+      notifyServerOffline("Server is unreachable. Actions are paused until connection is restored.", options?.silent);
+    } else if (!options?.silent) {
       console.error("Centralized API Get Error:", error);
-      if (
-        error.message &&
-        (error.message.includes("Failed to fetch") ||
-          error.message.includes("fetch"))
-      ) {
-        showToast("Server is unreachable. Please try again later.", "error");
-      }
     }
     throw error;
   }
@@ -214,6 +266,7 @@ export const post = async (
   payload: unknown,
   options?: PostOptions,
 ): Promise<any> => {
+  assertServerOnline(options?.silent);
   try {
     const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
     const res = await fetch(url, {
@@ -255,17 +308,13 @@ export const post = async (
       );
     }
 
+    useErrorStore.getState().markServerOnline();
     return res.json();
   } catch (error: any) {
-    if (!options?.silent) {
+    if (isNetworkFailure(error)) {
+      notifyServerOffline("Server is unreachable. Actions are paused until connection is restored.", options?.silent);
+    } else if (!options?.silent) {
       console.error("Centralized API Post Error:", error);
-      if (
-        error.message &&
-        (error.message.includes("Failed to fetch") ||
-          error.message.includes("fetch"))
-      ) {
-        showToast("Server is unreachable. Please try again later.", "error");
-      }
     }
     throw error;
   }
@@ -276,6 +325,7 @@ export const put = async (
   payload: unknown,
   options?: RequestOptions,
 ): Promise<any> => {
+  assertServerOnline(options?.silent);
   try {
     const res = await fetch(url, {
       method: "PUT",
@@ -311,17 +361,13 @@ export const put = async (
       );
     }
 
+    useErrorStore.getState().markServerOnline();
     return res.json();
   } catch (error: any) {
-    if (!options?.silent) {
+    if (isNetworkFailure(error)) {
+      notifyServerOffline("Server is unreachable. Actions are paused until connection is restored.", options?.silent);
+    } else if (!options?.silent) {
       console.error("Centralized API Put Error:", error);
-      if (
-        error.message &&
-        (error.message.includes("Failed to fetch") ||
-          error.message.includes("fetch"))
-      ) {
-        showToast("Server is unreachable. Please try again later.", "error");
-      }
     }
     throw error;
   }
@@ -336,6 +382,7 @@ export const postDownload = async (
   signal?: AbortSignal,
   retried = false,
 ): Promise<DownloadResponse> => {
+  assertServerOnline(false);
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/zip", ...getAuthHeaders() },

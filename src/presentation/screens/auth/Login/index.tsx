@@ -1,6 +1,7 @@
 import { FC, useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { login } from "../../../../adapters/api/authApi";
+import { useErrorStore } from "../../../../infrastructure/store/errorStore";
 import { isDashboardOnboardingDone } from "../Signup/Onboarding/onboardingStep";
 import {
   EmailIcon,
@@ -33,6 +34,7 @@ const loginSchema = z.object({
 });
 
 const Login: FC = () => {
+  const isServerOffline = useErrorStore((state) => state.isServerOffline);
   const { colors, isDark, toggleTheme } = useThemeStore();
   const { setAuth } = useAuthStore();
   const { email, password, showPassword, togglepasswordvis } = useLoginStore();
@@ -420,8 +422,8 @@ const Login: FC = () => {
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={isPending}
-                className={`cursor-pointer w-full flex justify-center py-3.5 px-4 border border-transparent rounded-xl shadow-sm text-base font-bold transition-all duration-300 transform ${isPending ? "opacity-70 cursor-not-allowed" : "hover:-translate-y-0.5 hover:shadow-lg"} ${styles.submitBtn}`}
+                disabled={isPending || isServerOffline}
+                className={`cursor-pointer w-full flex justify-center py-3.5 px-4 border border-transparent rounded-xl shadow-sm text-base font-bold transition-all duration-300 transform ${isPending || isServerOffline ? "opacity-70 cursor-not-allowed" : "hover:-translate-y-0.5 hover:shadow-lg"} ${styles.submitBtn}`}
               >
                 {isPending ? (
                   <span className="flex items-center gap-2">

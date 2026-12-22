@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { BracesIcon as Braces, ChevronDownIcon as ChevronDown, FileJsonIcon as FileJson, PencilIcon as Pencil, Plus, RefreshIcon as RefreshCw, SearchIcon as Search, SparklesIcon as Sparkles, TrashIcon as Trash2, UploadIcon } from "../../../../assets/icons";
+import { BracesIcon as Braces, ChevronDownIcon as ChevronDown, FileJsonIcon as FileJson, KeyIcon, PencilIcon as Pencil, Plus, RefreshIcon as RefreshCw, SearchIcon as Search, SparklesIcon as Sparkles, TrashIcon as Trash2, UploadIcon } from "../../../../assets/icons";
 import { analyzeSingleCompanyApi } from "../../../../adapters/api/authApi";
-import { manageCompanyApi, importCompanyApis, saveCompanyApiDisplay, type ApiDisplayUpdate } from "../../../../adapters/api/companyManagementApi";
+import { manageCompanyApi, importCompanyApis, saveCompanyApiDisplay, updateCompanyApisAuth, type ApiDisplayUpdate } from "../../../../adapters/api/companyManagementApi";
 import { prepareCompanyApiImport, type CompanyApiImportPreview } from "../../../../domain/company/companyApiImport";
 import { hasSampleResponse, savedApiId, selectSavedTestApi } from "../../../../domain/company/apiManagementEditor";
 import type { ApiConnection } from "../../../../interfaces/auth/signup.interface";
@@ -12,8 +12,11 @@ import { authenticationLabel, type CompanySnapshot, type SavedApi } from "../../
 import { resolveApiUiPreferences } from "../../../../utils/mcp/apiUiPreferences";
 import { generateNewMcpDescription, formatMcpDescriptionWithAi } from "../../../../utils/mcp";
 import { useAuthStore } from "../../../../infrastructure/store/authStore";
+import { useErrorStore } from "../../../../infrastructure/store/errorStore";
 import { ApiEditor } from "../../../components/api/ApiEditor";
+import { BulkAuthModal } from "../../../components/api/BulkAuthModal";
 import { SavedApiTestDialog } from "../../../components/api/SavedApiTestDialog";
+import type { BulkAuthChanges, BulkAuthTarget } from "../../../../types/bulkAuth.types";
 import { CompanyDataState } from "../../../components/company/CompanyDataState";
 import { WorkspaceDialog } from "../../../components/company/WorkspaceDialog";
 import ui from "../../../../styles/workspace.module.css";
@@ -38,6 +41,8 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
   const editGuard = useRef(false);
   const [remove, setRemove] = useState<{ api: SavedApi; snapshot: CompanySnapshot } | null>(null);
   const [testTarget, setTestTarget] = useState<TestTarget | null>(null);
+  const [bulkAuthSnapshot, setBulkAuthSnapshot] = useState<CompanySnapshot | null>(null);
+  const bulkAuthGuard = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -45,6 +50,7 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
   const [widgetDrafts, setWidgetDrafts] = useState<Record<string, Pick<SavedApi, "isWidgetEnabled" | "isMapViewEnabled">>>({});
   const [draftBase, setDraftBase] = useState<CompanySnapshot | null>(null);
   const savingDisplay = useRef(false);
+  const isServerOffline = useErrorStore((state) => state.isServerOffline);
   const company = query.data;
 
   useEffect(() => {
@@ -59,7 +65,7 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
     if (importState && useAuthStore.getState().user?.id !== importState.snapshot._id) { setImportState(null); setError(""); setMessage(""); }
   }, [company?._id, importState]);
 
-  const preventNavigation = Boolean(editor || testTarget || importState || Object.keys(widgetDrafts).length);
+  const preventNavigation = Boolean(editor || testTarget || importState || bulkAuthSnapshot || Object.keys(widgetDrafts).length);
   useEffect(() => {
     if (!preventNavigation) return;
     const protect = (event: Event) => event.preventDefault();
@@ -174,6 +180,30 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
       if (mounted.current) setBusy(false);
     }
   };
+  const saveBulkAuth = async (targets: BulkAuthTarget[], authChanges: BulkAuthChanges) => {
+    if (!bulkAuthSnapshot || bulkAuthGuard.current) return;
+    const snapshot = bulkAuthSnapshot;
+    if (useAuthStore.getState().user?.id !== snapshot._id) {
+      setError("The active company changed. Reopen the authentication editor.");
+      return;
+    }
+    bulkAuthGuard.current = true;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await updateCompanyApisAuth(snapshot, targets, authChanges);
+      if (!mounted.current || useAuthStore.getState().user?.id !== snapshot._id) return;
+      saveSnapshot(response.data, snapshot._id);
+      setBulkAuthSnapshot(null);
+      setMessage(`Authentication updated for ${targets.length} API${targets.length === 1 ? "" : "s"}. Reconnect existing MCP clients to use the updated credentials.`);
+    } catch (err) {
+      if (mounted.current && useAuthStore.getState().user?.id === snapshot._id) {
+        setError(err instanceof Error ? err.message : "Could not update authentication for the selected APIs.");
+      }
+    } finally {
+      bulkAuthGuard.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
   const analyzeSample = async (sampleJson: string) => {
     if (!editor?.api || editGuard.current) return;
     const { api, snapshot } = editor;
@@ -209,17 +239,17 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
   };
   if (!company) return <CompanyDataState loading={query.isPending} error={query.error} onRetry={() => query.refetch()} />;
   const hasDrafts = Object.keys(widgetDrafts).length > 0;
-  const actionsLocked = busy || hasDrafts || Boolean(editor || testTarget || remove || importState);
+  const actionsLocked = busy || isServerOffline || hasDrafts || Boolean(editor || testTarget || remove || importState || bulkAuthSnapshot);
   const hasWidgetTools = company.apis.some((api) => api.bodyMode !== "multipart");
   const filtered = company.apis.filter((api) => `${api.name} ${api.endpoint} ${api.method} ${api.mcpToolName}`.toLowerCase().includes(search.toLowerCase()));
   return <div className={`${ui.page} ${!embedMode ? styles.standalone : ""}`}>
     <div className={ui.pageHeader}><div><h1 className={ui.title}>API management</h1><p className={ui.description}>Manage the requests behind your MCP tools. Credentials stay on your server.</p></div><div className={ui.actions}><button type="button" className={ui.button} disabled={actionsLocked} onClick={() => { setError(""); setImportState({ snapshot: company }); }}><UploadIcon size={16} />Import APIs</button><button type="button" className={ui.primary} disabled={actionsLocked} onClick={() => { setError(""); setEditor({ snapshot: company }); }}><Plus size={16} />Add API</button></div></div>
     {legacyDraft && <p className={ui.notice}>An older unsaved draft is still stored in this browser. It has not replaced the server configuration and will not be deleted automatically. Review the saved APIs before making new edits.</p>}
     {message && <p className={styles.feedback} role="status">{message}</p>}
-    {error && !editor && !remove && !testTarget && !importState && <p className={ui.error} role="alert">{error}</p>}
-    {hasDrafts && <div className={styles.draftBanner}><span>{Object.keys(widgetDrafts).length} APIs have unsaved display changes.</span><div className={ui.actions}><button type="button" className={ui.button} disabled={busy} onClick={() => { setWidgetDrafts({}); setDraftBase(null); }}>Discard</button><button className={ui.primary} disabled={busy} type="button" onClick={saveWidgets}>{busy ? "Saving…" : "Save display changes"}</button></div></div>}
-    <div className={styles.toolbar}><label className={styles.search}><Search size={16} /><input className={ui.input} aria-label="Search APIs" placeholder="Search by name, path or method" value={search} onChange={(event) => setSearch(event.target.value)} /></label><button className={ui.button} type="button" onClick={() => query.refetch()} disabled={busy || query.isFetching || hasDrafts}><RefreshCw size={15} />Refresh</button><span className={styles.apiCount}>{company.apis.length} saved APIs</span></div>
-    <div className={ui.actions}><button className={ui.button} type="button" disabled={busy || !hasWidgetTools} onClick={() => toggleAll(true)}>Enable all widgets</button><button className={ui.button} type="button" disabled={busy || !hasWidgetTools} onClick={() => toggleAll(false)}>Text only for all</button></div>
+    {error && !editor && !remove && !testTarget && !importState && !bulkAuthSnapshot && <p className={ui.error} role="alert">{error}</p>}
+    {hasDrafts && <div className={styles.draftBanner}><span>{Object.keys(widgetDrafts).length} APIs have unsaved display changes.</span><div className={ui.actions}><button type="button" className={ui.button} disabled={busy} onClick={() => { setWidgetDrafts({}); setDraftBase(null); }}>Discard</button><button className={ui.primary} disabled={busy || isServerOffline} type="button" onClick={saveWidgets}>{busy ? "Saving…" : "Save display changes"}</button></div></div>}
+    <div className={styles.toolbar}><label className={styles.search}><Search size={16} /><input className={ui.input} aria-label="Search APIs" placeholder="Search by name, path or method" value={search} onChange={(event) => setSearch(event.target.value)} /></label><button className={ui.button} type="button" onClick={() => query.refetch()} disabled={busy || isServerOffline || query.isFetching || hasDrafts}><RefreshCw size={15} />Refresh</button><span className={styles.apiCount}>{company.apis.length} saved APIs</span></div>
+    <div className={ui.actions}><button className={ui.button} type="button" disabled={busy || isServerOffline || !hasWidgetTools} onClick={() => toggleAll(true)}>Enable all widgets</button><button className={ui.button} type="button" disabled={busy || isServerOffline || !hasWidgetTools} onClick={() => toggleAll(false)}>Text only for all</button><button className={ui.button} type="button" disabled={actionsLocked || !company.apis.length} onClick={() => { setError(""); setBulkAuthSnapshot(company); }}><KeyIcon size={15} />Update authentication</button></div>
     <div className={styles.apiList}>{filtered.map((api, index) => {
       const key = apiKey(api, index); const current = resolveApiUiPreferences(widgetDrafts[key] || {}, api);
       const hasSample = hasSampleResponse(api);
@@ -253,6 +283,7 @@ export default function ApiManagement({ embedMode = false, onNavigateToUpgrade, 
     </WorkspaceDialog>}
     {editor && <ApiEditor api={editor.api} companyName={editor.snapshot.companyName} initialDescription={editor.initialDescription} initialSection={editor.initialSection}
       onClose={() => setEditor(null)} onSave={editSave} onAnalyzeSample={editor.api && savedApiId(editor.api) ? analyzeSample : undefined} saving={busy} error={error} />}
+    {bulkAuthSnapshot && <BulkAuthModal apis={bulkAuthSnapshot.apis} saving={busy} error={error} onClose={() => { if (!bulkAuthGuard.current) setBulkAuthSnapshot(null); }} onSave={saveBulkAuth} />}
     {testTarget && <SavedApiTestDialog company={testTarget.snapshot} api={testTarget.api} onClose={() => setTestTarget(null)} />}
     {remove && <WorkspaceDialog title={`Delete ${remove.api.name || "API"}?`} description="This removes the API configuration from this company. It does not delete data in the upstream service." onClose={() => { if (!busy) setRemove(null); }} footer={<><button className={ui.button} type="button" disabled={busy} onClick={() => setRemove(null)}>Keep API</button><button className={ui.danger} type="button" disabled={busy} onClick={deleteApi}>{busy ? "Deleting…" : "Delete API"}</button></>}><p className={ui.description}>Existing MCP clients need to reconnect to refresh their tool definitions.</p>{error && <p className={ui.error} role="alert">{error}</p>}</WorkspaceDialog>}
   </div>;

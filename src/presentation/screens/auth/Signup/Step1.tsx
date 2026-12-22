@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useThemeStore, useSignupStore, useAuthStore } from "../../../../hooks";
 import { registerCompanyInfo } from "../../../../adapters/api/authApi";
+import { useErrorStore } from "../../../../infrastructure/store/errorStore";
 import {
   EmailIcon,
   LockIcon,
@@ -24,6 +25,7 @@ const SignupStep1: FC = () => {
   const navigate = useNavigate();
   const { colors, isDark } = useThemeStore();
   const { setAuth } = useAuthStore();
+  const isServerOffline = useErrorStore((state) => state.isServerOffline);
   const {
     companyId,
     setCompanyId,
@@ -33,6 +35,7 @@ const SignupStep1: FC = () => {
     setLastSavedStepOneData,
     setSignupOnboardingStep,
     setSignupOnboardingDone,
+    clearStepOneData,
   } = useSignupStore();
 
   const [showPassword, setShowPassword] = useState(false);
@@ -51,7 +54,6 @@ const SignupStep1: FC = () => {
           localStorage.setItem("refreshToken", refreshToken);
         }
         setCompanyId(newCompanyId);
-        setLastSavedStepOneData({ ...stepOneData });
         setSignupOnboardingStep(1);
         setSignupOnboardingDone(false);
 
@@ -68,6 +70,7 @@ const SignupStep1: FC = () => {
           apis: res.data.apis || [],
         });
 
+        clearStepOneData();
         showToast("Account created successfully!", "success");
         navigate({ to: "/signup/success" });
       } else {
@@ -426,7 +429,7 @@ const SignupStep1: FC = () => {
         {/* Continue Button */}
         <button
           type="submit"
-          disabled={isStepOnePending}
+          disabled={isStepOnePending || isServerOffline}
           className={`w-full mt-7 py-3.5 text-white rounded-xl text-sm font-bold shadow-md hover:shadow-lg transition-all flex justify-center items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${styles.primarySubmitBtn}`}
         >
           {isStepOnePending ? (

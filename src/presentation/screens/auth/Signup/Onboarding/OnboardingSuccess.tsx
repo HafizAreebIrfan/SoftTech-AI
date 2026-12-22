@@ -8,7 +8,10 @@ import { useAuthStore } from "../../../../../infrastructure/store/authStore";
 import { runSignupProvisioning } from "../../../../../utils/mcp/runSignupProvisioning";
 import { signupApiAnchor } from "../../../../../domain/company/signupApiConfigurationError";
 import type { ApiConnection } from "../../../../../interfaces/auth/signup.interface";
-import type { SignupProvisioningFailure, SignupProvisioningStep } from "../../../../../interfaces/auth/signupRecovery.interface";
+import type {
+  SignupProvisioningFailure,
+  SignupProvisioningStep,
+} from "../../../../../interfaces/auth/signupRecovery.interface";
 import { SignupApiIssueList } from "../../../../components/auth/SignupApiIssueList";
 import { showToast } from "../../../../../utils/toast";
 import {
@@ -26,18 +29,32 @@ import styles from "../../../../../styles/onboardingsuccess.module.css";
 import ui from "../../../../../styles/workspace.module.css";
 
 const setupSteps = [
-  { title: "Saving API Configuration", desc: "Save the API definitions and their authentication settings." },
-  { title: "Preparing Response Schemas", desc: "Analyze saved response samples where needed." },
-  { title: "Applying Widget Preferences", desc: "Save the layout, audience and brand color." },
-  { title: "Completing Setup", desc: "Confirm signup completion before opening the dashboard." },
+  {
+    title: "Saving API Configuration",
+    desc: "Save the API definitions and their authentication settings.",
+  },
+  {
+    title: "Preparing Response Schemas",
+    desc: "Analyze saved response samples where needed.",
+  },
+  {
+    title: "Applying Widget Preferences",
+    desc: "Save the layout, audience and brand color.",
+  },
+  {
+    title: "Completing Setup",
+    desc: "Confirm signup completion before opening the dashboard.",
+  },
 ];
 
-const initialSteps = (): SignupProvisioningStep[] => setupSteps.map((step) => ({ ...step, status: "pending" }));
+const initialSteps = (): SignupProvisioningStep[] =>
+  setupSteps.map((step) => ({ ...step, status: "pending" }));
 
 const OnboardingSuccess: FC = () => {
   const navigate = useNavigate();
   const { colors } = useThemeStore();
-  const { companyId, stepOneData, selectedLayout, authStrategy } = useSignupStore();
+  const { companyId, stepOneData, selectedLayout, authStrategy } =
+    useSignupStore();
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
@@ -50,15 +67,19 @@ const OnboardingSuccess: FC = () => {
     stepOneData?.companyName ||
     (user as any)?.name ||
     "";
-  const mcpServerUrl = `https://${
+  const mcpServerUrl = `https://softtech-ai-app.onrender.com/mcp/${
     String(companySlugSource)
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, "")
       .replace(/^-+|-+$/g, "") || "company"
-  }.softtech-ai-app.onrender.com`;
+  }`;
   const [steps, setSteps] = useState(initialSteps);
-  const [processedApis, setProcessedApis] = useState<ApiConnection[] | null>(null);
-  const [failure, setFailure] = useState<SignupProvisioningFailure | null>(null);
+  const [processedApis, setProcessedApis] = useState<ApiConnection[] | null>(
+    null,
+  );
+  const [failure, setFailure] = useState<SignupProvisioningFailure | null>(
+    null,
+  );
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const errorHeading = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
@@ -80,11 +101,15 @@ const OnboardingSuccess: FC = () => {
     }
   };
 
-  const editApi = (apiIndex?: number) => navigate({
-    to: "/signup/onboarding-step1",
-    ...(apiIndex !== undefined && useSignupStore.getState().apisList === failure?.apis && { hash: signupApiAnchor(apiIndex) }),
-    replace: true,
-  });
+  const editApi = (apiIndex?: number) =>
+    navigate({
+      to: "/signup/onboarding-step1",
+      ...(apiIndex !== undefined &&
+        useSignupStore.getState().apisList === failure?.apis && {
+          hash: signupApiAnchor(apiIndex),
+        }),
+      replace: true,
+    });
 
   const executePipeline = async () => {
     if (isRunning.current) return;
@@ -94,8 +119,12 @@ const OnboardingSuccess: FC = () => {
     try {
       await runSignupProvisioning({
         isMounted: () => mounted.current,
-        updateStep: (index, status, detail) => setSteps((previous) => previous.map((step, i) =>
-          i === index ? { ...step, status, detail } : step)),
+        updateStep: (index, status, detail) =>
+          setSteps((previous) =>
+            previous.map((step, i) =>
+              i === index ? { ...step, status, detail } : step,
+            ),
+          ),
         onSuccess: setProcessedApis,
         onFailure: setFailure,
       });
@@ -106,11 +135,14 @@ const OnboardingSuccess: FC = () => {
 
   useEffect(() => {
     mounted.current = true;
-    if (!isLeaving.current && isAuthenticated && user?.id) {
-      if (companyId !== user.id) navigate({ to: "/signup/onboarding-step1", replace: true });
+    if (!isLeaving.current && !processedApis && isAuthenticated && user?.id) {
+      if (companyId !== user.id)
+        navigate({ to: "/signup/onboarding-step1", replace: true });
       else void executePipeline();
     }
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, isAuthenticated, user?.id]);
 
@@ -147,7 +179,8 @@ const OnboardingSuccess: FC = () => {
                 Setting Up Your AI & MCP Integration
               </h2>
               <p className={styles.subtitle}>
-                SoftTech saves your API definitions, prepares response schemas, and applies your widget preferences.
+                SoftTech saves your API definitions, prepares response schemas,
+                and applies your widget preferences.
               </p>
             </div>
 
@@ -161,7 +194,12 @@ const OnboardingSuccess: FC = () => {
                   {progressPercent}%
                 </span>
               </div>
-              <div className={styles.progressBarTrack} role="progressbar" aria-label="Setup progress" aria-valuenow={progressPercent}>
+              <div
+                className={styles.progressBarTrack}
+                role="progressbar"
+                aria-label="Setup progress"
+                aria-valuenow={progressPercent}
+              >
                 <div className={styles.progressBarFill} />
                 {!failure && (
                   <div className={styles.progressBarIndeterminate} />
@@ -170,16 +208,54 @@ const OnboardingSuccess: FC = () => {
             </div>
 
             {failure && (
-              <section className={styles.errorCard} aria-labelledby="provisioning-error-title">
-                <h3 id="provisioning-error-title" ref={errorHeading} tabIndex={-1} className={styles.errorTitle}>Setup paused</h3>
-                <p className={styles.errorText} role="alert">{failure.message}</p>
-                <SignupApiIssueList issues={failure.issues} apis={failure.apis} onSelect={editApi} />
+              <section
+                className={styles.errorCard}
+                aria-labelledby="provisioning-error-title"
+              >
+                <h3
+                  id="provisioning-error-title"
+                  ref={errorHeading}
+                  tabIndex={-1}
+                  className={styles.errorTitle}
+                >
+                  Setup paused
+                </h3>
+                <p className={styles.errorText} role="alert">
+                  {failure.message}
+                </p>
+                <SignupApiIssueList
+                  issues={failure.issues}
+                  apis={failure.apis}
+                  onSelect={editApi}
+                />
                 <div className={styles.errorActions}>
-                  {failure.apiRelated && !failure.issues.length && <button type="button" className={ui.button} onClick={() => editApi()}>Review API configuration</button>}
-                  <button type="button" className={ui.button} onClick={() => navigate({ to: "/signup/onboarding-step2", replace: true })}>
-                    <LeftArrowIcon size={16} color="currentColor" /> Back to Step 2
+                  {failure.apiRelated && !failure.issues.length && (
+                    <button
+                      type="button"
+                      className={ui.button}
+                      onClick={() => editApi()}
+                    >
+                      Review API configuration
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={ui.button}
+                    onClick={() =>
+                      navigate({
+                        to: "/signup/onboarding-step2",
+                        replace: true,
+                      })
+                    }
+                  >
+                    <LeftArrowIcon size={16} color="currentColor" /> Back to
+                    Step 2
                   </button>
-                  <button type="button" className={ui.primary} onClick={() => void executePipeline()}>
+                  <button
+                    type="button"
+                    className={ui.primary}
+                    onClick={() => void executePipeline()}
+                  >
                     <RefreshIcon size={16} color="currentColor" /> Retry setup
                   </button>
                 </div>
@@ -269,7 +345,6 @@ const OnboardingSuccess: FC = () => {
                           {step.detail}
                         </p>
                       )}
-
                     </div>
                   </div>
                 );
@@ -287,11 +362,10 @@ const OnboardingSuccess: FC = () => {
               <CheckIcon size={36} color={colors.TextOverlay} />
             </div>
 
-            <h2 className={styles.successTitle}>
-              Setup Complete
-            </h2>
+            <h2 className={styles.successTitle}>Setup Complete</h2>
             <p className={styles.successSubtitle}>
-              Your API configuration and widget preferences are saved. Continue to the dashboard to test your registered tools.
+              Your API configuration and widget preferences are saved. Continue
+              to the dashboard to test your registered tools.
             </p>
 
             {/* AI Analysis Completion Report Card */}
@@ -302,12 +376,18 @@ const OnboardingSuccess: FC = () => {
                   <span>Response Schemas</span>
                 </span>
                 <span className={styles.reportCardBadge}>
-                  {processedApis.filter((api) => api.bodyMode !== "multipart" && api.apiSchema).length} of {processedApis.length} ready
+                  {
+                    processedApis.filter(
+                      (api) => api.bodyMode !== "multipart" && api.apiSchema,
+                    ).length
+                  }{" "}
+                  of {processedApis.length} ready
                 </span>
               </div>
 
               <p className={styles.reportCardDesc}>
-                This report shows prepared response schemas, not live API or ChatGPT verification.
+                This report shows prepared response schemas, not live API or
+                ChatGPT verification.
               </p>
 
               {/* Endpoints List */}
@@ -351,7 +431,13 @@ const OnboardingSuccess: FC = () => {
                       </span>
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
                         <CheckIcon size={12} color="currentColor" />
-                        <span>{api.bodyMode === "multipart" ? "Form data" : api.apiSchema ? "Schema ready" : "No response schema"}</span>
+                        <span>
+                          {api.bodyMode === "multipart"
+                            ? "Form data"
+                            : api.apiSchema
+                              ? "Schema ready"
+                              : "No response schema"}
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -392,87 +478,88 @@ const OnboardingSuccess: FC = () => {
             </div>
 
             {/* OpenAI ChatGPT Plugin & MCP Connection Details */}
-            <div className={`${styles.urlBox} ${styles.oauthBox}`}>
-              <div className={styles.urlBoxHeader}>
-                <span className={styles.oauthBoxTitle}>
-                  <SparklesIcon size={16} color="currentColor" />
-                  <strong>OpenAI ChatGPT Plugin & OAuth Settings</strong>
-                </span>
-                <span className={styles.oauthBoxBadge}>RFC 9728 Ready</span>
-              </div>
+            {authStrategy?.strategyType === "oauth2" &&
+              (authStrategy.authorizationEndpoint || authStrategy.tokenEndpoint) && (
+                <div className={`${styles.urlBox} ${styles.oauthBox}`}>
+                  <div className={styles.urlBoxHeader}>
+                    <span className={styles.oauthBoxTitle}>
+                      <SparklesIcon size={16} color="currentColor" />
+                      <strong>OpenAI ChatGPT Plugin & OAuth Settings</strong>
+                    </span>
+                    <span className={styles.oauthBoxBadge}>RFC 9728 Ready</span>
+                  </div>
 
-              <div className={styles.oauthInputsCol}>
-                {authStrategy?.strategyType === "oauth2" && (
-                  <div className={styles.oauthGrid}>
-                    <div>
-                      <label className={styles.oauthFieldLabel}>
-                        Authorization URL (Login):
-                      </label>
-                      <div className={styles.urlInputRow}>
-                        <input
-                          type="text"
-                          readOnly
-                          value={authStrategy.authorizationEndpoint || ""}
-                          className={styles.urlInputText}
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            copyField(
-                              authStrategy.authorizationEndpoint || "",
-                              "authUrl",
-                            )
-                          }
-                          className={`${styles.copyBtn} ${copiedField === "authUrl" ? styles.copyBtnCopied : ""}`}
-                        >
-                          {copiedField === "authUrl" ? (
-                            <CheckIcon size={13} color={colors.TextOverlay} />
-                          ) : (
-                            <ClipboardIcon size={13} color="currentColor" />
-                          )}
-                          <span>
-                            {copiedField === "authUrl" ? "Copied" : "Copy"}
-                          </span>
-                        </button>
+                  <div className={styles.oauthInputsCol}>
+                    <div className={styles.oauthGrid}>
+                      <div>
+                        <label className={styles.oauthFieldLabel}>
+                          Authorization URL (Login):
+                        </label>
+                        <div className={styles.urlInputRow}>
+                          <input
+                            type="text"
+                            readOnly
+                            value={authStrategy.authorizationEndpoint || ""}
+                            className={styles.urlInputText}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyField(
+                                authStrategy.authorizationEndpoint || "",
+                                "authUrl",
+                              )
+                            }
+                            className={`${styles.copyBtn} ${copiedField === "authUrl" ? styles.copyBtnCopied : ""}`}
+                          >
+                            {copiedField === "authUrl" ? (
+                              <CheckIcon size={13} color={colors.TextOverlay} />
+                            ) : (
+                              <ClipboardIcon size={13} color="currentColor" />
+                            )}
+                            <span>
+                              {copiedField === "authUrl" ? "Copied" : "Copy"}
+                            </span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
 
-                    <div>
-                      <label className={styles.oauthFieldLabel}>
-                        Token URL:
-                      </label>
-                      <div className={styles.urlInputRow}>
-                        <input
-                          type="text"
-                          readOnly
-                          value={authStrategy.tokenEndpoint || ""}
-                          className={styles.urlInputText}
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            copyField(
-                              authStrategy.tokenEndpoint || "",
-                              "tokenUrl",
-                            )
-                          }
-                          className={`${styles.copyBtn} ${copiedField === "tokenUrl" ? styles.copyBtnCopied : ""}`}
-                        >
-                          {copiedField === "tokenUrl" ? (
-                            <CheckIcon size={13} color={colors.TextOverlay} />
-                          ) : (
-                            <ClipboardIcon size={13} color="currentColor" />
-                          )}
-                          <span>
-                            {copiedField === "tokenUrl" ? "Copied" : "Copy"}
-                          </span>
-                        </button>
+                      <div>
+                        <label className={styles.oauthFieldLabel}>
+                          Token URL:
+                        </label>
+                        <div className={styles.urlInputRow}>
+                          <input
+                            type="text"
+                            readOnly
+                            value={authStrategy.tokenEndpoint || ""}
+                            className={styles.urlInputText}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyField(
+                                authStrategy.tokenEndpoint || "",
+                                "tokenUrl",
+                              )
+                            }
+                            className={`${styles.copyBtn} ${copiedField === "tokenUrl" ? styles.copyBtnCopied : ""}`}
+                          >
+                            {copiedField === "tokenUrl" ? (
+                              <CheckIcon size={13} color={colors.TextOverlay} />
+                            ) : (
+                              <ClipboardIcon size={13} color="currentColor" />
+                            )}
+                            <span>
+                              {copiedField === "tokenUrl" ? "Copied" : "Copy"}
+                            </span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                )}
-              </div>
-            </div>
+                </div>
+              )}
 
             {/* Stats Cards */}
             <div className={styles.statsGrid}>

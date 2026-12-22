@@ -142,6 +142,7 @@ export interface SignupStore {
       | "list"
       | "cards",
   ) => void;
+  clearStepOneData: () => void;
   clearSignupProgress: () => void;
   clearApiTestLogs: (apiId: string) => void;
   clearAllApiTestLogs: () => void;

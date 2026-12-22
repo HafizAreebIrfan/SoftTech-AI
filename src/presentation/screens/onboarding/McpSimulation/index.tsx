@@ -28,7 +28,125 @@ interface SavedTool {
   method: string;
   bodyMode?: ApiConnection["bodyMode"];
   params: NonNullable<ApiConnection["params"]>;
+  body?: unknown;
   descriptor?: RegisteredSimulationTool;
+}
+
+interface SimulationArgumentField {
+  name: string;
+  type: "string" | "number" | "boolean" | "object" | "array";
+}
+
+function inferSimulationType(value: unknown): SimulationArgumentField["type"] {
+  if (Array.isArray(value)) return "array";
+  if (typeof value === "number") return "number";
+  if (typeof value === "boolean") return "boolean";
+  if (value && typeof value === "object") return "object";
+  return "string";
+}
+
+function isPlainBodyObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    !(typeof (value as { key?: unknown }).key === "string" && ("isDynamic" in (value as object) || "value" in (value as object) || "type" in (value as object))),
+  );
+}
+
+function extractBodyFields(body: unknown, method: string): SimulationArgumentField[] {
+  const out: SimulationArgumentField[] = [];
+  const pushRow = (entry: Record<string, unknown>) => {
+    if (entry.isDynamic === false) return;
+    const rawKey = String(entry.inputName || entry.key || "").trim();
+    if (!rawKey) return;
+    const t = String(entry.type || "string").toLowerCase();
+    const type: SimulationArgumentField["type"] =
+      t === "number" || t === "boolean" || t === "object" || t === "array" ? t : "string";
+    out.push({ name: rawKey, type });
+  };
+
+  if (Array.isArray(body)) {
+    for (const item of body) {
+      if (typeof item === "string" && item.trim().startsWith("{")) {
+        try {
+          const parsed = JSON.parse(item.trim());
+          if (isPlainBodyObject(parsed)) {
+            for (const [k, v] of Object.entries(parsed)) {
+              if (k.trim()) out.push({ name: k.trim(), type: inferSimulationType(v) });
+            }
+          } else if (parsed && typeof parsed === "object") {
+            pushRow(parsed as Record<string, unknown>);
+          }
+        } catch {
+          // ignore malformed JSON
+        }
+      } else if (item && typeof item === "object") {
+        if (isPlainBodyObject(item)) {
+          for (const [k, v] of Object.entries(item)) {
+            if (k.trim()) out.push({ name: k.trim(), type: inferSimulationType(v) });
+          }
+        } else {
+          pushRow(item as Record<string, unknown>);
+        }
+      }
+    }
+    return out;
+  }
+
+  const upper = String(method || "GET").toUpperCase();
+  if (!["POST", "PUT", "PATCH"].includes(upper)) return out;
+
+  if (typeof body === "string" && body.trim().startsWith("{")) {
+    try {
+      const parsed = JSON.parse(body.trim());
+      if (isPlainBodyObject(parsed)) {
+        for (const [k, v] of Object.entries(parsed)) {
+          if (k.trim()) out.push({ name: k.trim(), type: inferSimulationType(v) });
+        }
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  } else if (isPlainBodyObject(body)) {
+    for (const [k, v] of Object.entries(body)) {
+      if (k.trim()) out.push({ name: k.trim(), type: inferSimulationType(v) });
+    }
+  }
+  return out;
+}
+
+function coerceSimulationArgValue(raw: string, type: SimulationArgumentField["type"]): unknown {
+  const trimmed = raw.trim();
+  if (type === "number") {
+    const num = Number(trimmed);
+    return Number.isFinite(num) && trimmed !== "" ? num : raw;
+  }
+  if (type === "boolean") {
+    if (trimmed.toLowerCase() === "true") return true;
+    if (trimmed.toLowerCase() === "false") return false;
+    return raw;
+  }
+  if (type === "array") {
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed;
+      } catch {
+        // fall through to comma-split
+      }
+    }
+    return trimmed ? trimmed.split(",").map((s) => s.trim()).filter(Boolean) : [];
+  }
+  if (type === "object" && trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch {
+      // fall through
+    }
+  }
+  return raw;
 }
 
 const noTool: SavedTool = { id: "none", name: "No registered tools", toolName: "", method: "", params: [] };
@@ -69,7 +187,7 @@ function SavedToolPicker({ apisList, companyId, expectedUpdatedAt, ...props }: M
       return {
         id: api.id || `tool-${index}`, name: api.apiName || `API Tool #${index + 1}`,
         toolName: descriptor?.name ?? name, method: api.apiMethod, bodyMode: api.bodyMode,
-        params: api.params ?? [], descriptor,
+        params: api.params ?? [], body: (api as { body?: unknown; apiRequestBody?: unknown }).body ?? (api as { apiRequestBody?: unknown }).apiRequestBody, descriptor,
       };
     });
   }, [apisList, registered]);
@@ -88,8 +206,27 @@ function SimulationRun({
   const navigate = useNavigate();
   const { user, completeDashboardStep, isCompletingDashboardStep } = useAuthStore();
   const [prompt, setPrompt] = useState("");
-  const jsonArgumentNames = useMemo(() => [...new Set(currentTool.params.filter((p) => p?.key && p.isDynamic !== false)
-    .map((p) => String(p.inputName || p.key)))], [currentTool.params]);
+  const jsonArgumentFields = useMemo(() => {
+    const seen = new Set<string>();
+    const fields: SimulationArgumentField[] = [];
+    for (const p of currentTool.params) {
+      if (!p?.key || p.isDynamic === false) continue;
+      const name = String(p.inputName || p.key).trim();
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      const t = String(p.type || "string").toLowerCase();
+      fields.push({
+        name,
+        type: t === "number" || t === "boolean" || t === "object" || t === "array" ? t : "string",
+      });
+    }
+    for (const b of extractBodyFields(currentTool.body, currentTool.method)) {
+      if (seen.has(b.name.toLowerCase())) continue;
+      seen.add(b.name.toLowerCase());
+      fields.push(b);
+    }
+    return fields;
+  }, [currentTool.params, currentTool.body, currentTool.method]);
   const [args, setArgs] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<ReadonlyMap<string, File>>(() => new Map());
   const [pickerGeneration, resetPicker] = useState(0);
@@ -110,7 +247,12 @@ function SimulationRun({
     setIsRunning(true);
     setResult(null);
     try {
-      const response = await runLiveMcpSimulation({ companyId: user?.id, toolName: currentTool.toolName, prompt, args,
+      const typedArgs: Record<string, unknown> = {};
+      for (const [key, val] of Object.entries(args)) {
+        const field = jsonArgumentFields.find((f) => f.name === key);
+        typedArgs[key] = field ? coerceSimulationArgValue(val, field.type) : val;
+      }
+      const response = await runLiveMcpSimulation({ companyId: user?.id, toolName: currentTool.toolName, prompt, args: multipart ? args : typedArgs,
         ...(currentTool.bodyMode === "multipart" && { files, expectedUpdatedAt: user?.updatedAt }),
       });
       if (signal?.aborted) return;
@@ -232,20 +374,21 @@ function SimulationRun({
               </div>
             )}
 
-            {!multipart && jsonArgumentNames.length > 0 && (
+            {!multipart && jsonArgumentFields.length > 0 && (
               <div className={styles.section}>
                 <h3 className={styles.label}>Tool arguments</h3>
                 <div className={styles.paramGrid}>
-                  {jsonArgumentNames.map((key) => (
-                    <label key={key}>
-                      <span className={styles.label}>{key}</span>
+                  {jsonArgumentFields.map(({ name, type }) => (
+                    <label key={name}>
+                      <span className={styles.label}>{name}</span>
                       <input
                         className={styles.input}
-                        value={args[key] ?? ""}
+                        value={args[name] ?? ""}
+                        placeholder={type === "array" ? "Comma-separated or JSON array" : type === "object" ? "JSON object" : ""}
                         disabled={isRunning}
                         onChange={(event) => {
-                          const next = { ...args, [key]: event.target.value };
-                          if (!event.target.value) delete next[key];
+                          const next = { ...args, [name]: event.target.value };
+                          if (!event.target.value) delete next[name];
                           invalidate(); setArgs(next);
                         }}
                       />

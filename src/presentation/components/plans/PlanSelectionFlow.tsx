@@ -4,6 +4,7 @@ import { CheckIcon, LeftArrowIcon, RightArrowIcon, CreditCardIcon } from "../../
 import { getCompanyPlanCatalog, normalizeBillingContact, selectCompanyPlan, type PlanSelectionResult } from "../../../adapters/api/companyPlanApi";
 import { useCompanySnapshot, useSaveCompanySnapshot } from "../../../hooks/useCompanySnapshot";
 import { useAuthStore } from "../../../infrastructure/store/authStore";
+import { useErrorStore } from "../../../infrastructure/store/errorStore";
 import { getCatalogPlan, type PlanName, type BillingPeriod } from "../../../domain/plans/planCatalog";
 import { PlanCatalog } from "./PlanCatalog";
 import { DashboardSkeleton } from "../common/DashboardSkeleton";
@@ -26,6 +27,7 @@ export function PlanSelectionFlow({ context, onComplete, onBack }: PlanSelection
   const request = useRef<{ fingerprint: string; key: string } | null>(null);
   const submitting = useRef(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const isServerOffline = useErrorStore((state) => state.isServerOffline);
   const company = companyQuery.data;
   const plan = catalog.data?.plans.find((item) => item.name === selected);
   const amount = plan ? period === "annual" ? plan.annualTotal : plan.monthlyPrice : null;
@@ -57,7 +59,11 @@ export function PlanSelectionFlow({ context, onComplete, onBack }: PlanSelection
       setResult(response.result);
       setView("result");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save this plan selection.");
+      request.current = null;
+      setResult(null);
+      const reason = err instanceof Error ? err.message : "Could not save this plan selection.";
+      setError(`Payment declined and cancelled. No amount was charged to your account. (${reason})`);
+      setView("plans");
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -70,7 +76,13 @@ export function PlanSelectionFlow({ context, onComplete, onBack }: PlanSelection
     setBusy(true);
     setError("");
     try { await onComplete(); }
-    catch (err) { setError(err instanceof Error ? err.message : "Could not complete this step."); }
+    catch (err) {
+      request.current = null;
+      setResult(null);
+      const reason = err instanceof Error ? err.message : "Could not complete this step.";
+      setError(`Payment declined and cancelled. No amount was charged to your account. (${reason})`);
+      setView("plans");
+    }
     finally { submitting.current = false; setBusy(false); }
   };
 
@@ -122,7 +134,7 @@ export function PlanSelectionFlow({ context, onComplete, onBack }: PlanSelection
             <label className={ui.field}><span className={ui.label}>Company (optional)</span><input className={ui.input} autoComplete="organization" maxLength={catalog.data.contactLimits.company} value={contact.company} onChange={(event) => setContact({ ...contact, company: event.target.value })} /></label>
           </fieldset>
           <div className={styles.paymentNote}><CreditCardIcon size={18} /><p>{selected === "Starter" ? "No payment required. An existing paid plan will not be cancelled automatically." : plan.requiresQuote ? "Enterprise requires a quotation. Your request will be saved without a charge." : "Card payments are not connected yet. Saving this selection does not charge you or activate paid access."}</p></div>
-          <button type="submit" className={ui.primary} disabled={busy}>{busy ? "Saving selection…" : selected === "Starter" ? "Confirm Starter plan" : plan.requiresQuote ? "Save quote request" : "Save pending plan"}<RightArrowIcon size={15} /></button>
+          <button type="submit" className={ui.primary} disabled={busy || isServerOffline}>{busy ? "Saving selection…" : selected === "Starter" ? "Confirm Starter plan" : plan.requiresQuote ? "Save quote request" : "Save pending plan"}<RightArrowIcon size={15} /></button>
         </form>
         <aside className={`${ui.panel} ${styles.summary}`} aria-label="Plan order summary">
           <h3>Order summary</h3>
@@ -143,7 +155,7 @@ export function PlanSelectionFlow({ context, onComplete, onBack }: PlanSelection
       <h2 ref={stepHeading} tabIndex={-1} id="plan-result-title">{result.outcome === "activated" ? "Starter plan activated" : result.outcome === "unchanged" ? "Plan already current" : result.outcome === "pending_quote" ? "Quote request saved" : result.outcome === "pending_change" ? "Plan change request saved" : "Plan selection saved"}</h2>
       <p>{result.outcome === "activated" ? "Your free plan is now stored as active on your company account." : result.outcome === "pending_payment" ? "Your selection is pending payment. No payment was processed and your active plan is unchanged." : result.outcome === "pending_quote" ? "The enterprise request is stored on your account. A quotation is still required." : result.outcome === "pending_change" ? "Your existing plan has not been cancelled. The change is saved for review." : "The server confirms the existing plan selection. No new charge was made."}</p>
       <dl><div><dt>Selected plan</dt><dd>{result.plan}</dd></div><div><dt>Selection status</dt><dd>{result.outcome.replaceAll("_", " ")}</dd></div><div><dt>Payment</dt><dd>Not processed</dd></div></dl>
-      <button type="button" className={ui.primary} disabled={busy} onClick={finish}>{busy ? "Saving progress…" : context === "onboarding" ? "Continue to connector setup" : "Back to plans"}<RightArrowIcon size={15} /></button>
+      <button type="button" className={ui.primary} disabled={busy || isServerOffline} onClick={finish}>{busy ? "Saving progress…" : context === "onboarding" ? "Continue to connector setup" : "Back to plans"}<RightArrowIcon size={15} /></button>
     </section>}
   </div>;
 }

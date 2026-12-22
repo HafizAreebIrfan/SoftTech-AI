@@ -26,6 +26,31 @@ export function getChatUrl(): string | null {
   return null;
 }
 
+/** Append a host-supported return hint only when explicitly available and safe. */
+export function appendHostReturnHint(
+  checkoutUrl: string,
+  options?: { hostClient?: string; returnUrl?: string | null },
+): string {
+  const explicit = options?.returnUrl?.trim();
+  if (explicit) {
+    try {
+      const parsedReturn = new URL(explicit);
+      if (parsedReturn.protocol === "https:" && !parsedReturn.username && !parsedReturn.password) {
+        const url = new URL(checkoutUrl);
+        url.searchParams.set("redirectUrl", parsedReturn.href);
+        return url.toString();
+      }
+    } catch {
+      // Ignore invalid explicit return URL
+    }
+  }
+  const host = String(options?.hostClient || "").toLowerCase();
+  if (host === "chatgpt" || !host) {
+    return appendChatUrlToCheckout(checkoutUrl);
+  }
+  return checkoutUrl;
+}
+
 /** Append chat_url param to a checkout URL. */
 export function appendChatUrlToCheckout(checkoutUrl: string): string {
   const chatUrl = getChatUrl();
