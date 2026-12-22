@@ -1,5 +1,5 @@
-import { ICompanyRepository } from "../../../ports/companies/register/companyregisterrepository";
-import PaymentModel from "../../../../adapters/persistence/models/companies/billing/paymentinfo";
+import { ICompanyRepository } from "../../../domain/interface/companyregisterrepository";
+import PaymentModel from "../../../adapters/persistence/models/companies/billing/paymentinfo";
 
 const recordedYear = (value: unknown): number | null => {
   const date = value instanceof Date

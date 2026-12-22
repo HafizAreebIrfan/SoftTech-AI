@@ -1,4 +1,4 @@
-import { ICompany } from "../../../../domain/types/company.types";
+import { ICompany } from "../types/company.types";
 
 export type CompanyPlanSelectionUpdate = Pick<ICompany,
   "currentPlan" | "planStatus" | "currentBillingPeriod" | "planActivatedAt"

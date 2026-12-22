@@ -22,7 +22,7 @@ import {
   SimulationAnswerSource,
   SimulationTextGenerator,
   toPublicSimulationError,
-} from "../../services/ai/simulationanswerservice";
+} from "../ai/simulationanswerservice";
 
 export interface SimulateCompanyToolParams {
   toolName: string;

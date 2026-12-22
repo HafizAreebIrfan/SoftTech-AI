@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { createCompanyForgotPasswordRepository } from "../../../../persistence/mongo/companies/forgetPassword/companyforgetpasswordrepository";
-import { resetCompanyPassword, sendForgotPasswordOtp, verifyForgotPasswordOtp } from "../../../../../application/useCases/company/forgetPassword/forgetPassword";
+import { resetCompanyPassword, sendForgotPasswordOtp, verifyForgotPasswordOtp } from "../../../../../application/services/company/forgetPassword";
 
 const companyRepository = createCompanyForgotPasswordRepository();
 

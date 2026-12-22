@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { ICompanyRepository } from "../../../ports/companies/register/companyregisterrepository";
-import { ICompany } from "../../../../domain/types/company.types";
-import { resolveApiUiPreferences } from "../../../../domain/utils/apiUiPreferences";
+import { ICompanyRepository } from "../../../domain/interface/companyregisterrepository";
+import { ICompany } from "../../../domain/types/company.types";
+import { resolveApiUiPreferences } from "../../../domain/utils/apiUiPreferences";
 import {
   decodeRelativeMultipartEndpoint,
   isMultipartFileType,
@@ -10,11 +10,11 @@ import {
   multipartApiOrigin,
   validateApiFileLocations,
   validateMultipartApiConfig,
-} from "../../../../domain/utils/multipartApiConfig";
+} from "../../../domain/utils/multipartApiConfig";
 import {
   generateMcpDescription,
   isStaleOrInvalidDescription,
-} from "../../../../infrastructure/mcp/tools/RegisterCompanyTools/mcpDescriptionGenerator";
+} from "../../../infrastructure/mcp/tools/RegisterCompanyTools/mcpDescriptionGenerator";
 
 const toToolName = (name: string, index: number): string => {
   const normalized = (name || "")

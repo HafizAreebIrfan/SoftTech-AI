@@ -25,8 +25,11 @@ export function formatCheckoutToolResult({ response, config, platformType = "web
 
   const web = readCheckoutWebTemplate(config.webCheckoutUrl);
   const mobile = typeof config.mobileDeepLinkUrl === "string" ? config.mobileDeepLinkUrl.trim() : "";
-  const base = platformType === "mobile" && /^[a-z][a-z0-9+.-]*:\/\/[^\s]+$/i.test(mobile) &&
-    !/^(javascript|data|file|blob|http|https):/i.test(mobile) ? mobile : web;
+  const mobileUniversal = readCheckoutWebTemplate(mobile);
+  const mobileCustom = /^[a-z][a-z0-9+.-]*:\/\/[^\s]+$/i.test(mobile) &&
+    !/^(javascript|data|file|blob|http|https):/i.test(mobile) ? mobile : undefined;
+  const mobileTarget = mobileUniversal ?? mobileCustom;
+  const base = platformType === "mobile" && mobileTarget ? mobileTarget : web;
   if (!base) return response;
 
   const cartId = response.cartId ?? response.id;

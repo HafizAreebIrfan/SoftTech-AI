@@ -1,5 +1,5 @@
 import { CompanyModel } from "../../../models/companies/register/companyinfo";
-import { ICompanyForgotPasswordRepository } from "../../../../../application/ports/companies/forgetPassword/companyforgetpasswordrepository";
+import { ICompanyForgotPasswordRepository } from "../../../../../domain/interface/companyforgetpasswordrepository";
 import { ICompany } from "../../../../../domain/types/company.types";
 
 export function createCompanyForgotPasswordRepository(): ICompanyForgotPasswordRepository {

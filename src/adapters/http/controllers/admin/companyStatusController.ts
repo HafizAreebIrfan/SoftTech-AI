@@ -1,7 +1,7 @@
 import type { Response } from "express";
 import { CompanyModel } from "../../../persistence/models/companies/register/companyinfo";
 import type { AuthenticatedRequest } from "../../../../infrastructure/middlewares/AuthMiddleware/authmiddleware";
-import { mapCompanyForAdmin } from "../../../../application/useCases/company/admin/companyAdminMapper";
+import { mapCompanyForAdmin } from "../../../../application/services/admin/companyAdminMapper";
 
 export const COMPANY_STATUSES = ["draft", "ready-for-testing", "pending", "active", "published", "not_applied"] as const;
 type CompanyStatus = typeof COMPANY_STATUSES[number];

@@ -1,5 +1,5 @@
 import { CompanyModel } from "../../../models/companies/register/companyinfo";
-import { ICompanyRepository } from "../../../../../application/ports/companies/register/companyregisterrepository";
+import { ICompanyRepository } from "../../../../../domain/interface/companyregisterrepository";
 import { ICompany } from "../../../../../domain/types/company.types";
 
 export function createCompanyRepository(): ICompanyRepository {

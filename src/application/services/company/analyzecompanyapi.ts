@@ -1,8 +1,8 @@
-import { ICompanyRepository } from "../../../ports/companies/register/companyregisterrepository";
-import { analyzeApiResponse } from "../../../../infrastructure/mcp/schema_analyzer/analyzer";
-import { isStaleOrInvalidDescription } from "../../../../infrastructure/mcp/tools/RegisterCompanyTools/mcpDescriptionGenerator";
+import { ICompanyRepository } from "../../../domain/interface/companyregisterrepository";
+import { analyzeApiResponse } from "../../../infrastructure/mcp/schema_analyzer/analyzer";
+import { isStaleOrInvalidDescription } from "../../../infrastructure/mcp/tools/RegisterCompanyTools/mcpDescriptionGenerator";
 import { ApiDetailsConflictError, buildInputFieldMap, buildOutputFieldMap } from "./companyapidetails";
-import { redactCredentialLikeKeys } from "../../../services/ai/simulationanswerservice";
+import { redactCredentialLikeKeys } from "../ai/simulationanswerservice";
 
 export class DashboardSampleAnalysisError extends Error {
   constructor(message: string, public readonly status = 422) { super(message); }

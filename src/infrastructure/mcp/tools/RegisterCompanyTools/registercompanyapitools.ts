@@ -29,6 +29,7 @@ import {
   OpenWeatherAirPollutionInputError,
   openWeatherCoordinateKey,
   isUserAuthRequiredNotice,
+  normalizeConfiguredBody,
   normalizeConfiguredParameters,
   sanitizeResponseBody,
   testRegisteredApi,
@@ -319,9 +320,21 @@ export const registerCompanyApiTools = (
     // to only the boilerplate context fields. The exact same normalizer is
     // used by apihandler at execution time, so the advertised inputSchema
     // and the request executor always agree.
+    const normalizedParams = normalizeConfiguredParameters(api.params);
+    const normalizedBody = normalizeConfiguredBody(api.body, api.method);
+    const seenInputKeys = new Set(
+      normalizedParams
+        .map((field) => String(field.inputName || field.key || "").replace(/^[{:]|[}:]$/g, "").trim().toLowerCase())
+        .filter(Boolean),
+    );
     const configuredInputFields = [
-      ...normalizeConfiguredParameters(api.params),
-      ...normalizeConfiguredParameters(api.body),
+      ...normalizedParams,
+      ...normalizedBody.filter((field) => {
+        const key = String(field.inputName || field.key || "").replace(/^[{:]|[}:]$/g, "").trim().toLowerCase();
+        if (!key || seenInputKeys.has(key)) return false;
+        seenInputKeys.add(key);
+        return true;
+      }),
     ];
 
     const isOpenWeatherAirPollution = isOpenWeatherAirPollutionApi(api);
@@ -629,6 +642,19 @@ export const registerCompanyApiTools = (
             if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) mediaBaseUrl = url.origin;
           } catch {}
           if (mediaBaseUrl && widgetContent.metadata) widgetContent.metadata.mediaBaseUrl = mediaBaseUrl;
+          if (widgetContent.metadata) {
+            const mobileLink = (api as any).mobileDeepLinkUrl ?? (api as any).mobileDeepLink;
+            if (typeof mobileLink === "string" && mobileLink.trim()) {
+              widgetContent.metadata.mobileDeepLinkUrl = mobileLink.trim();
+            }
+            widgetContent.metadata.platformType = String(currentPlatform || "web");
+            const ua = String(req?.headers?.["x-ai-host"] || req?.headers?.["user-agent"] || req?.headers?.origin || "").toLowerCase();
+            widgetContent.metadata.hostClient =
+              ua.includes("chatgpt") || ua.includes("openai") ? "chatgpt" :
+              ua.includes("claude") || ua.includes("anthropic") ? "claude" :
+              ua.includes("cursor") ? "cursor" :
+              ua.includes("gemini") || ua.includes("google") ? "gemini" : "unknown";
+          }
 
           // Classify tool purpose from HTTP method + endpoint shape + response
           // data. This drives the frontend's layout routing and commerce guard.

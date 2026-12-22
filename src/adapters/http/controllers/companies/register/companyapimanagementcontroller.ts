@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { createCompanyRepository } from "../../../../persistence/mongo/companies/register/companyregisterrepository";
-import { manageCompanyApi, ApiManagementError } from "../../../../../application/useCases/company/register/managecompanyapi";
+import { manageCompanyApi, ApiManagementError } from "../../../../../application/services/company/managecompanyapi";
 import { sanitizeCompanyForClient } from "../../../../../domain/utils/sanitizeCompanyForClient";
 
 const repository = createCompanyRepository();

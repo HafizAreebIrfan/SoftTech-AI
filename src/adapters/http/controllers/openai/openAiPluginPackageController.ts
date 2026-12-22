@@ -3,14 +3,14 @@ import type { AuthenticatedRequest } from "../../../../infrastructure/middleware
 import { CompanyModel } from "../../../persistence/models/companies/register/companyinfo";
 import {
   buildOpenAiPluginPackage, previewOpenAiPluginPackage,
-} from "../../../../application/useCases/openai/buildOpenAiPluginPackage";
+} from "../../../../application/services/openai/buildOpenAiPluginPackage";
 import {
   OpenAiCompanyProjection, OpenAiDeploymentEnvironment, OpenAiExportError,
   parseOpenAiExportInput,
-} from "../../../../application/useCases/openai/openAiPluginConfig";
+} from "../../../../application/services/openai/openAiPluginConfig";
 
-import { OPENAI_AUTH_PROJECTION } from "../../../../application/useCases/openai/openAiMcpAuth";
-import { OPENAI_REVIEW_PROJECTION } from "../../../../application/useCases/openai/openAiSubmissionGuide";
+import { OPENAI_AUTH_PROJECTION } from "../../../../application/services/openai/openAiMcpAuth";
+import { OPENAI_REVIEW_PROJECTION } from "../../../../application/services/openai/openAiSubmissionGuide";
 
 // Never load upstream credentials, request defaults, samples or complete API records for an export.
 export const OPENAI_EXPORT_PROJECTION = Object.freeze({ _id: 0, mcpSlug: 1, ...OPENAI_AUTH_PROJECTION, ...OPENAI_REVIEW_PROJECTION } as const);

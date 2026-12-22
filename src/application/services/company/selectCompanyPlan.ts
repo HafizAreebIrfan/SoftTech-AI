@@ -1,11 +1,11 @@
 import { z } from "zod";
-import type { ICompanyRepository, CompanyPlanSelectionUpdate } from "../../../ports/companies/register/companyregisterrepository";
-import type { ICompany, CompanyPlanSelection } from "../../../../domain/types/company.types";
+import type { ICompanyRepository, CompanyPlanSelectionUpdate } from "../../../domain/interface/companyregisterrepository";
+import type { ICompany, CompanyPlanSelection } from "../../../domain/types/company.types";
 import {
   BILLING_PERIODS, PLAN_NAMES, PLAN_CONTACT_LIMITS, PLAN_IDEMPOTENCY_KEY_PATTERN,
   BILLING_CONTACT_TEXT_PATTERN, BILLING_CONTACT_EMAIL_PATTERN, getPlanAmountDue,
-} from "../../../../domain/plans/planCatalog";
-import type { BillingPeriod, PlanName, PlanSelectionStatus } from "../../../../domain/plans/planCatalog";
+} from "../../../domain/plans/planCatalog";
+import type { BillingPeriod, PlanName, PlanSelectionStatus } from "../../../domain/plans/planCatalog";
 
 export class CompanyPlanSelectionError extends Error {
   constructor(public readonly status: 422 | 403 | 409 | 404, message: string) {

@@ -4,7 +4,7 @@ import { env } from "../../../../infrastructure/config/env";
 import {
   buildIntegrationArtifact,
   normalizeIntegrationArtifactTarget,
-} from "../../../../application/useCases/mcp/buildintegrationartifact";
+} from "../../../../application/services/mcp/buildintegrationartifact";
 
 /**
  * Public integration artifacts expose only the hosted MCP URL and a safe tool

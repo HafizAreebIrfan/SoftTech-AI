@@ -1,14 +1,14 @@
 import { Request, Response, NextFunction } from "express";
 import { createCompanyRepository } from "../../../../persistence/mongo/companies/register/companyregisterrepository";
-import { registerCompanyInfo } from "../../../../../application/useCases/company/register/registercompanyinfo";
+import { registerCompanyInfo } from "../../../../../application/services/company/registercompanyinfo";
 import {
   ApiConfigurationError,
   ApiDetailsConflictError,
   saveCompanyApiDetails,
   updateSingleApiUiSettings,
-} from "../../../../../application/useCases/company/register/companyapidetails";
-import { saveCompanyUiSelection } from "../../../../../application/useCases/company/register/companyuiselection";
-import { analyzeSingleApi, DashboardSampleAnalysisError } from "../../../../../application/useCases/company/register/analyzecompanyapi";
+} from "../../../../../application/services/company/companyapidetails";
+import { saveCompanyUiSelection } from "../../../../../application/services/company/companyuiselection";
+import { analyzeSingleApi, DashboardSampleAnalysisError } from "../../../../../application/services/company/analyzecompanyapi";
 import {
   type AuthenticatedRequest,
   authCookieOptions,
@@ -18,7 +18,7 @@ import {
 } from "../../../../../infrastructure/middlewares/AuthMiddleware/authmiddleware";
 import { getAILogs } from "../../../../../infrastructure/mcp/schema_analyzer/ailogsgenerator";
 import { sanitizeCompanyForClient } from "../../../../../domain/utils/sanitizeCompanyForClient";
-import { advanceDashboardOnboarding } from "../../../../../application/useCases/company/onboarding/advanceDashboardOnboarding";
+import { advanceDashboardOnboarding } from "../../../../../application/services/company/advanceDashboardOnboarding";
 
 const companyRepository = createCompanyRepository();
 

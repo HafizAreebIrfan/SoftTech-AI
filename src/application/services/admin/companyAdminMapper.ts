@@ -1,4 +1,4 @@
-import { sanitizeCompanyForClient } from "../../../../domain/utils/sanitizeCompanyForClient";
+import { sanitizeCompanyForClient } from "../../../domain/utils/sanitizeCompanyForClient";
 
 const dateString = (value: unknown): string | null => {
   const date = value instanceof Date

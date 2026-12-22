@@ -27,6 +27,6 @@ graphify-out
 *.njsproj
 *.sln
 *.sw?
-tests
 test
+tests
 checks

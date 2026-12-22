@@ -17,6 +17,34 @@ import { oauthPageStyles } from "../../../../infrastructure/presentation/rendere
 import { successIconMarkup } from "../../../../infrastructure/presentation/renderedPageIcons";
 
 const TRANSACTION_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const ALLOWED_RETURN_HOSTS = new Set(["chatgpt.com", "chat.openai.com", "claude.ai", "gemini.google.com", "cursor.com"]);
+const pendingReturnContext = new Map<string, { hostLabel: string; returnUrl?: string; expiresAt: number }>();
+
+function resolveHostLabel(req: Request): string {
+  const hint = String(req.query.hostClient || req.headers["x-ai-host"] || req.headers.referer || req.headers["user-agent"] || "").toLowerCase();
+  if (hint.includes("claude") || hint.includes("anthropic")) return "Claude";
+  if (hint.includes("cursor")) return "Cursor";
+  if (hint.includes("gemini") || hint.includes("google")) return "Gemini";
+  if (hint.includes("chatgpt") || hint.includes("openai")) return "ChatGPT";
+  return "your AI assistant";
+}
+
+function validateReturnUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return undefined;
+    const host = parsed.hostname.toLowerCase();
+    if (!ALLOWED_RETURN_HOSTS.has(host)) return undefined;
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch] || ch));
+}
 
 /**
  * Creates or updates a test company in MongoDB configured with OAuth for instant Postman testing.
@@ -151,6 +179,13 @@ export async function initiateUserOAuthController(
     const redirectUri = env.OAUTH_CALLBACK_URL;
     const expiresAt = new Date(Date.now() + TRANSACTION_TTL_MS);
 
+    const hostLabel = resolveHostLabel(req);
+    const returnUrl = validateReturnUrl(req.query.returnUrl ?? req.query.redirectUrl);
+    for (const [k, v] of pendingReturnContext.entries()) {
+      if (v.expiresAt <= Date.now()) pendingReturnContext.delete(k);
+    }
+    pendingReturnContext.set(state, { hostLabel, returnUrl, expiresAt: expiresAt.getTime() });
+
     await createTransaction({
       state,
       companyId: String((company as any)._id),
@@ -262,6 +297,11 @@ export async function handleOAuthCallbackController(
       userId: transaction.userId,
     });
 
+    const returnContext = pendingReturnContext.get(state);
+    if (returnContext) pendingReturnContext.delete(state);
+    const hostLabel = returnContext?.hostLabel || resolveHostLabel(req);
+    const returnUrl = returnContext?.returnUrl;
+
     res.status(200).send(`
       <!DOCTYPE html>
       <html>
@@ -273,7 +313,8 @@ export async function handleOAuthCallbackController(
           <div class="oauth-card oauth-card--success">
             <div class="oauth-success-icon">${successIconMarkup}</div>
             <h2 class="oauth-title--success">Authorization Successful</h2>
-            <p class="oauth-message oauth-message--success">Your account has been connected. You can now close this window and return to ChatGPT.</p>
+            <p class="oauth-message oauth-message--success">Your account has been connected. You can now close this window and return to ${escapeHtml(hostLabel)}.</p>
+            ${returnUrl ? `<p><a class="oauth-return-link" href="${escapeHtml(returnUrl)}">Return to ${escapeHtml(hostLabel)}</a></p>` : ""}
           </div>
         </body>
       </html>

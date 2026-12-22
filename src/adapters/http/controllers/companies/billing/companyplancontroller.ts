@@ -1,10 +1,10 @@
 import type { Request, Response } from "express";
 import type { AuthenticatedRequest } from "../../../../../infrastructure/middlewares/AuthMiddleware/authmiddleware";
-import type { ICompanyRepository } from "../../../../../application/ports/companies/register/companyregisterrepository";
+import type { ICompanyRepository } from "../../../../../domain/interface/companyregisterrepository";
 import { createCompanyRepository } from "../../../../persistence/mongo/companies/register/companyregisterrepository";
 import {
   selectCompanyPlan, CompanyPlanSelectionError, validatePlanCompanyId,
-} from "../../../../../application/useCases/company/billing/selectCompanyPlan";
+} from "../../../../../application/services/company/selectCompanyPlan";
 import { PLAN_CATALOG, PLAN_CONTACT_LIMITS } from "../../../../../domain/plans/planCatalog";
 import { sanitizeCompanyForClient } from "../../../../../domain/utils/sanitizeCompanyForClient";
 

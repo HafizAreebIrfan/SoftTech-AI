@@ -1126,7 +1126,7 @@ const buildRequestBody = (api: IApi, input: any, exact = false): Record<string, 
       ? rawInput.params
       : {};
 
-  const bodyFields = normalizeConfiguredParameters(api.body);
+  const bodyFields = normalizeConfiguredBody(api.body, api.method);
 
   // Jira REQUIRES {"fields": {...}} for BOTH issue creation (POST …/issue)
   // and updates (PUT …/issue/{idOrKey}) — including partial updates such as a
@@ -1349,6 +1349,84 @@ export const normalizeConfiguredParameters = (params: any): any[] => {
   };
 
   return params.flatMap((param) => coerce(param));
+};
+
+const inferSampleFieldType = (value: unknown): "string" | "number" | "boolean" | "object" | "array" => {
+  if (Array.isArray(value)) return "array";
+  if (typeof value === "number") return "number";
+  if (typeof value === "boolean") return "boolean";
+  if (value && typeof value === "object") return "object";
+  return "string";
+};
+
+const isPlainPayloadObject = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  !(typeof (value as any).key === "string" && (value as any).key.trim().length > 0 && ("isDynamic" in (value as any) || "value" in (value as any) || "type" in (value as any)));
+
+const extractBodySampleFields = (obj: Record<string, unknown>): any[] => {
+  const fields: any[] = [];
+  for (const [key, value] of Object.entries(obj)) {
+    const cleanKey = key.trim();
+    if (!cleanKey || ["__proto__", "constructor", "prototype"].includes(cleanKey)) continue;
+    const type = inferSampleFieldType(value);
+    const hasDefault =
+      (typeof value === "string" && value.trim() !== "") ||
+      typeof value === "number" ||
+      typeof value === "boolean";
+    fields.push({
+      key: cleanKey,
+      type,
+      isDynamic: true,
+      ...(hasDefault ? { defaultValue: value } : {}),
+    });
+  }
+  return fields;
+};
+
+export const normalizeConfiguredBody = (body: any, method?: string): any[] => {
+  const normalized = normalizeConfiguredParameters(body);
+  if (normalized.length > 0) return normalized;
+
+  const upperMethod = String(method || "POST").toUpperCase();
+  if (!["POST", "PUT", "PATCH"].includes(upperMethod)) return [];
+
+  if (typeof body === "string") {
+    const trimmed = body.trim();
+    if (trimmed.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (isPlainPayloadObject(parsed)) return extractBodySampleFields(parsed);
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  }
+
+  if (isPlainPayloadObject(body)) {
+    return extractBodySampleFields(body);
+  }
+
+  if (Array.isArray(body)) {
+    const extracted: any[] = [];
+    for (const entry of body) {
+      if (typeof entry === "string" && entry.trim().startsWith("{")) {
+        try {
+          const parsed = JSON.parse(entry.trim());
+          if (isPlainPayloadObject(parsed)) extracted.push(...extractBodySampleFields(parsed));
+        } catch {
+          // ignore malformed string
+        }
+      } else if (isPlainPayloadObject(entry)) {
+        extracted.push(...extractBodySampleFields(entry));
+      }
+    }
+    return extracted;
+  }
+
+  return [];
 };
 
 const getStaticParameterValues = (params: any[]): Record<string, any> => {

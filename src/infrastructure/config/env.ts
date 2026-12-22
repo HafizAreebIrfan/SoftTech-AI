@@ -5,10 +5,17 @@ import dotenv from "dotenv";
 // independent of .env; npm sets npm_lifecycle_event on both Windows and Linux.
 const npmScript = process.env.npm_lifecycle_event;
 const nodeEnv = process.env.NODE_ENV;
-const onRender = process.env.RENDER === "true" || Boolean(
-  process.env.RENDER_SERVICE_ID || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.RENDER_EXTERNAL_URL,
-);
-const isDev = !onRender && nodeEnv !== "production" && npmScript !== "start" &&
+const onRender =
+  process.env.RENDER === "true" ||
+  Boolean(
+    process.env.RENDER_SERVICE_ID ||
+    process.env.RENDER_EXTERNAL_HOSTNAME ||
+    process.env.RENDER_EXTERNAL_URL,
+  );
+const isDev =
+  !onRender &&
+  nodeEnv !== "production" &&
+  npmScript !== "start" &&
   (npmScript === "dev" || npmScript === "server" || nodeEnv === "development");
 
 // Render's widget settings come from the service environment, not a local .env.
@@ -48,8 +55,8 @@ export const env: IEnv = {
   CORS_ORIGINS: process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(",").map((origin) => origin.trim())
     : [
-        "https://softtech-ai-app.onrender.com",
-        "https://softtech-ai.onrender.com",
+        "https://softtechai-app.vercel.app",
+        "https://softtechhai.tech",
         "http://localhost:5173",
         "http://localhost:5174",
         "http://localhost:5175",
@@ -65,12 +72,18 @@ export const env: IEnv = {
   GROQ_API_KEY: process.env.GROQ_API_KEY,
   OAUTH_CALLBACK_URL:
     process.env.OAUTH_CALLBACK_URL ||
-    "https://softtech-ai.onrender.com/api/oauth/callback",
+    "https://softtechhai.tech/api/oauth/callback",
   PUBLIC_BASE_URL: process.env.PUBLIC_BASE_URL || undefined,
   VITE_GOOGLE_MAPS_API_KEY: process.env.VITE_GOOGLE_MAPS_API_KEY,
   GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_API_KEY,
   isDev,
   WIDGET_ASSETS_DIR: process.env.WIDGET_ASSETS_DIR || undefined,
-  WIDGET_ASSETS_BASE_URL: (onRender ? renderWidgetAssetsBaseUrl : process.env.WIDGET_ASSETS_BASE_URL) || undefined,
-  WIDGET_RESOURCE_VERSION: (onRender ? renderWidgetResourceVersion : process.env.WIDGET_RESOURCE_VERSION) || undefined,
+  WIDGET_ASSETS_BASE_URL:
+    (onRender
+      ? renderWidgetAssetsBaseUrl
+      : process.env.WIDGET_ASSETS_BASE_URL) || undefined,
+  WIDGET_RESOURCE_VERSION:
+    (onRender
+      ? renderWidgetResourceVersion
+      : process.env.WIDGET_RESOURCE_VERSION) || undefined,
 };

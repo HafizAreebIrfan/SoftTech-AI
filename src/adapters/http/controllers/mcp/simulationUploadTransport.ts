@@ -5,7 +5,7 @@ import {
   MAX_MULTIPART_FILE_BYTES,
   MAX_MULTIPART_TOTAL_BYTES,
 } from "../../../../domain/utils/multipartApiConfig";
-import type { SimulateCompanyToolParams } from "../../../../application/useCases/mcp/simulatecompanytool";
+import type { SimulateCompanyToolParams } from "../../../../application/services/mcp/simulatecompanytool";
 import { MultipartRequestError } from "../../../../infrastructure/mcp/tools/RegisterCompanyTools/multipartRequestFiles";
 
 // Leave room for the JSON control part and framing, but bound the entire body.

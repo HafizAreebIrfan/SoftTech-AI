@@ -5,7 +5,7 @@ import {
   listCompanyMcpTools,
   type SimulateCompanyToolParams,
   type SimulateCompanyToolResult,
-} from "../../../../application/useCases/mcp/simulatecompanytool";
+} from "../../../../application/services/mcp/simulatecompanytool";
 import { MultipartRequestError } from "../../../../infrastructure/mcp/tools/RegisterCompanyTools/multipartRequestFiles";
 import { isSafeMultipartInputName, MAX_MULTIPART_FILE_BYTES, MAX_MULTIPART_FILES } from "../../../../domain/utils/multipartApiConfig";
 import { isSimulationMultipart, parseSimulationUpload, readExpectedUpdatedAt, readSimulationTarget } from "./simulationUploadTransport";

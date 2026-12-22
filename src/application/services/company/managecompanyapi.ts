@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { ICompanyRepository } from "../../../ports/companies/register/companyregisterrepository";
+import { ICompanyRepository } from "../../../domain/interface/companyregisterrepository";
 import { applySavedBodyConfig, previousRequestConfig, savedBodyRows } from "./companyapidetails";
-import { resolveApiUiPreferences } from "../../../../domain/utils/apiUiPreferences";
-import { isMultipartFileType, MultipartApiConfigError } from "../../../../domain/utils/multipartApiConfig";
+import { resolveApiUiPreferences } from "../../../domain/utils/apiUiPreferences";
+import { isMultipartFileType, MultipartApiConfigError } from "../../../domain/utils/multipartApiConfig";
 
 export class ApiManagementError extends Error {
   constructor(message: string, public status = 422) { super(message); }
@@ -228,8 +228,37 @@ function updateDisplayPreferences(apis: any[], updates: unknown) {
   return changed;
 }
 
+const bulkAuthFields = new Set(["authType", "authHeader", "apiKey", "bearerToken", "oauth", "requiresAuth", "headers", "clearCredentials"]);
+
+function updateBulkAuthentication(apis: any[], targets: any, authChanges: any): boolean {
+  if (!Array.isArray(targets) || targets.length === 0 || targets.length > 200) {
+    throw new ApiManagementError("Select at least one API to update authentication.");
+  }
+  if (!isObject(authChanges) || Object.keys(authChanges).length === 0 || Object.keys(authChanges).some((key) => !bulkAuthFields.has(key))) {
+    throw new ApiManagementError("Bulk authentication updates accept only authentication settings.");
+  }
+  const seen = new Set<number>();
+  for (const target of targets) {
+    if (!isObject(target)) throw new ApiManagementError("Invalid API target.");
+    const { apiId, mcpToolName } = target;
+    const identity = apiId ?? mcpToolName;
+    if (Object.hasOwn(target, "apiId") === Object.hasOwn(target, "mcpToolName") ||
+        typeof identity !== "string" || !identity || identity.length > 200 || identity !== identity.trim()) {
+      throw new ApiManagementError("Provide one exact API identity for each selected API.");
+    }
+    const matches = apis.flatMap((api, index) => (apiId !== undefined
+      ? String(api.id || api._id || "") === apiId : api.mcpToolName === mcpToolName) ? [index] : []);
+    if (matches.length !== 1) throw new ApiManagementError("An API could not be uniquely identified. Refresh the workspace and try again.", 409);
+    const index = matches[0];
+    if (seen.has(index)) throw new ApiManagementError("Each API can appear only once in a bulk authentication update.");
+    seen.add(index);
+    apis[index] = configureApi(apis[index], authChanges, false);
+  }
+  return seen.size > 0;
+}
+
 export async function manageCompanyApi(repository: ICompanyRepository, companyId: string, input: any) {
-  if (!isObject(input) || typeof input.action !== "string" || !["create", "update", "delete", "import", "update-display"].includes(input.action)) throw new ApiManagementError("Choose create, update, delete, import or update-display.");
+  if (!isObject(input) || typeof input.action !== "string" || !["create", "update", "delete", "import", "update-display", "update-auth"].includes(input.action)) throw new ApiManagementError("Choose create, update, delete, import, update-display or update-auth.");
   const value = input.expectedUpdatedAt;
   const expected = typeof value === "string" ? new Date(value) : value instanceof Date && input.action !== "update-display" ? value : null;
   if (!expected || !Number.isFinite(expected.getTime())) throw new ApiManagementError("Refresh the company record before saving.", 409);
@@ -242,6 +271,11 @@ export async function manageCompanyApi(repository: ICompanyRepository, companyId
       throw new ApiManagementError("Display saves accept only a revision and a list of display edits.");
     }
     if (!updateDisplayPreferences(apis, input.updates)) return company;
+  } else if (input.action === "update-auth") {
+    if (Object.keys(input).some((key) => !["action", "expectedUpdatedAt", "targets", "authChanges"].includes(key))) {
+      throw new ApiManagementError("Bulk authentication saves accept only a revision, target APIs, and authentication changes.");
+    }
+    if (!updateBulkAuthentication(apis, input.targets, input.authChanges)) return company;
   } else if (input.action === "import") {
     if (Object.keys(input).some((key) => !["action", "expectedUpdatedAt", "apis"].includes(key)) || !Array.isArray(input.apis) || input.apis.length === 0 || input.apis.length > 200) throw new ApiManagementError("Select between 1 and 200 APIs to append. Replacement is not supported.");
     if (apis.length + input.apis.length > 200) throw new ApiManagementError("This import exceeds the workspace's 200 API configuration limit.");

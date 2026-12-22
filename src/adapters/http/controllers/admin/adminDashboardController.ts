@@ -1,10 +1,10 @@
 import { Request, Response, NextFunction } from "express";
 import { createCompanyRepository } from "../../../persistence/mongo/companies/register/companyregisterrepository";
-import { getTopCompaniesForAdmin } from "../../../../application/useCases/company/admin/getTopCompanies";
-import { getCompanyDashboardDetail } from "../../../../application/useCases/company/admin/getAdminCompanyDetail";
-import { getAllCompaniesForAdmin } from "../../../../application/useCases/company/admin/getAllCompanies";
-import { getDashboardStats } from "../../../../application/useCases/company/admin/getDashboardStats";
-import { mapCompanyForAdmin } from "../../../../application/useCases/company/admin/companyAdminMapper";
+import { getTopCompaniesForAdmin } from "../../../../application/services/admin/getTopCompanies";
+import { getCompanyDashboardDetail } from "../../../../application/services/admin/getAdminCompanyDetail";
+import { getAllCompaniesForAdmin } from "../../../../application/services/admin/getAllCompanies";
+import { getDashboardStats } from "../../../../application/services/admin/getDashboardStats";
+import { mapCompanyForAdmin } from "../../../../application/services/admin/companyAdminMapper";
 
 const companyRepository = createCompanyRepository();
 

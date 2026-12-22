@@ -1,4 +1,4 @@
-import { ICompanyRepository } from "../../../ports/companies/register/companyregisterrepository";
+import { ICompanyRepository } from "../../../domain/interface/companyregisterrepository";
 import { mapCompanyForAdmin } from "./companyAdminMapper";
 
 export async function getTopCompaniesForAdmin(repository: ICompanyRepository, limit = 5) {
