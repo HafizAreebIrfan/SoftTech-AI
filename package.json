@@ -20,6 +20,8 @@
     "@tanstack/react-query": "^5.100.5",
     "@tanstack/react-router": "^1.170.10",
     "@types/leaflet": "^1.9.22",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "axios": "^1.15.2",
     "bootstrap": "^5.3.7",
     "dompurify": "^3.4.17",

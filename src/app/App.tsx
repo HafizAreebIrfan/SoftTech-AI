@@ -9,6 +9,8 @@ import "react-toastify/dist/ReactToastify.css";
 import AppLoading from "../presentation/components/common/apploading";
 import { CriticalErrorModal } from "../presentation/components/common/CriticalErrorModal";
 import { ServerOfflineBanner } from "../presentation/components/common/ServerOfflineBanner";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const App: React.FC = () => {
   useApplyGlobalThemeVars();
@@ -22,6 +24,8 @@ const App: React.FC = () => {
 
   return (
     <>
+      <Analytics />
+      <SpeedInsights />
       <RouterProvider router={router} />
       <ToastContainer />
       <CriticalErrorModal />
