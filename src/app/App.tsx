@@ -9,8 +9,8 @@ import "react-toastify/dist/ReactToastify.css";
 import AppLoading from "../presentation/components/common/apploading";
 import { CriticalErrorModal } from "../presentation/components/common/CriticalErrorModal";
 import { ServerOfflineBanner } from "../presentation/components/common/ServerOfflineBanner";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 
 const App: React.FC = () => {
   useApplyGlobalThemeVars();
