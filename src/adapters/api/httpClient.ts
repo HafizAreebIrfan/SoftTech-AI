@@ -25,7 +25,9 @@ export class HttpStatusError extends Error {
 }
 
 export class ServerOfflineError extends Error {
-  constructor(message = "Server is currently unreachable. Actions are paused until connection is restored.") {
+  constructor(
+    message = "Server is currently unreachable. Actions are paused until connection is restored.",
+  ) {
     super(message);
     this.name = "ServerOfflineError";
   }
@@ -54,13 +56,19 @@ function isNetworkFailure(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   if (error instanceof ServerOfflineError) return false;
   const msg = String((error as { message?: string }).message || "");
-  return error instanceof TypeError || /failed to fetch|networkerror|network request failed|load failed/i.test(msg);
+  return (
+    error instanceof TypeError ||
+    /failed to fetch|networkerror|network request failed|load failed/i.test(msg)
+  );
 }
 
 export async function probeServerHealth(): Promise<boolean> {
   const baseUrl = env.isDev ? env.apiBaseUrlLocal : env.apiBaseUrl;
   try {
-    const res = await fetch(`${baseUrl}/api/health`, { method: "GET", credentials: "include" });
+    const res = await fetch(`${baseUrl}/health`, {
+      method: "GET",
+      credentials: "include",
+    });
     if (!criticalStatuses.includes(res.status)) {
       useErrorStore.getState().markServerOnline();
       return true;
@@ -71,7 +79,11 @@ export async function probeServerHealth(): Promise<boolean> {
   return false;
 }
 
-const handleHttpError = (res: Response, _url: string, options?: RequestOptions) => {
+const handleHttpError = (
+  res: Response,
+  _url: string,
+  options?: RequestOptions,
+) => {
   if (criticalStatuses.includes(res.status)) {
     notifyServerOffline(
       `Server is temporarily unreachable (${res.status}). Actions are paused until connection is restored.`,
@@ -124,9 +136,8 @@ const forceSessionExpired = async () => {
   try {
     // Dynamic import avoids a circular dependency
     // (authStore -> authApi -> httpClient).
-    const { useAuthStore } = await import(
-      "../../infrastructure/store/authStore"
-    );
+    const { useAuthStore } =
+      await import("../../infrastructure/store/authStore");
     useAuthStore.getState().clearAuth();
   } catch (e) {
     console.warn("forceSessionExpired: failed to clear auth store:", e);
@@ -187,8 +198,10 @@ const performTokenRefresh = async (): Promise<string | null> => {
         }
 
         const data = await refreshRes.json();
-        const newAccessToken = data.token || refreshRes.headers.get("x-new-token");
-        const newRefreshToken = data.refreshToken || refreshRes.headers.get("x-new-refresh-token");
+        const newAccessToken =
+          data.token || refreshRes.headers.get("x-new-token");
+        const newRefreshToken =
+          data.refreshToken || refreshRes.headers.get("x-new-refresh-token");
 
         if (newAccessToken) {
           localStorage.setItem("authToken", newAccessToken);
@@ -253,7 +266,10 @@ export const get = async (
     return res.json();
   } catch (error: any) {
     if (isNetworkFailure(error)) {
-      notifyServerOffline("Server is unreachable. Actions are paused until connection is restored.", options?.silent);
+      notifyServerOffline(
+        "Server is unreachable. Actions are paused until connection is restored.",
+        options?.silent,
+      );
     } else if (!options?.silent) {
       console.error("Centralized API Get Error:", error);
     }
@@ -268,7 +284,8 @@ export const post = async (
 ): Promise<any> => {
   assertServerOnline(options?.silent);
   try {
-    const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
+    const isFormData =
+      typeof FormData !== "undefined" && payload instanceof FormData;
     const res = await fetch(url, {
       method: "POST",
       headers: {
@@ -281,7 +298,8 @@ export const post = async (
       ...(options?.noReplay ? { redirect: "error" } : {}),
     });
     syncNewToken(res);
-    if (options?.noReplay && (!res.ok || res.status === 202)) throw new HttpStatusError(res.status);
+    if (options?.noReplay && (!res.ok || res.status === 202))
+      throw new HttpStatusError(res.status);
 
     if (
       res.status === 401 &&
@@ -312,7 +330,10 @@ export const post = async (
     return res.json();
   } catch (error: any) {
     if (isNetworkFailure(error)) {
-      notifyServerOffline("Server is unreachable. Actions are paused until connection is restored.", options?.silent);
+      notifyServerOffline(
+        "Server is unreachable. Actions are paused until connection is restored.",
+        options?.silent,
+      );
     } else if (!options?.silent) {
       console.error("Centralized API Post Error:", error);
     }
@@ -365,13 +386,17 @@ export const put = async (
     return res.json();
   } catch (error: any) {
     if (isNetworkFailure(error)) {
-      notifyServerOffline("Server is unreachable. Actions are paused until connection is restored.", options?.silent);
+      notifyServerOffline(
+        "Server is unreachable. Actions are paused until connection is restored.",
+        options?.silent,
+      );
     } else if (!options?.silent) {
       console.error("Centralized API Put Error:", error);
     }
     throw error;
   }
-};export interface DownloadResponse {
+};
+export interface DownloadResponse {
   blob: Blob;
   filename: string;
 }
@@ -385,7 +410,11 @@ export const postDownload = async (
   assertServerOnline(false);
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/zip", ...getAuthHeaders() },
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/zip",
+      ...getAuthHeaders(),
+    },
     body: JSON.stringify(payload),
     credentials: "include",
     signal,
@@ -393,21 +422,31 @@ export const postDownload = async (
   syncNewToken(res);
   if (res.status === 401 && !retried) {
     const token = await performTokenRefresh();
-    if (signal?.aborted) throw new DOMException("Download cancelled", "AbortError");
+    if (signal?.aborted)
+      throw new DOMException("Download cancelled", "AbortError");
     if (token) return postDownload(url, payload, signal, true);
   }
   if (!res.ok) {
     const error = await res.json().catch(() => ({}));
-    throw new Error(error.message || error.error || `Download failed (${res.status}).`);
+    throw new Error(
+      error.message || error.error || `Download failed (${res.status}).`,
+    );
   }
-  if (!res.headers.get("Content-Type")?.toLowerCase().startsWith("application/zip")) {
+  if (
+    !res.headers
+      .get("Content-Type")
+      ?.toLowerCase()
+      .startsWith("application/zip")
+  ) {
     throw new Error("The server did not return a plugin ZIP.");
   }
   const disposition = res.headers.get("Content-Disposition") || "";
-  const rawName = /filename="?([^";]+)"?/i.exec(disposition)?.[1] || "openai-plugin-package.zip";
+  const rawName =
+    /filename="?([^";]+)"?/i.exec(disposition)?.[1] ||
+    "openai-plugin-package.zip";
   const filename = rawName.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 160);
   const blob = await res.blob();
-  if (blob.size > 12 * 1024 * 1024) throw new Error("The plugin ZIP exceeds the download limit.");
+  if (blob.size > 12 * 1024 * 1024)
+    throw new Error("The plugin ZIP exceeds the download limit.");
   return { blob, filename };
 };
-
